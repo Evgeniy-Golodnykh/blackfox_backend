@@ -1,7 +1,7 @@
 from django.contrib import admin
 
 from programs.models import (
-    ProgramDay, ProgramEnrollment, ProgramPrice, ProgramSchedule,
+    ProgramDay, ProgramEnrollment, ProgramInfo, ProgramPrice, ProgramSchedule,
     TrainingProgram, WorkoutLog,
 )
 
@@ -53,3 +53,9 @@ class ProgramPriceAdmin(admin.ModelAdmin):
 @admin.register(ProgramSchedule)
 class ProgramScheduleAdmin(admin.ModelAdmin):
     list_display = ('program', 'mode', 'starts_on', 'gap_alerted_on')
+
+
+@admin.register(ProgramInfo)
+class ProgramInfoAdmin(admin.ModelAdmin):
+    list_display = ('program', 'sport', 'kind', 'weeks')
+    list_filter = ('sport', 'kind')

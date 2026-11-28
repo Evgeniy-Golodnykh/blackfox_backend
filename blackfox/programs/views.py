@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
@@ -6,8 +8,9 @@ from rest_framework.views import APIView
 
 from course.progress import local_today
 from programs.access import (
-    TRIAL_DAYS, current_day, day_date, day_state, first_day, has_paid,
-    is_calendar, origin, trial_end, trial_left,
+    TRIAL_DAYS, current_day, day_date, day_state, ends_on, first_day,
+    has_paid, info_of, is_calendar, is_once, origin, trial_end, trial_left,
+    weeks_of,
 )
 from programs.models import (
     ProgramDay, ProgramEnrollment, TrainingProgram, WorkoutLog,
@@ -15,6 +18,11 @@ from programs.models import (
 
 not_started_message = 'Программа ещё не начата.'
 not_open_message = 'Эта программа скоро откроется.'
+START_AHEAD_DAYS = 120
+bad_start_message = (f'Выберите дату старта — от сегодня и не позже чем '
+                     f'через {START_AHEAD_DAYS} дней.')
+started_message = ('Перенести старт можно, пока в дневнике нет ни одной '
+                   'тренировки.')
 STATE_MESSAGES = {
     'later': 'Эта тренировка откроется в свой день.',
     'before': 'Эта тренировка была до того, как вы подключились.',
@@ -44,10 +52,17 @@ def overview(enrollment, today):
     now = current_day(enrollment, today)
     today_row = next((d for d in days if d.day == now), None)
     upcoming = next((d for d in days if d.day > now), None)
+    once = is_once(program)
     return {
         'program': program.slug,
         'title': program.title,
         'mode': 'calendar' if is_calendar(program) else 'personal',
+        # once — a plan of a fixed length bought once; it ends on `ends_on`.
+        'kind': 'once' if once else 'subscription',
+        'weeks': weeks_of(program),
+        'ends_on': ends_on(enrollment),
+        # A one-off program's start can move while the diary is empty.
+        'can_reschedule': once and not logs,
         # The date of day 1 (the program's for a calendar one).
         'starts_on': origin(enrollment),
         'started_on': enrollment.started_on,
@@ -81,7 +96,8 @@ def overview(enrollment, today):
 
 def enrollment_of(user, slug):
     return (ProgramEnrollment.objects
-            .select_related('program', 'program__schedule')
+            .select_related('program', 'program__schedule',
+                            'program__info')
             .filter(user=user, program__slug=slug).first())
 
 
@@ -115,9 +131,28 @@ class ProgramView(APIView):
         return Response(overview(enrollment, local_today(request.user)))
 
 
+def chosen_start(data, today):
+    """The date from {"starts_on"} (today if not given), or None if it
+    isn't a date from today to START_AHEAD_DAYS ahead."""
+
+    raw = data.get('starts_on')
+    if not raw:
+        return today
+    try:
+        chosen = date.fromisoformat(str(raw))
+    except ValueError:
+        return None
+    if not today <= chosen <= today + timedelta(days=START_AHEAD_DAYS):
+        return None
+    return chosen
+
+
 class StartProgramView(APIView):
     """POST /api/programs/<slug>/start/ — begin today with the free week.
-    Starting again keeps the progress."""
+    Starting again keeps the progress. A one-off program starts on the
+    date the client picked ({"starts_on": "YYYY-MM-DD"}, today if not
+    given); posting another date moves the start while the diary is
+    empty."""
 
     permission_classes = (IsAuthenticated,)
 
@@ -128,9 +163,24 @@ class StartProgramView(APIView):
             return Response({'detail': not_open_message},
                             status=status.HTTP_404_NOT_FOUND)
         today = local_today(request.user)
-        enrollment, _ = ProgramEnrollment.objects.get_or_create(
+        start = today
+        if is_once(program):
+            start = chosen_start(request.data, today)
+            if start is None:
+                return Response({'starts_on': [bad_start_message]},
+                                status=status.HTTP_400_BAD_REQUEST)
+        enrollment, created = ProgramEnrollment.objects.get_or_create(
             user=request.user, program=program,
-            defaults={'started_on': today})
+            defaults={'started_on': start})
+        if (not created and is_once(program)
+                and request.data.get('starts_on')
+                and start != enrollment.started_on):
+            if WorkoutLog.objects.filter(user=request.user,
+                                         day__program=program).exists():
+                return Response({'starts_on': [started_message]},
+                                status=status.HTTP_400_BAD_REQUEST)
+            enrollment.started_on = start
+            enrollment.save(update_fields=['started_on'])
         return Response(overview(enrollment, today))
 
 
@@ -224,9 +274,27 @@ class DiaryView(APIView):
         } for log in logs])
 
 
+def card_data(program):
+    """A program written in the app: what its shop card shows."""
+
+    info = info_of(program)
+    if info is None:
+        return {}
+    return {
+        'title': program.title,
+        'sport': info.sport,
+        'kind': info.kind,
+        'summary': info.summary,
+        'weeks': info.weeks,
+        'days_per_week': info.days_per_week,
+        'minutes': info.minutes,
+    }
+
+
 class ProgramCatalogView(APIView):
     """GET /api/programs/catalog/ — what the shop shows from the server:
-    each program's price and whether it can be started."""
+    each program's price and whether it can be started; for the programs
+    written in the app (one-off ones) also their card."""
 
     permission_classes = (IsAuthenticated,)
 
@@ -239,4 +307,5 @@ class ProgramCatalogView(APIView):
             'program': p.slug,
             'price': prices.get(p.slug),
             'is_published': p.is_published,
-        } for p in TrainingProgram.objects.all()])
+            **card_data(p),
+        } for p in TrainingProgram.objects.select_related('info')])

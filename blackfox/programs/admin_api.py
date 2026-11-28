@@ -1,5 +1,7 @@
 """The admin writes the programs in the app: their days (topic and the
-easy / base / hard versions) and whether the program is open."""
+easy / base / hard versions) and whether the program is open; creates
+one-off programs (a fixed length, bought once) and opens access for the
+clients who paid (there's no online payment yet)."""
 
 from datetime import date, timedelta
 
@@ -11,9 +13,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.permissions import IsAdmin
+from course.progress import local_today
+from programs.access import full_access_until, has_paid, is_once
 from programs.models import (
-    ProgramDay, ProgramPrice, ProgramSchedule, TrainingProgram,
+    ProgramDay, ProgramEnrollment, ProgramInfo, ProgramPrice,
+    ProgramSchedule, TrainingProgram, WorkoutLog,
 )
+
+INFO_FIELDS = ('summary', 'weeks', 'days_per_week', 'minutes')
 
 
 class DaySerializer(serializers.ModelSerializer):
@@ -51,11 +58,16 @@ def program_data(program):
     def when(day):
         return starts + timedelta(days=day - 1) if starts else None
 
+    info = ProgramInfo.objects.filter(program=program).first()
     return {
         'slug': program.slug,
         'title': program.title,
         'is_published': program.is_published,
         'price': price_of(program),
+        # Written in the app (one-off programs): its shop card.
+        'kind': info.kind if info else 'subscription',
+        'sport': info.sport if info else None,
+        **{f: getattr(info, f) if info else None for f in INFO_FIELDS},
         'mode': schedule.mode,
         'starts_on': schedule.starts_on,
         # Calendar: the program's day number today and the last date with
@@ -68,14 +80,53 @@ def program_data(program):
     }
 
 
+class InfoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProgramInfo
+        fields = ('sport', 'summary', 'weeks', 'days_per_week', 'minutes')
+        extra_kwargs = {'weeks': {'required': True, 'allow_null': False}}
+
+
+def new_slug(sport):
+    n = 1
+    while TrainingProgram.objects.filter(slug=f'{sport}-{n}').exists():
+        n += 1
+    return f'{sport}-{n}'
+
+
 class AdminProgramsView(APIView):
-    """GET /api/admin/programs/ — every program with its days."""
+    """GET /api/admin/programs/ — every program with its days.
+    POST {"sport", "title", "summary", "weeks", "days_per_week", "minutes",
+    "price"} — a new one-off program (closed until the admin opens it)."""
 
     permission_classes = (IsAuthenticated, IsAdmin)
 
     def get(self, request):
         return Response([program_data(p) for p in TrainingProgram.objects
                          .prefetch_related('days').all()])
+
+    def post(self, request):
+        serializer = InfoSerializer(data=request.data)
+        errors = {}
+        title = str(request.data.get('title') or '').strip()[:120]
+        if not title:
+            errors['title'] = ['Напишите название программы.']
+        price = parse_price(request.data, errors)
+        if not serializer.is_valid():
+            errors.update(serializer.errors)
+        if errors:
+            return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+        sport = serializer.validated_data['sport']
+        with transaction.atomic():
+            program = TrainingProgram.objects.create(
+                slug=new_slug(sport), title=title, is_published=False)
+            ProgramSchedule.objects.create(
+                program=program, mode=ProgramSchedule.Mode.PERSONAL)
+            serializer.save(program=program, kind=ProgramInfo.Kind.ONCE)
+            if price is not None:
+                ProgramPrice.objects.create(program=program, rubles=price)
+        return Response(program_data(program),
+                        status=status.HTTP_201_CREATED)
 
 
 class AdminProgramView(APIView):
@@ -91,7 +142,18 @@ class AdminProgramView(APIView):
         program = get_object_or_404(TrainingProgram, slug=slug)
         schedule = schedule_for(program)
         errors = {}
-        apply_schedule(schedule, request.data, errors)
+        once = is_once(program)
+        if not once:  # a one-off program always runs from the client's day 1
+            apply_schedule(schedule, request.data, errors)
+        info = ProgramInfo.objects.filter(program=program).first()
+        info_patch = {f: request.data[f] for f in INFO_FIELDS
+                      if f in request.data}
+        info_serializer = None
+        if info is not None and info_patch:
+            info_serializer = InfoSerializer(info, data=info_patch,
+                                             partial=True)
+            if not info_serializer.is_valid():
+                errors.update(info_serializer.errors)
         if 'is_published' in request.data:
             program.is_published = bool(request.data['is_published'])
         if (program.is_published
@@ -107,6 +169,8 @@ class AdminProgramView(APIView):
         if 'price' in request.data:
             ProgramPrice.objects.update_or_create(
                 program=program, defaults={'rubles': price})
+        if info_serializer is not None:
+            info_serializer.save()
         schedule.save()
         program.save()
         return Response(program_data(program))
@@ -221,3 +285,72 @@ class AdminImportView(APIView):
         data.update({'created': created, 'updated': updated,
                      'deleted': deleted})
         return Response(data)
+
+
+def client_name(user):
+    full = ' '.join(p for p in (user.first_name, user.last_name) if p)
+    return full or user.username
+
+
+class AdminClientsView(APIView):
+    """GET /api/admin/programs/<slug>/clients/ — who started the program,
+    since when, how much is done and whether access is paid."""
+
+    permission_classes = (IsAuthenticated, IsAdmin)
+
+    def get(self, request, slug):
+        program = get_object_or_404(TrainingProgram, slug=slug)
+        today = local_today(request.user)
+        done = {}
+        for user_id in WorkoutLog.objects.filter(
+                day__program=program).values_list('user_id', flat=True):
+            done[user_id] = done.get(user_id, 0) + 1
+        return Response([enrollment_data(e, today, done.get(e.user_id, 0))
+                         for e in program.enrollments.select_related(
+                             'user', 'program', 'program__info',
+                             'program__schedule').order_by('-started_on')])
+
+
+def enrollment_data(enrollment, today, done):
+    return {
+        'id': enrollment.pk,
+        'name': client_name(enrollment.user),
+        'email': enrollment.user.email,
+        'started_on': enrollment.started_on,
+        'paid_until': enrollment.paid_until,
+        'paid': has_paid(enrollment, today),
+        'done': done,
+    }
+
+
+class AdminAccessView(APIView):
+    """POST /api/admin/programs/<slug>/clients/<id>/access/ — the client
+    paid: a one-off program opens to its end, a subscription runs 30 more
+    days. DELETE — take the paid access back (only the free week stays)."""
+
+    permission_classes = (IsAuthenticated, IsAdmin)
+
+    def row(self, slug, pk):
+        return get_object_or_404(
+            ProgramEnrollment.objects.select_related(
+                'user', 'program', 'program__info', 'program__schedule'),
+            program__slug=slug, pk=pk)
+
+    def post(self, request, slug, pk):
+        enrollment = self.row(slug, pk)
+        today = local_today(request.user)
+        enrollment.paid_until = full_access_until(enrollment, today)
+        enrollment.save(update_fields=['paid_until'])
+        return Response(self.data(enrollment, today))
+
+    def delete(self, request, slug, pk):
+        enrollment = self.row(slug, pk)
+        enrollment.paid_until = None
+        enrollment.save(update_fields=['paid_until'])
+        return Response(self.data(enrollment, local_today(request.user)))
+
+    @staticmethod
+    def data(enrollment, today):
+        done = WorkoutLog.objects.filter(
+            user=enrollment.user, day__program=enrollment.program).count()
+        return enrollment_data(enrollment, today, done)

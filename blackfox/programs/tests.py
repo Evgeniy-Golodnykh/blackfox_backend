@@ -28,12 +28,21 @@ def on(day):
 
 class ProgramsLoadedTests(APITestCase):
 
-    def test_four_closed_programs(self):
+    def test_closed_programs(self):
         self.assertEqual(
             set(TrainingProgram.objects.values_list('slug', flat=True)),
-            {'hyrox', 'crossfit', 'running', 'functional'})
+            {'hyrox', 'crossfit', 'running', 'functional',
+             'running-10k', 'running-21k'})
         self.assertFalse(TrainingProgram.objects.filter(
             is_published=True).exists())
+
+    def test_two_running_preparations(self):
+        rows = {p.slug: (p.info.kind, p.info.weeks, p.schedule.mode)
+                for p in TrainingProgram.objects.filter(
+                    slug__startswith='running-')}
+        self.assertEqual(rows, {
+            'running-10k': ('once', 12, 'personal'),
+            'running-21k': ('once', 16, 'personal')})
 
 
 class ProgramApiTests(APITestCase):
@@ -227,7 +236,7 @@ class AdminProgramsApiTests(APITestCase):
         self.assertEqual(data['days'], [{'day': 2, 'title': 'Бег и станции',
                                          'date': '2026-12-02'}])
         listed = self.client.get('/api/admin/programs/').json()
-        self.assertEqual(len(listed), 4)
+        self.assertEqual(len(listed), 6)  # four + two preparations
         self.assertEqual(self.client.delete(url + 'days/2/').status_code, 204)
 
     def test_clients_cant(self):
@@ -372,3 +381,158 @@ class CalendarProgramTests(APITestCase):
             self.assertEqual(alert_schedule_gaps(today), 1)
             self.assertIn('расписаны до', send.call_args[0][1])
             self.assertEqual(alert_schedule_gaps(today), 0)  # once a day
+
+
+def admin_user():
+    user = make('boss')
+    user.role = User.Roles.ADMIN
+    user.save()
+    return user
+
+
+class OneOffProgramTests(APITestCase):
+    """A one-off program: the admin creates it in the app, the client
+    picks the start date, days fall on dates from it, the admin opens the
+    whole program once paid."""
+
+    def setUp(self):
+        self.boss = admin_user()
+        self.client.force_authenticate(self.boss)
+        response = self.client.post('/api/admin/programs/', {
+            'sport': 'running', 'title': 'Подготовка к 10 км',
+            'summary': 'С нуля до 10 км', 'weeks': 12, 'days_per_week': 3,
+            'minutes': 45, 'price': 4990}, format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        self.slug = response.json()['slug']
+        for day in (1, 3, 9, 15):
+            ProgramDay.objects.create(
+                program_id=TrainingProgram.objects.get(slug=self.slug).pk,
+                day=day, title=f'День {day}', base=f'База {day}')
+        self.client.patch(f'/api/admin/programs/{self.slug}/',
+                          {'is_published': True}, format='json')
+        self.anna = make('anna')
+        self.client.force_authenticate(self.anna)
+
+    def at(self, day):
+        """Patch «today» in both the client's and the admin's views."""
+
+        today = START + timedelta(days=day - 1)
+        return mock.patch('programs.views.local_today',
+                          return_value=today)
+
+    def test_created_closed_card_in_the_catalog(self):
+        self.assertEqual(self.slug, 'running-1')
+        self.client.force_authenticate(self.boss)
+        data = self.client.get(f'/api/admin/programs/{self.slug}/').json()
+        self.assertEqual((data['kind'], data['mode'], data['weeks'],
+                          data['price']), ('once', 'personal', 12, 4990))
+        catalog = {row['program']: row for row in
+                   self.client.get('/api/programs/catalog/').json()}
+        card = catalog[self.slug]
+        self.assertEqual((card['sport'], card['kind'], card['weeks'],
+                          card['days_per_week'], card['minutes']),
+                         ('running', 'once', 12, 3, 45))
+        self.assertNotIn('kind', catalog['hyrox'])
+
+    def test_create_needs_title_sport_and_weeks(self):
+        self.client.force_authenticate(self.boss)
+        response = self.client.post('/api/admin/programs/', {
+            'sport': 'chess', 'title': ' '}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.json()),
+                         {'title', 'sport', 'weeks'})
+        self.client.force_authenticate(self.anna)
+        self.assertEqual(self.client.post('/api/admin/programs/', {
+            'sport': 'running', 'title': 'x', 'weeks': 4}).status_code, 403)
+
+    def test_start_on_a_picked_date(self):
+        with self.at(1):
+            data = self.client.post(f'/api/programs/{self.slug}/start/', {
+                'starts_on': (START + timedelta(days=6)).isoformat()},
+                format='json').json()
+        self.assertEqual(data['kind'], 'once')
+        self.assertEqual(data['starts_on'], '2026-11-08')
+        self.assertEqual(data['ends_on'], '2027-01-30')  # 12 weeks
+        self.assertEqual(data['current_day'], -5)
+        self.assertTrue(data['can_reschedule'])
+        self.assertEqual([d['date'] for d in data['days']],
+                         ['2026-11-08', '2026-11-10', '2026-11-16',
+                          '2026-11-22'])
+        self.assertEqual({d['state'] for d in data['days']}, {'later'})
+
+    def test_start_date_limits(self):
+        with self.at(1):
+            past = self.client.post(f'/api/programs/{self.slug}/start/', {
+                'starts_on': '2026-11-01'}, format='json')
+            far = self.client.post(f'/api/programs/{self.slug}/start/', {
+                'starts_on': '2027-06-01'}, format='json')
+            today = self.client.post(f'/api/programs/{self.slug}/start/')
+        self.assertEqual((past.status_code, far.status_code), (400, 400))
+        self.assertEqual(today.json()['starts_on'], START.isoformat())
+
+    def test_move_the_start_until_something_is_done(self):
+        url = f'/api/programs/{self.slug}/start/'
+        with self.at(1):
+            self.client.post(url)
+            moved = self.client.post(url, {'starts_on': '2026-11-04'},
+                                     format='json').json()
+        self.assertEqual(moved['starts_on'], '2026-11-04')
+        with self.at(3):
+            self.client.put(f'/api/programs/{self.slug}/days/1/',
+                            {'result': 'ok'}, format='json')
+            again = self.client.post(url, {'starts_on': '2026-11-06'},
+                                     format='json')
+            self.assertEqual(again.status_code, 400)
+            self.assertFalse(self.client.get(
+                f'/api/programs/{self.slug}/').json()['can_reschedule'])
+
+    def test_free_week_then_bought_for_good(self):
+        url = f'/api/programs/{self.slug}/'
+        admin = f'/api/admin/programs/{self.slug}/'
+        with self.at(1):
+            self.client.post(f'{url}start/')
+        with self.at(9):
+            self.assertEqual(self.client.get(f'{url}days/9/').status_code,
+                             403)
+        enrollment = ProgramEnrollment.objects.get(user=self.anna)
+        self.client.force_authenticate(self.boss)
+        with mock.patch('programs.admin_api.local_today',
+                        return_value=START + timedelta(days=8)):
+            clients = self.client.get(f'{admin}clients/').json()
+            self.assertEqual([(c['name'], c['paid']) for c in clients],
+                             [('anna', False)])
+            opened = self.client.post(
+                f'{admin}clients/{enrollment.pk}/access/').json()
+        self.assertEqual(opened['paid_until'], '2027-01-24')
+        self.client.force_authenticate(self.anna)
+        with self.at(9):
+            self.assertEqual(self.client.get(f'{url}days/9/').status_code,
+                             200)
+        # Still open long after the program's end.
+        with self.at(200):
+            self.assertTrue(self.client.get(url).json()['paid'])
+            self.assertEqual(self.client.get(f'{url}days/15/').status_code,
+                             200)
+        self.client.force_authenticate(self.boss)
+        self.client.delete(f'{admin}clients/{enrollment.pk}/access/')
+        enrollment.refresh_from_db()
+        self.assertIsNone(enrollment.paid_until)
+
+
+class SubscriptionAccessTests(APITestCase):
+
+    def test_access_adds_30_days(self):
+        program = TrainingProgram.objects.get(slug='running')
+        anna = make('anna')
+        enrollment = ProgramEnrollment.objects.create(
+            user=anna, program=program, started_on=START)
+        self.client.force_authenticate(admin_user())
+        url = f'/api/admin/programs/running/clients/{enrollment.pk}/access/'
+        with mock.patch('programs.admin_api.local_today', return_value=START):
+            first = self.client.post(url).json()
+            second = self.client.post(url).json()
+        self.assertEqual(first['paid_until'], '2026-12-01')
+        self.assertEqual(second['paid_until'], '2026-12-31')
+        self.assertTrue(first['paid'])
+        self.assertEqual(self.client.get(
+            '/api/admin/programs/running/').json()['kind'], 'subscription')

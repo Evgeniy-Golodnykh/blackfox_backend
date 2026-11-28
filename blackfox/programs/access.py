@@ -5,11 +5,16 @@ start date, day N falls on the N-th date from it, and a client sees the
 days from the one they joined on. Personal programs: day 1 is the day the
 client started. Either way a day opens on its date (in the client's time
 zone); the first TRIAL_DAYS from joining are free, the rest need paid
-access."""
+access.
+
+One-off programs («once», a plan of a fixed length bought once) run from
+the client's own day 1 — the date they picked — and once bought stay open
+to the end and after."""
 
 from datetime import timedelta
 
 TRIAL_DAYS = 7
+PERIOD_DAYS = 30
 
 
 def schedule_of(program):
@@ -21,7 +26,28 @@ def schedule_of(program):
         return None
 
 
+def info_of(program):
+    from programs.models import ProgramInfo
+
+    try:
+        return program.info
+    except ProgramInfo.DoesNotExist:
+        return None
+
+
+def is_once(program):
+    info = info_of(program)
+    return bool(info and info.kind == info.Kind.ONCE)
+
+
+def weeks_of(program):
+    info = info_of(program)
+    return info.weeks if info and is_once(program) else None
+
+
 def is_calendar(program):
+    if is_once(program):
+        return False
     schedule = schedule_of(program)
     return bool(schedule and schedule.mode == schedule.Mode.CALENDAR
                 and schedule.starts_on)
@@ -71,8 +97,31 @@ def trial_left(enrollment, today):
             ).days + 1
 
 
+def ends_on(enrollment):
+    """The last date of a one-off program (None for the others)."""
+
+    weeks = weeks_of(enrollment.program)
+    return day_date(enrollment, weeks * 7) if weeks else None
+
+
 def has_paid(enrollment, today):
-    return bool(enrollment.paid_until and today <= enrollment.paid_until)
+    if not enrollment.paid_until:
+        return False
+    if is_once(enrollment.program):
+        return True  # bought once — open for good
+    return today <= enrollment.paid_until
+
+
+def full_access_until(enrollment, today):
+    """`paid_until` when the admin opens access: a one-off program — to its
+    end; a subscription — 30 more days (from today if it has run out)."""
+
+    if is_once(enrollment.program):
+        return ends_on(enrollment) or today
+    base = enrollment.paid_until
+    if not base or base < today:
+        base = today - timedelta(days=1)
+    return base + timedelta(days=PERIOD_DAYS)
 
 
 def day_state(day, enrollment, today):

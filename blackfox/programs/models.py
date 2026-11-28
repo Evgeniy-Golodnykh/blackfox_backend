@@ -178,3 +178,51 @@ class ProgramSchedule(models.Model):
 
     def __str__(self):
         return f'{self.program}: {self.get_mode_display()}'
+
+
+class ProgramInfo(models.Model):
+    """What the shop shows of a program written in the app (a table of
+    its own, so the programs table stays as it is). «subscription» — runs
+    on and on while paid for; «once» — a plan of a fixed length bought
+    once (e.g. 12 weeks to a 10 km race): the client picks the start date,
+    day 1 falls on it."""
+
+    class Kind(models.TextChoices):
+        SUBSCRIPTION = 'subscription', 'по подписке'
+        ONCE = 'once', 'разовая'
+
+    class Sport(models.TextChoices):
+        HYROX = 'hyrox', 'Hyrox'
+        CROSSFIT = 'crossfit', 'CrossFit'
+        RUNNING = 'running', 'Running'
+        FUNCTIONAL = 'functional', 'Functional Fitness'
+
+    program = models.OneToOneField(TrainingProgram,
+                                   on_delete=models.CASCADE,
+                                   related_name='info',
+                                   verbose_name='программа')
+    sport = models.CharField(max_length=20, choices=Sport.choices,
+                             verbose_name='направление')
+    kind = models.CharField(max_length=12, choices=Kind.choices,
+                            default=Kind.ONCE, verbose_name='тип')
+    summary = models.CharField(max_length=300, blank=True, default='',
+                               verbose_name='коротко о программе')
+    weeks = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(52)],
+        verbose_name='недель', help_text='Для разовой программы.')
+    days_per_week = models.PositiveSmallIntegerField(
+        default=4, validators=[MinValueValidator(1), MaxValueValidator(7)],
+        verbose_name='тренировок в неделю')
+    minutes = models.PositiveSmallIntegerField(
+        default=60, validators=[MinValueValidator(10),
+                                MaxValueValidator(300)],
+        verbose_name='минут на тренировку')
+
+    class Meta:
+        ordering = ['id']
+        verbose_name = 'Описание программы'
+        verbose_name_plural = 'Описания программ'
+
+    def __str__(self):
+        return f'{self.program}: {self.get_kind_display()}'
