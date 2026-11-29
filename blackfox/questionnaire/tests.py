@@ -175,7 +175,8 @@ class AdminTests(QuestionnaireTestCase):
             {
                 'id', 'version', 'answers', 'created_at', 'status', 'note',
                 'user', 'stage', 'reason', 'coach', 'archived',
-                'stage_changed_at', 'from_telegram', 'project',
+                'stage_changed_at', 'from_telegram', 'project', 'invite',
+                'maybe_user',
             },
         )
         self.assertEqual(data[0]['answers'], ANSWERS)

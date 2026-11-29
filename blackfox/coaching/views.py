@@ -220,8 +220,14 @@ def application_row(questionnaire, with_answers=False):
         'note': questionnaire.note,
     }
     if with_answers:
+        from questionnaire import invites
+
+        progress = questionnaire.progress
         row['version'] = questionnaire.version
         row['answers'] = questionnaire.answers
+        row['from_telegram'] = bool(progress.telegram_id)
+        row['invite'] = invites.invite_data(questionnaire)
+        row['maybe_user'] = invites.maybe_registered(questionnaire)
     return row
 
 
@@ -249,13 +255,39 @@ class MyApplicationView(APIView):
 
 
 class MyApplicationInviteView(APIView):
+    """POST …/invite/ — a new link ({"via": "bot"} — the bot sends it)."""
+
     permission_classes = (IsAuthenticated, IsAdminOrCoach)
 
     def post(self, request, pk):
-        from questionnaire.views import invite_link
+        from questionnaire.views import send_invite
 
         questionnaire = get_object_or_404(assigned_to(request.user), pk=pk)
-        return Response(invite_link(questionnaire))
+        return Response(send_invite(questionnaire, request))
+
+
+class MyApplicationInviteSentView(APIView):
+    """POST …/invite-sent/ {"via"} — the coach sent the link by hand."""
+
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    def post(self, request, pk):
+        from questionnaire.views import mark_invite_sent
+
+        questionnaire = get_object_or_404(assigned_to(request.user), pk=pk)
+        return mark_invite_sent(questionnaire, request)
+
+
+class MyApplicationLinkView(APIView):
+    """POST …/link/ {"user"} — the sender already has an account."""
+
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    def post(self, request, pk):
+        from questionnaire.views import link_existing
+
+        questionnaire = get_object_or_404(assigned_to(request.user), pk=pk)
+        return link_existing(questionnaire, request)
 
 
 class AssignCoachView(APIView):

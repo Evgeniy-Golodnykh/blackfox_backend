@@ -95,8 +95,12 @@ def applicant_reply(questionnaire, plan):
             'Это ориентир по формуле — тренер уточнит его после разбора '
             'анкеты.',
         ]
-    lines += ['', 'Создайте аккаунт в приложении — там дневник и связь с '
-                  'тренером.']
+    if questionnaire.user_id is not None:
+        lines += ['', 'Анкета уже в вашем аккаунте в приложении — тренер '
+                      'увидит её там.']
+    else:
+        lines += ['', 'Создайте аккаунт в приложении — там дневник и связь '
+                      'с тренером.']
     return '\n'.join(lines)
 
 
@@ -112,7 +116,9 @@ def reply_to_applicant(questionnaire, telegram_id, plan):
     def send():
         try:
             send_message(telegram_id, text, button=(
-                'Открыть приложение', '/signup?from=questionnaire'))
+                'Открыть приложение',
+                '/' if questionnaire.user_id is not None
+                else '/signup?from=questionnaire'))
         except Exception as err:
             logger.warning('Applicant reply for questionnaire %s failed: %s',
                            pk, type(err).__name__)

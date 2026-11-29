@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from questionnaire.models import Questionnaire
+from questionnaire.models import ApplicationInvite, Questionnaire
 
 
 @admin.register(Questionnaire)
@@ -12,3 +12,9 @@ class QuestionnaireAdmin(admin.ModelAdmin):
         'claim_token_hash', 'claim_token_expires_at',
     )
     raw_id_fields = ('user',)
+
+
+@admin.register(ApplicationInvite)
+class ApplicationInviteAdmin(admin.ModelAdmin):
+    list_display = ('questionnaire', 'sent_at', 'via', 'sent_by')
+    list_filter = ('via',)

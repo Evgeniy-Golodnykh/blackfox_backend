@@ -2,7 +2,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from questionnaire import flow
+from questionnaire import flow, invites
 from questionnaire.models import ApplicationProgress, Questionnaire
 from questionnaire.notifications import (
     notify_new_questionnaire, reply_to_applicant,
@@ -96,6 +96,14 @@ class QuestionnaireCreateSerializer(serializers.ModelSerializer):
         if telegram_id:
             ApplicationProgress.objects.create(
                 questionnaire=questionnaire, telegram_id=telegram_id)
+            # Their Telegram is already linked to a client's account: the
+            # application is theirs at once, no invite needed.
+            from tgbot.models import TelegramAccount
+
+            account = TelegramAccount.objects.select_related('user').filter(
+                telegram_id=telegram_id).first()
+            if account is not None:
+                invites.link_to_user(questionnaire, account.user)
             transaction.on_commit(
                 lambda: reply_to_applicant(questionnaire, telegram_id, plan)
             )
@@ -139,13 +147,15 @@ class QuestionnaireSerializer(serializers.ModelSerializer):
     stage_changed_at = serializers.SerializerMethodField()
     from_telegram = serializers.SerializerMethodField()
     project = serializers.SerializerMethodField()
+    invite = serializers.SerializerMethodField()
+    maybe_user = serializers.SerializerMethodField()
 
     class Meta:
         model = Questionnaire
         fields = (
             'id', 'version', 'answers', 'created_at', 'status', 'note', 'user',
             'stage', 'reason', 'coach', 'archived', 'stage_changed_at',
-            'from_telegram', 'project',
+            'from_telegram', 'project', 'invite', 'maybe_user',
         )
         # `status` — the old three-value field, still writable for older
         # app versions; the stage is what the app shows now.
@@ -200,6 +210,12 @@ class QuestionnaireSerializer(serializers.ModelSerializer):
 
     def get_user(self, obj):
         return person(obj.user)
+
+    def get_invite(self, obj):
+        return invites.invite_data(obj)
+
+    def get_maybe_user(self, obj):
+        return invites.maybe_registered(obj)
 
 
 class MyQuestionnaireSerializer(serializers.ModelSerializer):

@@ -3,7 +3,8 @@ from django.urls import path
 from coaching.views import (
     AssignCoachView, AttentionView, ClientQuestionnaireView, CoachesView,
     DayCommentsView, DayCommentView,
-    InviteCardView, JoinView, MyApplicationInviteView, MyApplicationsView,
+    InviteCardView, JoinView, MyApplicationInviteSentView,
+    MyApplicationInviteView, MyApplicationLinkView, MyApplicationsView,
     MyApplicationView, MyClientsView, MyInviteView,
 )
 
@@ -24,6 +25,11 @@ urlpatterns = [
          name='coach-application'),
     path('coach/applications/<int:pk>/invite/',
          MyApplicationInviteView.as_view(), name='coach-application-invite'),
+    path('coach/applications/<int:pk>/invite-sent/',
+         MyApplicationInviteSentView.as_view(),
+         name='coach-application-invite-sent'),
+    path('coach/applications/<int:pk>/link/',
+         MyApplicationLinkView.as_view(), name='coach-application-link'),
     path('day-comments/', DayCommentsView.as_view(), name='day-comments'),
     path('day-comments/<str:username>/<str:date>/', DayCommentView.as_view(),
          name='day-comment'),

@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -15,7 +14,9 @@ from questionnaire.serializers import (
     ClaimSerializer, MyQuestionnaireSerializer, QuestionnaireCreateSerializer,
     QuestionnaireSerializer,
 )
-from questionnaire.tokens import hash_claim_token, new_claim_token
+from questionnaire import invites
+from questionnaire.models import ApplicationInvite
+from questionnaire.tokens import hash_claim_token
 
 invalid_claim_token_message = 'Ссылка на анкету недействительна.'
 not_a_client_message = 'Привязать анкету может только клиент.'
@@ -27,21 +28,56 @@ other_coach_message = ('У клиента уже есть план у друго
 
 User = get_user_model()
 
+HAND_VIAS = (ApplicationInvite.Via.SHARE, ApplicationInvite.Via.SMS,
+             ApplicationInvite.Via.COPY)
+bad_via_message = 'Как отправлено: share, sms или copy.'
+cannot_link_message = ('Не получилось привязать: анкета уже привязана или '
+                       'это не аккаунт клиента.')
+
 
 def invite_link(questionnaire):
     """A new one-time sign-up link for the application's sender; the
     previous one stops working."""
 
-    token, token_hash, expires_at = new_claim_token()
-    questionnaire.claim_token_hash = token_hash
-    questionnaire.claim_token_expires_at = expires_at
-    questionnaire.save(update_fields=['claim_token_hash',
-                                      'claim_token_expires_at'])
-    base = settings.APP_BASE_URL.rstrip('/')
-    return {
-        'url': f'{base}/signup?from=invite&claim={token}',
-        'expires_at': expires_at.isoformat(),
-    }
+    return invites.new_link(questionnaire)
+
+
+def send_invite(questionnaire, request):
+    """POST …/invite/: a new link; with {"via": "bot"} the bot sends it
+    itself (the application came from the bot). The answer says whether it
+    was sent and what the invite's status is now."""
+
+    if request.data.get('via') == 'bot':
+        link, sent = invites.send_by_bot(questionnaire, request.user)
+    else:
+        link, sent = invites.new_link(questionnaire), False
+    questionnaire.refresh_from_db()
+    return {**link, 'sent': sent,
+            'invite': invites.invite_data(questionnaire)}
+
+
+def mark_invite_sent(questionnaire, request):
+    """POST …/invite-sent/ {"via": "share" | "sms" | "copy"} — the link
+    went out by hand: the application shows it."""
+
+    via = request.data.get('via')
+    if via not in HAND_VIAS:
+        return Response({'via': [bad_via_message]},
+                        status=status.HTTP_400_BAD_REQUEST)
+    invites.mark_sent(questionnaire, via, request.user)
+    questionnaire.refresh_from_db()
+    return Response({'invite': invites.invite_data(questionnaire)})
+
+
+def link_existing(questionnaire, request):
+    """POST …/link/ {"user": id} — the sender already has an account
+    (the guess shown in the application): link it to them."""
+
+    user = User.objects.filter(pk=request.data.get('user')).first()
+    if user is None or not invites.link_to_user(questionnaire, user):
+        return Response({'detail': cannot_link_message},
+                        status=status.HTTP_400_BAD_REQUEST)
+    return Response({'linked': True, 'user': user.pk})
 
 
 class QuestionnaireViewSet(
@@ -59,7 +95,7 @@ class QuestionnaireViewSet(
 
     queryset = Questionnaire.objects.select_related(
         'user', 'user__project_user', 'user__project_user__coach',
-        'progress', 'progress__coach')
+        'progress', 'progress__coach', 'invite')
     http_method_names = ['get', 'post', 'patch', 'head', 'options']
     throttle_scope = 'questionnaire'
     pagination_class = None
@@ -141,7 +177,19 @@ class QuestionnaireViewSet(
         if questionnaire.user_id is not None:
             return Response({'detail': already_linked_message},
                             status=status.HTTP_400_BAD_REQUEST)
-        return Response(invite_link(questionnaire))
+        return Response(send_invite(questionnaire, request))
+
+    @action(detail=True, methods=['post'], url_path='invite-sent')
+    def invite_sent(self, request, pk=None):
+        """Admin: the link went out by hand ({"via"})."""
+
+        return mark_invite_sent(self.get_object(), request)
+
+    @action(detail=True, methods=['post'])
+    def link(self, request, pk=None):
+        """Admin: link the application to an existing client account."""
+
+        return link_existing(self.get_object(), request)
 
     @action(detail=True, methods=['post'])
     def assign(self, request, pk=None):

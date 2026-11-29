@@ -38,4 +38,9 @@ def link_telegram(user, telegram_id, username=''):
             raise TelegramTakenError
         if first_time:
             start_switched_off(user)
+    # Applications they sent from the bot before having (or linking) an
+    # account become theirs.
+    from questionnaire.invites import link_by_telegram
+
+    transaction.on_commit(lambda: link_by_telegram(user, telegram_id))
     return account, first_time

@@ -134,3 +134,40 @@ class ApplicationProgress(models.Model):
 
     def __str__(self):
         return f'Анкета №{self.questionnaire_id}: {self.get_stage_display()}'
+
+
+class ApplicationInvite(models.Model):
+    """The last invitation sent to an application's sender: when, how and
+    by whom (a table of its own, so the questionnaire tables stay as they
+    are). A new link replaces the old one, so this says which one is out."""
+
+    class Via(models.TextChoices):
+        BOT = 'bot', 'ботом в Telegram'
+        SHARE = 'share', 'через «Поделиться» в Telegram'
+        SMS = 'sms', 'по SMS'
+        COPY = 'copy', 'ссылкой (скопирована)'
+
+    questionnaire = models.OneToOneField(
+        Questionnaire,
+        on_delete=models.CASCADE,
+        related_name='invite',
+        verbose_name='анкета',
+    )
+    sent_at = models.DateTimeField(verbose_name='отправлено')
+    via = models.CharField(max_length=5, choices=Via.choices,
+                           verbose_name='как')
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='+',
+        verbose_name='кто отправил',
+    )
+
+    class Meta:
+        verbose_name = 'Приглашение по анкете'
+        verbose_name_plural = 'Приглашения по анкетам'
+
+    def __str__(self):
+        return f'Анкета №{self.questionnaire_id}: {self.get_via_display()}'
