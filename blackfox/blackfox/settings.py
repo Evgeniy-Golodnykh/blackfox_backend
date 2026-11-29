@@ -242,6 +242,18 @@ DJOSER = {
     }
 }
 
+# One cache for all gunicorn workers (entrypoint.sh starts several). The
+# default per-process memory cache would break the FatSecret connect flow
+# (the request token saved in step one is read back by the callback, which
+# may land in another worker) and multiply the questionnaire throttle.
+# Files in the container's /tmp: no new table, cleared on redeploy as before.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': os.getenv('DJANGO_CACHE_DIR', '/tmp/blackfox-cache'),
+    }
+}
+
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(days=15),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=30),

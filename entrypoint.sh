@@ -14,4 +14,11 @@ python manage.py crontab add
 service cron start
 
 # Start BlackFox project
-exec gunicorn blackfox.wsgi:application --bind 0:8000
+# Several worker processes: without --workers gunicorn runs one, and every
+# request of every user waits in a single queue — the app's 8–12 requests
+# at start included, plus any slow call to FatSecret or Telegram made inside
+# a request. Plain processes, no threads: some libraries here aren't
+# thread-safe (drf-spectacular failed under gthread). Overridable via env.
+exec gunicorn blackfox.wsgi:application --bind 0:8000 \
+    --workers "${GUNICORN_WORKERS:-4}" \
+    --timeout "${GUNICORN_TIMEOUT:-60}"
