@@ -1,0 +1,35 @@
+name: server info (read-only)
+
+# Shows the production server's memory, CPU, disk and per-container usage.
+# Reads only: changes, restarts and deploys nothing. Started by a tag:
+# server-info-<n>.
+
+on:
+  push:
+    tags:
+      - 'server-info-*'
+
+jobs:
+  info:
+    runs-on: ubuntu-latest
+    steps:
+    - name: read over ssh
+      uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          OUT=$(
+            echo "== memory (MB)"; free -m
+            echo "== CPUs"; nproc
+            echo "== load"; uptime
+            echo "== disk"; df -h /
+            echo "== containers"; sudo docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
+            echo "== backend processes"; sudo docker compose top backend 2>/dev/null | head -20 || true
+          )
+          echo "$OUT"
+          # Also as an annotation, so the numbers can be read from the
+          # public API without signing in to see the log.
+          echo "::notice title=server info::$(printf '%s' "$OUT" | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"
