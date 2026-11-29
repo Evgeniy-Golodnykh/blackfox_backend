@@ -1,6 +1,7 @@
 name: server info (read-only)
 
-# Shows the production server's memory, CPU, disk and per-container usage.
+# Shows the production server's memory, CPU, disk and per-container usage,
+# and what takes the disk space (folders, Docker, logs, database backups).
 # Reads only: changes, restarts and deploys nothing. Started by a tag:
 # server-info-<n>.
 
@@ -28,6 +29,20 @@ jobs:
             echo "== disk"; df -h /
             echo "== containers"; sudo docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
             echo "== backend processes"; sudo docker compose top backend 2>/dev/null | head -20 || true
+            echo "== disk: top folders"; sudo du -xh --max-depth=1 / 2>/dev/null | sort -h | tail -12
+            echo "== disk: /var"; sudo du -xh --max-depth=1 /var 2>/dev/null | sort -h | tail -8
+            echo "== disk: home"; sudo du -xh --max-depth=1 "$HOME" 2>/dev/null | sort -h | tail -8
+            echo "== docker"; sudo docker system df
+            echo "== docker images"; sudo docker images --format '{{.Repository}}:{{.Tag}} {{.Size}} {{.CreatedSince}}'
+            echo "== docker: dangling images"; sudo docker images -f dangling=true -q | wc -l
+            echo "== docker volumes"; sudo docker system df -v 2>/dev/null | sed -n '/VOLUME NAME/,/^$/p'
+            echo "== docker folders"; sudo du -sh /var/lib/docker/overlay2 /var/lib/docker/volumes /var/lib/docker/containers /var/lib/docker/buildkit 2>/dev/null
+            echo "== container logs"; sudo sh -c 'du -h /var/lib/docker/containers/*/*-json.log' 2>/dev/null | sort -h | tail -6
+            echo "== system journal"; sudo journalctl --disk-usage 2>/dev/null
+            echo "== /var/log biggest"; sudo find /var/log -type f -size +20M -exec du -h {} + 2>/dev/null | sort -h | tail -8
+            echo "== apt cache"; sudo du -sh /var/cache/apt 2>/dev/null
+            echo "== db backups"; ls -la "$HOME/db_backups" 2>/dev/null | tail -25; sudo du -sh "$HOME/db_backups" 2>/dev/null
+            echo "== nginx config backups"; sudo find / -xdev -name 'default.conf.bak-*' 2>/dev/null | head
           )
           echo "$OUT"
           # Also as an annotation, so the numbers can be read from the
