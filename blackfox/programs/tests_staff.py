@@ -34,9 +34,8 @@ class ProgramCoachTests(APITestCase):
 
     def add_author(self, coach):
         self.as_(self.boss)
-        data = self.client.post(f'{self.url}authors/', {'user': coach.pk},
+        return self.client.post(f'{self.url}authors/', {'user': coach.pk},
                                 format='json').json()
-        return data
 
     def test_only_the_programs_they_lead(self):
         self.as_(self.fox)

@@ -108,8 +108,9 @@ class Ticks:
 
     def streak(self):
         count = 0
-        day = self.today if self.all_taken(self.today) else \
-            self.today - timedelta(days=1)
+        day = self.today
+        if not self.all_taken(day):
+            day -= timedelta(days=1)
         while self.all_taken(day):
             count += 1
             day -= timedelta(days=1)

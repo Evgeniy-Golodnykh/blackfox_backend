@@ -155,8 +155,9 @@ def chosen_date(request):
         value = dt.date.fromisoformat(str(raw))
     except ValueError:
         return None
-    return value if today - timedelta(days=BACK_DAYS) <= value <= today \
-        else None
+    if today - timedelta(days=BACK_DAYS) <= value <= today:
+        return value
+    return None
 
 
 class LogView(APIView):
