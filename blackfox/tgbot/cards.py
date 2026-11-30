@@ -64,8 +64,15 @@ def meals_for(user, date):
     """Calories per meal from FatSecret (the diary keeps only day totals).
     Empty if FatSecret isn't linked or doesn't answer."""
 
+    return food_day(user, date)[0]
+
+
+def food_day(user, date):
+    """(meals, top foods) for the day from FatSecret: calories per meal,
+    and the three most caloric foods. ([], []) if it doesn't answer."""
+
     if not (user.fatsecret_token and user.fatsecret_secret):
-        return []
+        return [], []
     try:
         from fatsecret.tools import (
             PARAMS_FOOD_DAILY, fatsecret, get_fatsecret_data,
@@ -80,19 +87,84 @@ def meals_for(user, date):
     except Exception as err:
         logger.warning('FatSecret meals for %s failed: %s', user.pk,
                        type(err).__name__)
-        return []
+        return [], []
     entries = (day or {}).get('food_entry') or []
     if isinstance(entries, dict):  # FatSecret sends a lone entry bare
         entries = [entries]
     totals = {}
+    foods = []
     for entry in entries:
         try:
             calories = float(entry.get('calories', 0))
         except (TypeError, ValueError):
             continue
         totals[entry.get('meal')] = totals.get(entry.get('meal'), 0) + calories
-    return [{'name': name, 'calories': round(totals[key])}
-            for key, name in MEAL_NAMES if totals.get(key)]
+        name = str(entry.get('food_entry_name') or '').strip()
+        if name and calories > 0:
+            foods.append({'name': name[:40], 'calories': round(calories)})
+    meals = [{'name': name, 'calories': round(totals[key])}
+             for key, name in MEAL_NAMES if totals.get(key)]
+    foods.sort(key=lambda f: -f['calories'])
+    return meals, foods[:3]
+
+
+MACROS = (('protein', 'protein'), ('fat', 'fat'),
+          ('carbs', 'carbohydrate'), ('fiber', 'fiber'), ('sugar', 'sugar'))
+
+
+def checkin_of(user, since, until):
+    """Average sleep / wellbeing / stress / hunger (1–5) over the days, and
+    how many days were checked in. None if none."""
+
+    from checkins.models import DailyCheckin
+
+    rows = list(DailyCheckin.objects.filter(user=user, date__gte=since,
+                                            date__lte=until))
+    if not rows:
+        return None
+    return {
+        **{key: average(getattr(r, key) for r in rows) for key in (
+            'sleep', 'wellbeing', 'stress', 'hunger')},
+        'days': len(rows),
+    }
+
+
+def workouts_between(user, since, until):
+    """Workouts of training programs logged in those days:
+    [{"program", "title"}], newest first."""
+
+    from programs.models import WorkoutLog
+
+    return [{'program': log.day.program.title, 'title': log.day.title}
+            for log in WorkoutLog.objects.select_related(
+                'day', 'day__program').filter(
+                user=user, done_on__gte=since, done_on__lte=until)]
+
+
+def supplements_between(user, since, until):
+    """{"taken", "due"} — supplements ticked taken vs due in those days;
+    None if the client takes none."""
+
+    from supplements.models import SupplementItem, SupplementLog
+
+    items = list(SupplementItem.objects.filter(
+        user=user, state=SupplementItem.State.ACTIVE))
+    if not items:
+        return None
+    due = 0
+    day = since
+    while day <= until:
+        due += sum(1 for i in items if i.created_at.date() <= day)
+        day += timedelta(days=1)
+    taken = SupplementLog.objects.filter(
+        item__in=items, date__gte=since, date__lte=until,
+        status=SupplementLog.Status.TAKEN).count()
+    return {'taken': taken, 'due': due} if due else None
+
+
+def macro_average(entries, field):
+    values = [getattr(e, f'{field}_actual') for e in entries]
+    return round(sum(values) / len(values)) if values else None
 
 
 def first_name(user):
@@ -126,7 +198,7 @@ def day_card(user, date, with_meals=True):
         'sugar': round(entry.sugar_actual),
         'target': target,
         'streak': logging_streak(user, date),
-        'meals': meals_for(user, date) if with_meals else [],
+        'meals': [],
         'last7': [
             {'date': (date - timedelta(days=back)).isoformat(),
              'calories': getattr(week.get(date - timedelta(days=back)),
@@ -136,6 +208,22 @@ def day_card(user, date, with_meals=True):
         # The coach's comment — the card puts it first.
         'note': day_comment(user, date),
     }
+    if with_meals:
+        data['meals'], data['topFoods'] = food_day(user, date)
+    logged = [e for e in week.values() if has_food(e)]
+    if len(logged) > 1:
+        data['avg7'] = {'calories': macro_average(logged, 'calories'),
+                        'protein': macro_average(logged, 'protein'),
+                        'days': len(logged)}
+    checkin = checkin_of(user, date, date)
+    if checkin:
+        data['checkin'] = checkin
+    workouts = workouts_between(user, date, date)
+    if workouts:
+        data['workouts'] = workouts
+    supplements = supplements_between(user, date, date)
+    if supplements:
+        data['supplements'] = supplements
     burned = burned_on(user, date)
     if burned:
         data['burned'] = burned
@@ -145,20 +233,63 @@ def day_card(user, date, with_meals=True):
     return data
 
 
+def energy_of(user, logged):
+    """Average eaten / burned a day and the balance over the days with
+    both, or None without activity data."""
+
+    pairs = [(e.calories_actual, burned_on(user, e.date)) for e in logged]
+    pairs = [(eaten, out) for eaten, out in pairs if out]
+    if not pairs:
+        return None
+    return {
+        'eaten': round(sum(e for e, _ in pairs) / len(pairs)),
+        'burned': round(sum(o for _, o in pairs) / len(pairs)),
+        # Eaten minus burned over those days, kcal.
+        'balance': round(sum(e - o for e, o in pairs)),
+        'days': len(pairs),
+    }
+
+
+def week_extras(user, start, logged, target):
+    """Protein days, energy and the week before, for the week card."""
+
+    extras = {}
+    if target.get('protein'):
+        extras['proteinDays'] = sum(
+            1 for e in logged if e.protein_actual >= 0.9 * target['protein'])
+    energy = energy_of(user, logged)
+    if energy:
+        extras['energy'] = energy
+    before = [e for e in diary_by_date(user, start - timedelta(days=7),
+                                       start - timedelta(days=1)).values()
+              if has_food(e)]
+    if before:
+        extras['prev'] = {'calories': macro_average(before, 'calories'),
+                          'protein': macro_average(before, 'protein')}
+    return extras
+
+
 def week_card(user, monday):
     start, end = monday - timedelta(days=7), monday - timedelta(days=1)
     diary = diary_by_date(user, start, end)
     if not any(has_food(e) for e in diary.values()):
         return None
-    targets = [e.calories_target for e in diary.values()
-               if has_food(e) and e.calories_target]
+    logged = [e for e in diary.values() if has_food(e)]
+    target = {}
+    for key, field in (('calories', 'calories'),) + MACROS:
+        values = [getattr(e, f'{field}_target') for e in logged
+                  if getattr(e, f'{field}_target')]
+        if values:
+            target[key] = round(sum(values) / len(values))
     data = {
         'kind': 'week',
         'from': start.isoformat(),
         'to': end.isoformat(),
         'name': first_name(user),
-        'target': ({'calories': round(sum(targets) / len(targets))}
-                   if targets else {}),
+        'target': target,
+        # Averages over the days with food.
+        'avg': {key: macro_average(logged, field)
+                for key, field in (('calories', 'calories'),) + MACROS},
         'days': [
             {'date': (start + timedelta(days=i)).isoformat(),
              'calories': getattr(diary.get(start + timedelta(days=i)),
@@ -166,6 +297,16 @@ def week_card(user, monday):
             for i in range(7)
         ],
     }
+    data.update(week_extras(user, start, logged, target))
+    checkin = checkin_of(user, start, end)
+    if checkin:
+        data['checkin'] = checkin
+    workouts = len(workouts_between(user, start, end))
+    if workouts:
+        data['workouts'] = workouts
+    supplements = supplements_between(user, start, end)
+    if supplements:
+        data['supplements'] = supplements
     weight = weight_block(user, end)
     if weight:
         data['weight'] = weight

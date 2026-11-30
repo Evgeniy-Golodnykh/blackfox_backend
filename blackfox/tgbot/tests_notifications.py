@@ -89,7 +89,7 @@ class DigestTests(TestCase):
                                    calories_burned=2335)
         self.assertIn('⚡️ Потрачено 2\u00a0335 ккал · баланс ≈ −495 (оценка)',
                       digest.daily_report(self.user, TODAY).text)
-        with mock.patch('tgbot.cards.meals_for', return_value=[]):
+        with mock.patch('tgbot.cards.food_day', return_value=([], [])):
             self.assertEqual(cards.day_card(self.user, TODAY)['burned'], 2335)
 
     def test_daily_report_over_and_under(self):
@@ -377,9 +377,9 @@ class CardDataTests(TestCase):
         for back in (1, 2, 4):
             eat(self.user, TODAY - timedelta(days=back), weight=82.0)
         eat(self.user, TODAY, calories=1840, protein=118, weight=81.6)
-        with mock.patch('tgbot.cards.meals_for', return_value=[
+        with mock.patch('tgbot.cards.food_day', return_value=([
             {'name': 'Завтрак', 'calories': 420},
-        ]):
+        ], [{'name': 'Овсянка', 'calories': 300}])):
             data = cards.day_card(self.user, TODAY)
 
         self.assertEqual(data['kind'], 'day')
@@ -406,7 +406,9 @@ class CardDataTests(TestCase):
                          ('2026-11-16', '2026-11-22'))
         self.assertEqual([d['calories'] for d in data['days']],
                          [2100, 0, 0, 0, 0, 1800, 0])
-        self.assertEqual(data['target'], {'calories': 2000})
+        self.assertEqual(data['target']['calories'], 2000)
+        self.assertEqual(data['target']['protein'], 140)
+        self.assertIsInstance(data['avg']['calories'], int)
 
     def test_meals_from_fatsecret(self):
         entries = {'food_entry': [
@@ -431,7 +433,7 @@ class CardDataTests(TestCase):
 @override_settings(TELEGRAM_REPORT_CARDS=True)
 @mock.patch('tgbot.scheduler.time.sleep')
 @mock.patch('tgbot.scheduler.refresh_diary')
-@mock.patch('tgbot.cards.meals_for', return_value=[])
+@mock.patch('tgbot.cards.food_day', return_value=([], []))
 @mock.patch('tgbot.scheduler.send_message', return_value=SENT)
 @mock.patch('tgbot.scheduler.send_photo', return_value=SENT)
 class CardDeliveryTests(TestCase):
