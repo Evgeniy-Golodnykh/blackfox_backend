@@ -64,3 +64,18 @@ def tell_authors(program, text):
     if chats:
         threading.Thread(target=send, daemon=True).start()
     return len(chats)
+
+
+def tell_admin(text):
+    """The admins' chat (TELEGRAM_NOTIFY_CHAT_ID), in the background."""
+
+    import threading
+
+    from django.conf import settings
+
+    from tgbot.telegram_api import send_message
+
+    chat = settings.TELEGRAM_NOTIFY_CHAT_ID
+    if chat:
+        threading.Thread(target=send_message, args=(chat, text),
+                         daemon=True).start()

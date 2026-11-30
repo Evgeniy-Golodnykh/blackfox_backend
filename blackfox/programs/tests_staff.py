@@ -57,9 +57,6 @@ class ProgramCoachTests(APITestCase):
             self.assertEqual(self.client.patch(self.url, patch,
                                                format='json').status_code,
                              403)
-        self.assertEqual(self.client.post(ADMIN_URL, {
-            'sport': 'running', 'title': 'x', 'weeks': 4},
-            format='json').status_code, 403)
         # Another coach — nothing.
         self.as_(self.wolf)
         self.assertEqual(self.client.post(f'{self.url}days/', {
@@ -140,3 +137,90 @@ class ProgramCoachTests(APITestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post('/api/programs/hyrox/start/')
         self.assertIn('Новый участник', tell.call_args.args[1])
+
+
+@mock.patch('programs.bot.tell_authors')
+@mock.patch('programs.bot.tell_admin')
+class CoachProgramTests(APITestCase):
+    """A program coach makes their own program: a draft they fill in, sent
+    for review; the admin approves it (then the coach may open it) or
+    returns it with a comment."""
+
+    def setUp(self):
+        from programs.models import CoachDuties
+
+        self.boss = user_with('boss', User.Roles.ADMIN)
+        self.fox = user_with('fox', User.Roles.COACH)
+        CoachDuties.objects.create(user=self.fox, nutrition=False,
+                                   programs=True)
+        self.client.force_authenticate(self.fox)
+        response = self.client.post(ADMIN_URL, {
+            'kind': 'subscription', 'sport': 'functional',
+            'title': 'Гиря каждый день', 'days_per_week': 5, 'minutes': 40,
+            'price': 1990, 'new_direction': 'Гиревой спорт'},
+            format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        self.slug = response.json()['slug']
+        self.url = f'{ADMIN_URL}{self.slug}/'
+
+    def review(self, action, **extra):
+        return self.client.post(self.url + 'review/',
+                                {'action': action, **extra}, format='json')
+
+    def test_draft_review_approve_open(self, admin, authors):
+        data = self.client.get(self.url).json()
+        self.assertEqual(data['review']['status'], 'draft')
+        self.assertEqual(data['review']['proposed_price'], 1990)
+        self.assertIsNone(data['price'])  # only proposed
+        self.assertEqual([a['username'] for a in data['authors']], ['fox'])
+        # A draft's card is the coach's to edit; opening isn't.
+        self.assertEqual(self.client.patch(self.url, {
+            'title': 'Гиря 365', 'minutes': 45}, format='json').status_code,
+            200)
+        self.assertEqual(self.client.patch(self.url, {
+            'is_published': True, 'starts_on': START.isoformat()},
+            format='json').status_code, 400)
+        self.assertEqual(self.review('submit').status_code, 400)  # empty
+        ProgramDay.objects.create(program=TrainingProgram.objects.get(
+            slug=self.slug), day=1, title='Махи', base='x')
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.review('submit').json()['review']
+                             ['status'], 'review')
+        self.assertIn('Гиревой спорт', admin.call_args.args[0])
+        # Under review: the card is locked for the coach.
+        self.assertEqual(self.client.patch(self.url, {'title': 'x'},
+                                           format='json').status_code, 403)
+        self.assertEqual(self.review('approve').status_code, 400)
+        self.client.force_authenticate(self.boss)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.review('approve')
+        self.assertIn('одобрена', authors.call_args.args[1])
+        self.client.force_authenticate(self.fox)
+        self.assertEqual(self.client.patch(self.url, {
+            'is_published': True, 'starts_on': START.isoformat()},
+            format='json').status_code, 200)
+
+    def test_returned_with_a_comment(self, admin, authors):
+        ProgramDay.objects.create(program=TrainingProgram.objects.get(
+            slug=self.slug), day=1, title='Махи', base='x')
+        self.review('submit')
+        self.client.force_authenticate(self.boss)
+        with self.captureOnCommitCallbacks(execute=True):
+            data = self.review('return', comment='Добавьте разминку').json()
+        self.assertEqual((data['review']['status'],
+                          data['review']['comment']),
+                         ('returned', 'Добавьте разминку'))
+        self.assertIn('Добавьте разминку', authors.call_args.args[1])
+        self.client.force_authenticate(self.fox)
+        alerts = self.client.get('/api/staff/programs/').json()[0][
+            'stats']['alerts']
+        self.assertIn('returned', [a['kind'] for a in alerts])
+        self.assertEqual(self.client.patch(self.url, {'title': 'Гиря 2'},
+                                           format='json').status_code, 200)
+
+    def test_a_nutrition_coach_cant_make_programs(self, *_):
+        wolf = user_with('wolf', User.Roles.COACH)
+        self.client.force_authenticate(wolf)
+        self.assertEqual(self.client.post(ADMIN_URL, {
+            'kind': 'once', 'sport': 'running', 'title': 'x', 'weeks': 4},
+            format='json').status_code, 403)

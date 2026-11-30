@@ -9,7 +9,7 @@ from django.db.models import Max
 
 from programs.access import has_paid, is_calendar, trial_end
 from programs.models import (
-    CoachDuties, ProgramAuthor, TrainingProgram, WorkoutLog,
+    CoachDuties, ProgramAuthor, ProgramReview, TrainingProgram, WorkoutLog,
 )
 
 ACTIVE_DAYS = 7
@@ -107,6 +107,9 @@ def program_stats(program, today):
         alerts.append({'kind': 'expired', 'count': expired_recently})
     if not program.days.exists():
         alerts.append({'kind': 'empty'})
+    review = ProgramReview.objects.filter(program=program).first()
+    if review is not None and review.status in ('review', 'returned'):
+        alerts.append({'kind': review.status, 'comment': review.comment})
     return {**counts, 'scheduled_until': scheduled_until, 'alerts': alerts}
 
 

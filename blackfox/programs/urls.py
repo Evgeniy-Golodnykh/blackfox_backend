@@ -3,7 +3,7 @@ from django.urls import path
 from programs.admin_api import (
     AdminAccessView, AdminAuthorsView, AdminClientDiaryView,
     AdminClientsView, AdminDayView, AdminDaysView, AdminImportView,
-    AdminProgramsView, AdminProgramView, StaffParticipantsView,
+    AdminProgramsView, AdminProgramView, ReviewView, StaffParticipantsView,
     StaffProgramsView,
 )
 from programs.views import (
@@ -26,6 +26,8 @@ urlpatterns = [
          name='admin-program-clients'),
     path('admin/programs/<slug:slug>/clients/<int:pk>/access/',
          AdminAccessView.as_view(), name='admin-program-access'),
+    path('admin/programs/<slug:slug>/review/', ReviewView.as_view(),
+         name='admin-program-review'),
     path('admin/programs/<slug:slug>/authors/', AdminAuthorsView.as_view(),
          name='admin-program-authors'),
     path('admin/programs/<slug:slug>/clients/<int:pk>/diary/',

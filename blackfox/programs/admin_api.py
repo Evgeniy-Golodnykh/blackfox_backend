@@ -32,11 +32,48 @@ admin_only_message = 'Это меняет администратор.'
 no_weeks_message = 'Для разовой программы укажите, сколько недель.'
 
 
-def author_may(request):
-    """A program's coach changes only AUTHOR_FIELDS."""
+# While their own program is a draft (or returned), its coach also edits
+# the card; the price they give is a proposal for the admin.
+DRAFT_FIELDS = AUTHOR_FIELDS + INFO_FIELDS + ('title', 'price')
+not_approved_message = ('Программу ещё не одобрил администратор — '
+                        'отправьте её на проверку.')
 
-    return request.user.is_admin or all(key in AUTHOR_FIELDS
+
+def review_of(program):
+    from programs.models import ProgramReview
+
+    return ProgramReview.objects.filter(program=program).first()
+
+
+def is_draft(program):
+    from programs.models import ProgramReview
+
+    review = review_of(program)
+    return bool(review and review.status in (
+        ProgramReview.Status.DRAFT, ProgramReview.Status.RETURNED))
+
+
+def author_may(request, program):
+    """A program's coach changes AUTHOR_FIELDS — and the card while it's
+    their draft."""
+
+    allowed = DRAFT_FIELDS if is_draft(program) else AUTHOR_FIELDS
+    return request.user.is_admin or all(key in allowed
                                         for key in request.data)
+
+
+def review_data(program):
+    review = review_of(program)
+    if review is None:
+        return None
+    return {
+        'status': review.status,
+        'comment': review.comment,
+        'proposed_price': review.proposed_price,
+        'new_direction': review.new_direction,
+        'created_by': person(review.created_by) if review.created_by
+        else None,
+    }
 
 
 class CanManageProgram(BasePermission):
@@ -111,6 +148,7 @@ def program_data(program, today=None):
         'authors': [person(a.user) for a in program.authors.select_related(
             'user')],
         'stats': program_stats(program, today or date.today()),
+        'review': review_data(program),
     }
 
 
@@ -143,7 +181,10 @@ class AdminProgramsView(APIView):
                          for p in managed_programs(request.user)])
 
     def post(self, request):
-        if not request.user.is_admin:
+        from programs.staff import duties_of
+
+        coach = not request.user.is_admin
+        if coach and not (duties_of(request.user) or {}).get('programs'):
             return Response({'detail': admin_only_message},
                             status=status.HTTP_403_FORBIDDEN)
         serializer = InfoSerializer(data=request.data)
@@ -172,7 +213,18 @@ class AdminProgramsView(APIView):
             serializer.save(program=program, kind=kind,
                             weeks=serializer.validated_data.get('weeks')
                             if once else None)
-            if price is not None:
+            if coach:
+                # The coach's own: a draft they lead, the price a proposal.
+                from programs.models import ProgramAuthor, ProgramReview
+
+                ProgramAuthor.objects.create(program=program,
+                                             user=request.user)
+                ProgramReview.objects.create(
+                    program=program, created_by=request.user,
+                    proposed_price=price,
+                    new_direction=str(request.data.get('new_direction')
+                                      or '').strip()[:120])
+            elif price is not None:
                 ProgramPrice.objects.create(program=program, rubles=price)
         return Response(program_data(program),
                         status=status.HTTP_201_CREATED)
@@ -189,7 +241,7 @@ class AdminProgramView(APIView):
 
     def patch(self, request, slug):
         program = get_object_or_404(TrainingProgram, slug=slug)
-        if not author_may(request):
+        if not author_may(request, program):
             return Response({'detail': admin_only_message},
                             status=status.HTTP_403_FORBIDDEN)
         schedule = schedule_for(program)
@@ -198,8 +250,7 @@ class AdminProgramView(APIView):
         if not once:  # a one-off program always runs from the client's day 1
             apply_schedule(schedule, request.data, errors)
         info_serializer = info_change(program, request.data, errors)
-        if 'is_published' in request.data:
-            program.is_published = bool(request.data['is_published'])
+        apply_publish(program, request.data, errors)
         if (program.is_published
                 and schedule.mode == ProgramSchedule.Mode.CALENDAR
                 and not schedule.starts_on):
@@ -211,13 +262,36 @@ class AdminProgramView(APIView):
         if errors:
             return Response(errors, status=status.HTTP_400_BAD_REQUEST)
         if 'price' in request.data:
-            ProgramPrice.objects.update_or_create(
-                program=program, defaults={'rubles': price})
+            save_price(program, price, request.user)
         if info_serializer is not None:
             info_serializer.save()
         schedule.save()
         program.save()
         return Response(program_data(program))
+
+
+def apply_publish(program, data, errors):
+    """Open / close; a coach's program — only once approved."""
+
+    if 'is_published' not in data:
+        return
+    program.is_published = bool(data['is_published'])
+    review = review_of(program)
+    if (program.is_published and review is not None
+            and review.status != review.Status.APPROVED):
+        errors['is_published'] = [not_approved_message]
+
+
+def save_price(program, price, user):
+    """The admin sets the price; a coach (their draft) proposes one."""
+
+    if user.is_admin:
+        ProgramPrice.objects.update_or_create(program=program,
+                                              defaults={'rubles': price})
+        return
+    review = review_of(program)
+    review.proposed_price = price
+    review.save(update_fields=['proposed_price'])
 
 
 def info_change(program, data, errors):
@@ -485,3 +559,53 @@ class StaffParticipantsView(APIView):
 
         return Response(participants(managed_programs(request.user),
                                      local_today(request.user)))
+
+
+class ReviewView(APIView):
+    """POST /api/admin/programs/<slug>/review/ {"action": …}:
+    «submit» — the coach sends their draft for review (the admin hears);
+    «approve» / «return» {"comment"} — the admin's answer (the coach
+    hears). Approved — the coach may open it."""
+
+    permission_classes = (IsAuthenticated, CanManageProgram)
+
+    def post(self, request, slug):
+        from programs.bot import tell_admin, tell_authors
+        from programs.models import ProgramReview
+
+        program = get_object_or_404(TrainingProgram, slug=slug)
+        review = review_of(program)
+        action = request.data.get('action')
+        if review is None:
+            return Response({'detail': 'Эта программа не на проверке.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        states = ProgramReview.Status
+        if action == 'submit' and review.status in (states.DRAFT,
+                                                    states.RETURNED):
+            if not program.days.exists():
+                return Response({'detail': 'Добавьте хотя бы одну '
+                                           'тренировку.'},
+                                status=status.HTTP_400_BAD_REQUEST)
+            review.status = states.REVIEW
+            who = review.created_by
+            name = person(who)['name'] if who else 'Тренер'
+            text = (f'📝 {name} прислал программу «{program.title}» на '
+                    'проверку.')
+            if review.new_direction:
+                text += (' Предлагает новое направление: '
+                         f'{review.new_direction}.')
+            transaction.on_commit(lambda: tell_admin(text))
+        elif action in ('approve', 'return') and request.user.is_admin:
+            review.status = (states.APPROVED if action == 'approve'
+                             else states.RETURNED)
+            review.comment = str(request.data.get('comment') or '')[:1000]
+            text = (f'✅ Программа «{program.title}» одобрена — можно '
+                    'открывать её клиентам.' if action == 'approve' else
+                    f'↩️ Программу «{program.title}» вернули на доработку'
+                    + (f': {review.comment}' if review.comment else '.'))
+            transaction.on_commit(lambda: tell_authors(program, text))
+        else:
+            return Response({'detail': 'Так нельзя.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        review.save()
+        return Response(program_data(program))

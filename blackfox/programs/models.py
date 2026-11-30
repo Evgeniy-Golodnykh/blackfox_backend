@@ -274,3 +274,40 @@ class CoachDuties(models.Model):
         parts = [p for p, on in (('питание', self.nutrition),
                                  ('программы', self.programs)) if on]
         return f'{self.user}: {", ".join(parts) or "—"}'
+
+
+class ProgramReview(models.Model):
+    """A program a coach made: a draft until they send it for review, then
+    the admin approves it (the coach may open it) or returns it with a
+    comment. Programs the admin made have no row — approved (a table of
+    its own, so the programs table stays as it is)."""
+
+    class Status(models.TextChoices):
+        DRAFT = 'draft', 'черновик'
+        REVIEW = 'review', 'на проверке'
+        RETURNED = 'returned', 'вернули на доработку'
+        APPROVED = 'approved', 'одобрена'
+
+    program = models.OneToOneField(TrainingProgram, on_delete=models.CASCADE,
+                                   related_name='review',
+                                   verbose_name='программа')
+    status = models.CharField(max_length=8, choices=Status.choices,
+                              default=Status.DRAFT, verbose_name='статус')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,
+                                   on_delete=models.SET_NULL, null=True,
+                                   related_name='+', verbose_name='создал')
+    comment = models.TextField(blank=True, default='', max_length=1000,
+                               verbose_name='комментарий администратора')
+    proposed_price = models.PositiveIntegerField(
+        null=True, blank=True, verbose_name='предложенная цена, ₽')
+    new_direction = models.CharField(
+        max_length=120, blank=True, default='',
+        verbose_name='предложено новое направление')
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='изменено')
+
+    class Meta:
+        verbose_name = 'Проверка программы'
+        verbose_name_plural = 'Проверка программ'
+
+    def __str__(self):
+        return f'{self.program}: {self.get_status_display()}'
