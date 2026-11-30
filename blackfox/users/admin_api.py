@@ -30,6 +30,9 @@ class AdminUserSerializer(UserValidationMixin, serializers.ModelSerializer):
     fatsecret_account = serializers.SerializerMethodField()
     telegram = serializers.SerializerMethodField()
     coach = serializers.SerializerMethodField()
+    # {"nutrition": bool, "programs": bool} — what a coach leads.
+    duties = serializers.DictField(child=serializers.BooleanField(),
+                                   required=False)
 
     class Meta:
         model = User
@@ -37,8 +40,16 @@ class AdminUserSerializer(UserValidationMixin, serializers.ModelSerializer):
             'id', 'username', 'email', 'first_name', 'last_name', 'gender',
             'role', 'is_active', 'image', 'date_joined', 'last_login',
             'coach_profile', 'fatsecret_account', 'telegram', 'coach',
+            'duties',
         )
         read_only_fields = ('id', 'image', 'date_joined', 'last_login')
+
+    def to_representation(self, instance):
+        from programs.staff import duties_of
+
+        data = super().to_representation(instance)
+        data['duties'] = duties_of(instance)
+        return data
 
     def get_fatsecret_account(self, user):
         return bool(user.fatsecret_token and user.fatsecret_secret)
@@ -77,7 +88,10 @@ class AdminUserSerializer(UserValidationMixin, serializers.ModelSerializer):
     def update(self, instance, validated_data):
         from coaching.access import coached_ids
 
+        from programs.models import CoachDuties
+
         profile = validated_data.pop('coach_profile', None)
+        duties = validated_data.pop('duties', None)
         blocking_coach = (instance.is_coach and instance.is_active
                           and validated_data.get('is_active') is False)
         instance = super().update(instance, validated_data)
@@ -91,6 +105,10 @@ class AdminUserSerializer(UserValidationMixin, serializers.ModelSerializer):
         if profile is not None and instance.is_coach:
             CoachProfile.objects.update_or_create(user=instance,
                                                   defaults=profile)
+        if duties is not None and instance.is_coach:
+            CoachDuties.objects.update_or_create(user=instance, defaults={
+                key: bool(duties[key]) for key in ('nutrition', 'programs')
+                if key in duties})
         return instance
 
 

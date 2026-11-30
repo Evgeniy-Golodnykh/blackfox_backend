@@ -5,22 +5,53 @@ clients who paid (there's no online payment yet)."""
 
 from datetime import date, timedelta
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api.permissions import IsAdmin
+
+from api.permissions import IsAdmin, IsAdminOrCoach
 from course.progress import local_today
 from programs.access import full_access_until, has_paid, is_once
 from programs.models import (
     ProgramDay, ProgramEnrollment, ProgramInfo, ProgramPrice,
     ProgramSchedule, TrainingProgram, WorkoutLog,
 )
+from programs.staff import person, program_stats
 
+User = get_user_model()
 INFO_FIELDS = ('summary', 'weeks', 'days_per_week', 'minutes')
+# What a program's coach may change; the rest (the card, type, price,
+# who leads it) is the admin's.
+AUTHOR_FIELDS = ('is_published', 'starts_on')
+admin_only_message = 'Это меняет администратор.'
+no_weeks_message = 'Для разовой программы укажите, сколько недель.'
+
+
+def author_may(request):
+    """A program's coach changes only AUTHOR_FIELDS."""
+
+    return request.user.is_admin or all(key in AUTHOR_FIELDS
+                                        for key in request.data)
+
+
+class CanManageProgram(BasePermission):
+    """The admin, or a coach the admin added to this program."""
+
+    message = 'Эта программа ведётся не вами.'
+
+    def has_permission(self, request, view):
+        from programs.staff import can_manage
+
+        slug = view.kwargs.get('slug')
+        program = TrainingProgram.objects.filter(slug=slug).first()
+        if program is None:
+            return request.user.is_authenticated  # → 404 in the view
+        return can_manage(request.user, program)
 
 
 class DaySerializer(serializers.ModelSerializer):
@@ -49,7 +80,7 @@ def schedule_for(program):
     return schedule
 
 
-def program_data(program):
+def program_data(program, today=None):
     schedule = schedule_for(program)
     calendar = schedule.mode == ProgramSchedule.Mode.CALENDAR
     starts = schedule.starts_on if calendar else None
@@ -77,6 +108,9 @@ def program_data(program):
         'days': [{'day': d.day, 'title': d.title, 'date': when(d.day)}
                  for d in days],
         'clients': program.enrollments.count(),
+        'authors': [person(a.user) for a in program.authors.select_related(
+            'user')],
+        'stats': program_stats(program, today or date.today()),
     }
 
 
@@ -84,7 +118,7 @@ class InfoSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProgramInfo
         fields = ('sport', 'summary', 'weeks', 'days_per_week', 'minutes')
-        extra_kwargs = {'weeks': {'required': True, 'allow_null': False}}
+        extra_kwargs = {'weeks': {'required': False}}
 
 
 def new_slug(sport):
@@ -96,18 +130,29 @@ def new_slug(sport):
 
 class AdminProgramsView(APIView):
     """GET /api/admin/programs/ — every program with its days.
-    POST {"sport", "title", "summary", "weeks", "days_per_week", "minutes",
-    "price"} — a new one-off program (closed until the admin opens it)."""
+    A coach — the programs they lead.
+    POST {"kind", "sport", "title", "summary", "weeks", "days_per_week",
+    "minutes", "price"} — admin: a new program (closed until opened)."""
 
-    permission_classes = (IsAuthenticated, IsAdmin)
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
 
     def get(self, request):
-        return Response([program_data(p) for p in TrainingProgram.objects
-                         .prefetch_related('days').all()])
+        from programs.staff import managed_programs
+
+        return Response([program_data(p)
+                         for p in managed_programs(request.user)])
 
     def post(self, request):
+        if not request.user.is_admin:
+            return Response({'detail': admin_only_message},
+                            status=status.HTTP_403_FORBIDDEN)
         serializer = InfoSerializer(data=request.data)
         errors = {}
+        kind = request.data.get('kind') or ProgramInfo.Kind.ONCE
+        if kind not in ProgramInfo.Kind.values:
+            errors['kind'] = ['subscription или once.']
+        if kind == ProgramInfo.Kind.ONCE and not request.data.get('weeks'):
+            errors['weeks'] = [no_weeks_message]
         title = str(request.data.get('title') or '').strip()[:120]
         if not title:
             errors['title'] = ['Напишите название программы.']
@@ -120,9 +165,13 @@ class AdminProgramsView(APIView):
         with transaction.atomic():
             program = TrainingProgram.objects.create(
                 slug=new_slug(sport), title=title, is_published=False)
+            once = kind == ProgramInfo.Kind.ONCE
             ProgramSchedule.objects.create(
-                program=program, mode=ProgramSchedule.Mode.PERSONAL)
-            serializer.save(program=program, kind=ProgramInfo.Kind.ONCE)
+                program=program, mode=ProgramSchedule.Mode.PERSONAL if once
+                else ProgramSchedule.Mode.CALENDAR)
+            serializer.save(program=program, kind=kind,
+                            weeks=serializer.validated_data.get('weeks')
+                            if once else None)
             if price is not None:
                 ProgramPrice.objects.create(program=program, rubles=price)
         return Response(program_data(program),
@@ -132,7 +181,7 @@ class AdminProgramsView(APIView):
 class AdminProgramView(APIView):
     """GET / PATCH {"is_published", "title"} /api/admin/programs/<slug>/."""
 
-    permission_classes = (IsAuthenticated, IsAdmin)
+    permission_classes = (IsAuthenticated, CanManageProgram)
 
     def get(self, request, slug):
         return Response(program_data(
@@ -140,20 +189,15 @@ class AdminProgramView(APIView):
 
     def patch(self, request, slug):
         program = get_object_or_404(TrainingProgram, slug=slug)
+        if not author_may(request):
+            return Response({'detail': admin_only_message},
+                            status=status.HTTP_403_FORBIDDEN)
         schedule = schedule_for(program)
         errors = {}
         once = is_once(program)
         if not once:  # a one-off program always runs from the client's day 1
             apply_schedule(schedule, request.data, errors)
-        info = ProgramInfo.objects.filter(program=program).first()
-        info_patch = {f: request.data[f] for f in INFO_FIELDS
-                      if f in request.data}
-        info_serializer = None
-        if info is not None and info_patch:
-            info_serializer = InfoSerializer(info, data=info_patch,
-                                             partial=True)
-            if not info_serializer.is_valid():
-                errors.update(info_serializer.errors)
+        info_serializer = info_change(program, request.data, errors)
         if 'is_published' in request.data:
             program.is_published = bool(request.data['is_published'])
         if (program.is_published
@@ -174,6 +218,19 @@ class AdminProgramView(APIView):
         schedule.save()
         program.save()
         return Response(program_data(program))
+
+
+def info_change(program, data, errors):
+    """A checked serializer for the card fields in data, or None."""
+
+    info = ProgramInfo.objects.filter(program=program).first()
+    patch = {f: data[f] for f in INFO_FIELDS if f in data}
+    if info is None or not patch:
+        return None
+    serializer = InfoSerializer(info, data=patch, partial=True)
+    if not serializer.is_valid():
+        errors.update(serializer.errors)
+    return serializer
 
 
 def apply_schedule(schedule, data, errors):
@@ -205,7 +262,7 @@ def parse_price(data, errors):
 class AdminDaysView(APIView):
     """POST /api/admin/programs/<slug>/days/ — add a day."""
 
-    permission_classes = (IsAuthenticated, IsAdmin)
+    permission_classes = (IsAuthenticated, CanManageProgram)
 
     def post(self, request, slug):
         program = get_object_or_404(TrainingProgram, slug=slug)
@@ -219,7 +276,7 @@ class AdminDaysView(APIView):
 class AdminDayView(APIView):
     """GET / PUT / DELETE /api/admin/programs/<slug>/days/<day>/."""
 
-    permission_classes = (IsAuthenticated, IsAdmin)
+    permission_classes = (IsAuthenticated, CanManageProgram)
 
     def row(self, slug, day):
         return get_object_or_404(ProgramDay, program__slug=slug, day=day)
@@ -251,7 +308,7 @@ class AdminImportView(APIView):
     Days that exist are rewritten, new ones added; with "replace": true
     the days not in the upload are deleted. All or nothing."""
 
-    permission_classes = (IsAuthenticated, IsAdmin)
+    permission_classes = (IsAuthenticated, CanManageProgram)
 
     def post(self, request, slug):
         program = get_object_or_404(TrainingProgram, slug=slug)
@@ -296,7 +353,7 @@ class AdminClientsView(APIView):
     """GET /api/admin/programs/<slug>/clients/ — who started the program,
     since when, how much is done and whether access is paid."""
 
-    permission_classes = (IsAuthenticated, IsAdmin)
+    permission_classes = (IsAuthenticated, CanManageProgram)
 
     def get(self, request, slug):
         program = get_object_or_404(TrainingProgram, slug=slug)
@@ -328,7 +385,7 @@ class AdminAccessView(APIView):
     paid: a one-off program opens to its end, a subscription runs 30 more
     days. DELETE — take the paid access back (only the free week stays)."""
 
-    permission_classes = (IsAuthenticated, IsAdmin)
+    permission_classes = (IsAuthenticated, CanManageProgram)
 
     def row(self, slug, pk):
         return get_object_or_404(
@@ -354,3 +411,77 @@ class AdminAccessView(APIView):
         done = WorkoutLog.objects.filter(
             user=enrollment.user, day__program=enrollment.program).count()
         return enrollment_data(enrollment, today, done)
+
+
+class AdminAuthorsView(APIView):
+    """POST / DELETE /api/admin/programs/<slug>/authors/ {"user": id} —
+    admin: who leads the program (coaches only)."""
+
+    permission_classes = (IsAuthenticated, IsAdmin)
+
+    def post(self, request, slug):
+        from programs.models import ProgramAuthor
+
+        program = get_object_or_404(TrainingProgram, slug=slug)
+        coach = User.objects.filter(pk=request.data.get('user'),
+                                    role=User.Roles.COACH).first()
+        if coach is None:
+            return Response({'user': ['Выберите тренера.']},
+                            status=status.HTTP_400_BAD_REQUEST)
+        ProgramAuthor.objects.get_or_create(program=program, user=coach)
+        return Response(program_data(program))
+
+    def delete(self, request, slug):
+        from programs.models import ProgramAuthor
+
+        program = get_object_or_404(TrainingProgram, slug=slug)
+        ProgramAuthor.objects.filter(program=program,
+                                     user_id=request.data.get('user')).delete()
+        return Response(program_data(program))
+
+
+class AdminClientDiaryView(APIView):
+    """GET /api/admin/programs/<slug>/clients/<id>/diary/ — a participant's
+    workouts in this program, newest first, for the admin and the
+    program's coaches."""
+
+    permission_classes = (IsAuthenticated, CanManageProgram)
+
+    def get(self, request, slug, pk):
+        enrollment = get_object_or_404(
+            ProgramEnrollment.objects.select_related('user'),
+            program__slug=slug, pk=pk)
+        logs = WorkoutLog.objects.select_related('day').filter(
+            user=enrollment.user, day__program__slug=slug)
+        return Response([{
+            'day': log.day.day, 'title': log.day.title, 'level': log.level,
+            'done_on': log.done_on, 'result': log.result, 'feel': log.feel,
+            'note': log.note,
+        } for log in logs])
+
+
+class StaffProgramsView(APIView):
+    """GET /api/staff/programs/ — the programs the user leads (the admin —
+    all) with their numbers and what needs attention."""
+
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    def get(self, request):
+        from programs.staff import managed_programs
+
+        today = local_today(request.user)
+        return Response([program_data(p, today)
+                         for p in managed_programs(request.user)])
+
+
+class StaffParticipantsView(APIView):
+    """GET /api/staff/participants/ — everyone in those programs: status
+    (trial / paid / expired / ended), done, the last workout."""
+
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    def get(self, request):
+        from programs.staff import managed_programs, participants
+
+        return Response(participants(managed_programs(request.user),
+                                     local_today(request.user)))

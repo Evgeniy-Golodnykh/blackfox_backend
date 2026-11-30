@@ -134,6 +134,8 @@ def due_messages(user, prefs, now, refresh=True):
             due.append((message, today))
 
     due.extend(morning_workout(user, local, today, sent))
+    from supplements.bot import due_reminders
+    due.extend(due_reminders(user, local, today, sent, is_due, parse_time))
     due.extend(morning_lesson(user, local, today, sent))
 
     if (prefs.weekly_report and local.weekday() == 0
@@ -162,7 +164,8 @@ def send(account, message, renderer=None):
         if jpeg:
             return send_photo(account.telegram_id, jpeg, message.caption,
                               message.button)
-    return send_message(account.telegram_id, message.text, message.button)
+    return send_message(account.telegram_id, message.text, message.button,
+                        markup=message.markup)
 
 
 def new_renderer():

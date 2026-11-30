@@ -18,7 +18,7 @@ from tgbot import onboarding
 from tgbot.models import NotificationSettings, TelegramAccount
 from tgbot.scheduler import send_now
 from tgbot.serializers import NotificationSettingsSerializer
-from tgbot.telegram_api import SENT, send_message
+from tgbot.telegram_api import SENT, edit_message, send_message
 from tgbot.services import TelegramTakenError, link_telegram
 from users.serializers import CustomUserSerializer
 
@@ -141,6 +141,11 @@ def set_all_notifications(telegram_id, enabled):
         user_id=account.user_id,
         defaults={flag: enabled for flag in NotificationSettings.FLAGS},
     )
+    if not enabled:  # /stop and blocking switch the supplements off too
+        from supplements.models import SupplementSettings
+
+        SupplementSettings.objects.filter(user_id=account.user_id).update(
+            reminders=False)
     return True
 
 
@@ -243,7 +248,8 @@ class TelegramWebhookView(APIView):
         return Response({})
 
     def callback(self, query):
-        """A tap on an inline button — only «Включить отчёты» for now."""
+        """A tap on an inline button: «Включить отчёты», or «Принял всё»
+        / «Пропустить» under a supplement reminder."""
 
         sender = query.get('from') or {}
         answer = {'method': 'answerCallbackQuery',
@@ -251,6 +257,18 @@ class TelegramWebhookView(APIView):
         account = TelegramAccount.objects.select_related('user').filter(
             telegram_id=sender.get('id'),
         ).first()
+        data = str(query.get('data') or '')
+        if account is not None and data.startswith('supp:'):
+            from supplements.bot import handle
+
+            done = handle(account.user, data)
+            if done is not None:
+                answer['text'], text = done
+                message = query.get('message') or {}
+                if isinstance(message.get('message_id'), int):
+                    edit_message(account.telegram_id, message['message_id'],
+                                 text)
+            return Response(answer)
         if query.get('data') != onboarding.ENABLE_REPORTS or account is None:
             answer['text'] = not_linked_message if account is None else ''
             return Response(answer)

@@ -93,3 +93,27 @@ def send_photo(chat_id, jpeg, caption, button=None):
     if button:
         payload['reply_markup'] = json.dumps(web_app_button(*button))
     return send_with_retry(token, payload, photo=jpeg)
+
+
+EDIT_URL = 'https://api.telegram.org/bot{token}/editMessageText'
+
+
+def edit_message(chat_id, message_id, text, markup=None):
+    """Replace a sent message's text (and its buttons — none if not
+    given): e.g. «Принял» ticked from the reminder itself."""
+
+    token = settings.TELEGRAM_BOT_TOKEN
+    if not token:
+        return FAILED
+    payload = {'chat_id': chat_id, 'message_id': message_id, 'text': text,
+               'disable_web_page_preview': True}
+    if markup:
+        payload['reply_markup'] = markup
+    try:
+        response = requests.post(EDIT_URL.format(token=token), json=payload,
+                                 timeout=10)
+    except requests.RequestException as err:
+        logger.warning('Telegram edit for %s failed: %s', chat_id,
+                       type(err).__name__)
+        return FAILED
+    return result_of(response, chat_id)

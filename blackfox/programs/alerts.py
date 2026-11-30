@@ -14,8 +14,6 @@ def alert_schedule_gaps(today=None):
     from tgbot.telegram_api import SENT, send_message
 
     chat_id = settings.TELEGRAM_NOTIFY_CHAT_ID
-    if not chat_id:
-        return 0
     today = today or timezone.localdate()
     sent = 0
     for schedule in (ProgramSchedule.objects.select_related('program')
@@ -36,7 +34,12 @@ def alert_schedule_gaps(today=None):
                 if until else f'⚠️ {program.title}: тренировок нет.')
         text += (' Допишите следующий блок в редакторе программы — иначе '
                  'клиентам нечего будет открыть.')
-        if send_message(chat_id, text) != SENT:
+        from programs.bot import tell_authors
+
+        told = tell_authors(program, text)
+        if chat_id and send_message(chat_id, text) == SENT:
+            told += 1
+        if not told:
             continue
         schedule.gap_alerted_on = today
         schedule.save(update_fields=['gap_alerted_on'])

@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
@@ -172,6 +173,12 @@ class StartProgramView(APIView):
         enrollment, created = ProgramEnrollment.objects.get_or_create(
             user=request.user, program=program,
             defaults={'started_on': start})
+        if created:
+            from programs.bot import tell_authors
+
+            transaction.on_commit(lambda: tell_authors(
+                program, f'🆕 Новый участник в «{program.title}»: '
+                f'{request.user.get_full_name() or request.user.username}.'))
         if (not created and is_once(program)
                 and request.data.get('starts_on')
                 and start != enrollment.started_on):
@@ -291,6 +298,22 @@ def card_data(program):
     }
 
 
+def author_card(user, request):
+    """The program's coach as the shop shows them: name, photo and the
+    coach's public profile."""
+
+    profile = getattr(user, 'coach_profile', None)
+    full = ' '.join(p for p in (user.first_name, user.last_name) if p)
+    return {
+        'name': full or user.username,
+        'image': (request.build_absolute_uri(user.image.url)
+                  if user.image else None),
+        'bio': profile.bio if profile else '',
+        'specialization': profile.specialization if profile else [],
+        'experience_years': profile.experience_years if profile else 0,
+    }
+
+
 class ProgramCatalogView(APIView):
     """GET /api/programs/catalog/ — what the shop shows from the server:
     each program's price and whether it can be started; for the programs
@@ -307,5 +330,8 @@ class ProgramCatalogView(APIView):
             'program': p.slug,
             'price': prices.get(p.slug),
             'is_published': p.is_published,
+            'authors': [author_card(a.user, request)
+                        for a in p.authors.all()],
             **card_data(p),
-        } for p in TrainingProgram.objects.select_related('info')])
+        } for p in TrainingProgram.objects.select_related(
+            'info').prefetch_related('authors__user__coach_profile')])

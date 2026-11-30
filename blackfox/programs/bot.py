@@ -36,3 +36,31 @@ def workout_message(user, local_date):
                     f'/more/online-programs/{slug}/{slug}/days/{day}'),
         )
     return None
+
+
+def tell_authors(program, text):
+    """A message to the program's coaches in the bot, in the background
+    (a request mustn't wait for Telegram). Returns how many."""
+
+    import logging
+    import threading
+
+    from tgbot.models import TelegramAccount
+    from tgbot.telegram_api import send_message
+
+    chats = list(TelegramAccount.objects.filter(
+        user__authored_programs__program=program, user__is_active=True,
+        can_write=True).values_list('telegram_id', flat=True))
+
+    def send():
+        for chat in chats:
+            try:
+                send_message(chat, text, button=('Мои программы',
+                                                 '/programs'))
+            except Exception as err:
+                logging.getLogger(__name__).warning(
+                    'Program author message failed: %s', type(err).__name__)
+
+    if chats:
+        threading.Thread(target=send, daemon=True).start()
+    return len(chats)

@@ -36,6 +36,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
     coach = serializers.SerializerMethodField(read_only=True)
     fatsecret_account = serializers.SerializerMethodField(read_only=True)
     coach_profile = CoachProfileSerializer(read_only=True)
+    duties = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = User
@@ -51,7 +52,16 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'coach',
             'fatsecret_account',
             'coach_profile',
+            'duties',
         )
+
+    def get_duties(self, obj):
+        """Coaches and admins: whether they lead nutrition and/or
+        programs (the app's menu); None for clients."""
+
+        from programs.staff import duties_of
+
+        return duties_of(obj)
 
     def get_coach(self, obj):
         from coaching.access import coach_of

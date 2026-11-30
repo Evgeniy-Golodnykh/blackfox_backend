@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'cycles',
     'fatsecret',
     'programs',
+    'supplements',
     'questionnaire',
     'tgbot',
     'users',

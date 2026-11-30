@@ -27,6 +27,9 @@ class Message:
     # and the date the card is for.
     caption: Optional[str] = None
     card_date: Optional[date] = None
+    # Ready inline buttons (e.g. «Принял всё» under a supplement reminder);
+    # instead of `button` when given.
+    markup: Optional[dict] = None
 
 
 def num(value):

@@ -226,3 +226,51 @@ class ProgramInfo(models.Model):
 
     def __str__(self):
         return f'{self.program}: {self.get_kind_display()}'
+
+
+class ProgramAuthor(models.Model):
+    """A coach who leads a program: fills in its workouts, opens it,
+    manages its participants. Given and taken by the admin (a table of
+    its own, so the programs table stays as it is)."""
+
+    program = models.ForeignKey(TrainingProgram, on_delete=models.CASCADE,
+                                related_name='authors',
+                                verbose_name='программа')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,
+                             on_delete=models.CASCADE,
+                             related_name='authored_programs',
+                             verbose_name='тренер')
+    added_at = models.DateTimeField(auto_now_add=True,
+                                    verbose_name='добавлен')
+
+    class Meta:
+        ordering = ['added_at', 'id']
+        verbose_name = 'Тренер программы'
+        verbose_name_plural = 'Тренеры программ'
+        constraints = [models.UniqueConstraint(
+            fields=['program', 'user'], name='unique_program_author')]
+
+    def __str__(self):
+        return f'{self.program}: {self.user}'
+
+
+class CoachDuties(models.Model):
+    """What a coach does: leads clients' nutrition, programs, or both —
+    set by the admin; it shapes the coach's menu in the app. No row — the
+    nutrition coach (as before)."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL,
+                                on_delete=models.CASCADE,
+                                related_name='coach_duties',
+                                verbose_name='тренер')
+    nutrition = models.BooleanField(default=True, verbose_name='питание')
+    programs = models.BooleanField(default=False, verbose_name='программы')
+
+    class Meta:
+        verbose_name = 'Что ведёт тренер'
+        verbose_name_plural = 'Что ведут тренеры'
+
+    def __str__(self):
+        parts = [p for p, on in (('питание', self.nutrition),
+                                 ('программы', self.programs)) if on]
+        return f'{self.user}: {", ".join(parts) or "—"}'
