@@ -2,9 +2,10 @@ from datetime import date
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import override_settings
+from django.test import TestCase, override_settings
 from rest_framework.test import APITestCase
 
+from tgbot import onboarding
 from tgbot.models import NotificationSettings, TelegramAccount
 from tgbot.tests import BOT_TOKEN, SECRET, TG_ID, WEBHOOK_URL, make_init_data
 from training.models import Project
@@ -151,3 +152,25 @@ class OnboardingTests(APITestCase):
         with self.captureOnCommitCallbacks(execute=True):
             make_project(other)
         thread.assert_not_called()
+
+
+class FirstWeekTests(TestCase):
+    """«3 шага на первую неделю» when Telegram is linked — by role."""
+
+    def test_client_coach_and_program_coach(self):
+        from programs.models import CoachDuties
+
+        client = make_user('anna')
+        text, _ = onboarding.linked(client)
+        self.assertIn('FatSecret каждый день', text)
+        coach = make_user('fox')
+        coach.role = coach.Roles.COACH
+        coach.save()
+        text, markup = onboarding.linked(coach)
+        self.assertIn('Пригласите первого клиента', text)
+        self.assertIn('/clients', str(markup))
+        CoachDuties.objects.create(user=coach, nutrition=False,
+                                   programs=True)
+        text, markup = onboarding.linked(coach)
+        self.assertIn('шаблон', text)
+        self.assertIn('/programs', str(markup))

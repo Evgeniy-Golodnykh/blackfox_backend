@@ -93,11 +93,54 @@ def welcome():
     )
 
 
+FIRST_WEEK_CLIENT = (
+    '3 шага на первую неделю:\n'
+    '1. Вносите еду в FatSecret каждый день — вечером пришлю отчёт.\n'
+    '2. Утром — чек-ин за 10 секунд, вес — 2–3 раза в неделю натощак.\n'
+    '3. Загляните в «Тренировки» и «БАД и добавки» — там программы и '
+    'напоминания о приёме.'
+)
+FIRST_WEEK_COACH = (
+    '3 шага на первую неделю:\n'
+    '1. Заполните профиль тренера — его видят клиенты.\n'
+    '2. Пригласите первого клиента ссылкой из «Мои клиенты».\n'
+    '3. Составьте ему план и пишите комментарии к дням — он увидит их в '
+    'вечернем отчёте.\n\n'
+    'Я напишу, когда придёт новый клиент или анкета.'
+)
+FIRST_WEEK_PROGRAMS = (
+    '3 шага на первую неделю:\n'
+    '1. Откройте «Программы» — там цифры и что требует внимания.\n'
+    '2. Скачайте шаблон и загрузите первый блок тренировок — или создайте '
+    'свою программу и отправьте на проверку.\n'
+    '3. В «Участниках» после оплаты откройте человеку доступ.\n\n'
+    'Я напишу о новых участниках и когда заканчиваются расписанные '
+    'тренировки.'
+)
+
+
+def linked_staff(user, name):
+    """A coach: what to do first, by what they lead."""
+
+    from programs.staff import duties_of
+
+    duties = duties_of(user) or {}
+    programs_only = duties.get('programs') and not duties.get('nutrition')
+    text = FIRST_WEEK_PROGRAMS if programs_only else FIRST_WEEK_COACH
+    path, label = (('/programs', 'Мои программы') if programs_only
+                   else ('/clients', 'Мои клиенты'))
+    return (f'Готово, {name}! Telegram подключён к BFN.\n\n{text}',
+            keyboard([web_app(label, path)]))
+
+
 def linked(user):
     """Right after linking (from the bot or the app)."""
 
     name = (user.first_name or '').strip() or user.username
-    lines = [f'Готово, {name}! Telegram подключён к BFN.', '', WHAT_I_SEND, '']
+    if user.role != user.Roles.USER:
+        return linked_staff(user, name)
+    lines = [f'Готово, {name}! Telegram подключён к BFN.', '',
+             FIRST_WEEK_CLIENT, '', WHAT_I_SEND, '']
     rows = []
     if reports_on(user):
         lines.append('Отчёты включены.')
