@@ -14,7 +14,7 @@ from tgbot.init_data import validate_init_data
 from tgbot.link_codes import (
     LIFETIME_SECONDS, check_link_code, make_link_code, parse_link_code,
 )
-from tgbot import onboarding
+from tgbot import morning, onboarding
 from tgbot.models import NotificationSettings, TelegramAccount
 from tgbot.scheduler import send_now
 from tgbot.serializers import NotificationSettingsSerializer
@@ -258,6 +258,15 @@ class TelegramWebhookView(APIView):
             telegram_id=sender.get('id'),
         ).first()
         data = str(query.get('data') or '')
+        if account is not None and data.startswith(f'{morning.PREFIX}:'):
+            message = query.get('message') or {}
+            done = morning.handle(account.user, data, message)
+            if done is not None:
+                answer['text'], text, markup = done
+                if isinstance(message.get('message_id'), int):
+                    edit_message(account.telegram_id, message['message_id'],
+                                 text, markup)
+            return Response(answer)
         if account is not None and data.startswith('supp:'):
             from supplements.bot import handle
 

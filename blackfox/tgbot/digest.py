@@ -30,6 +30,9 @@ class Message:
     # Ready inline buttons (e.g. «Принял всё» under a supplement reminder);
     # instead of `button` when given.
     markup: Optional[dict] = None
+    # Other kinds this message stands for (the merged «Доброе утро»), each
+    # logged as sent too.
+    also: Tuple[str, ...] = ()
 
 
 def num(value):

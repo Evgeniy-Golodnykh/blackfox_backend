@@ -17,7 +17,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from activity.sync import sync_activity
-from tgbot import cards, digest
+from tgbot import cards, digest, morning
 from tgbot.card_render import CardRenderer
 from tgbot.models import NotificationLog, NotificationSettings
 from tgbot.telegram_api import BLOCKED, FAILED, send_message, send_photo
@@ -144,7 +144,7 @@ def due_messages(user, prefs, now, refresh=True):
         message = digest.weekly_report(user, today)
         if message:
             due.append((message, today))
-    return due
+    return morning.merge(due)
 
 
 def card_data(user, message):
@@ -177,9 +177,9 @@ def deliver(account, message, log_date, renderer=None):
 
     try:
         with transaction.atomic():
-            log = NotificationLog.objects.create(
-                user=account.user, kind=message.kind, date=log_date,
-            )
+            logs = [NotificationLog.objects.create(
+                user=account.user, kind=kind, date=log_date,
+            ) for kind in (message.kind, *message.also)]
     except IntegrityError:
         return 'skipped'
     result = send(account, message, renderer)
@@ -191,7 +191,8 @@ def deliver(account, message, log_date, renderer=None):
             defaults={flag: False for flag in NotificationSettings.FLAGS},
         )
     elif result == FAILED:
-        log.delete()  # try again on the next run, while still in time
+        for log in logs:  # try again on the next run, while still in time
+            log.delete()
     return result
 
 

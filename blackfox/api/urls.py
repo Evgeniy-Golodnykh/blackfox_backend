@@ -13,6 +13,7 @@ from activity.views import ActivityView
 from checkins.views import CheckinsView
 from content.views import ArticleViewSet, VideoViewSet
 from questionnaire.views import QuestionnaireViewSet
+from training.manual import ManualFoodView
 from training.views import (
     BodyStatsDiaryViewSet, FoodDiaryViewSet, ProjectViewSet,
 )
@@ -47,5 +48,7 @@ urlpatterns = [
     path('', include('programs.urls')),
     path('', include('supplements.urls')),
     path('', include('tgbot.urls')),
+    path('fooddiary/manual/', ManualFoodView.as_view(),
+         name='fooddiary-manual'),
     path('', include(router.urls)),
 ]
