@@ -51,6 +51,23 @@ def tell_coach(user, text):
     return tell_coaches({'user': user}, text)
 
 
+def tell_client(user, text, path):
+    """A message to a client in the bot with the way into the program."""
+
+    import threading
+
+    from tgbot.models import TelegramAccount
+    from tgbot.telegram_api import send_message
+
+    chat = (TelegramAccount.objects.filter(user=user, can_write=True)
+            .values_list('telegram_id', flat=True).first())
+    if chat:
+        threading.Thread(target=send_message, args=(chat, text),
+                         kwargs={'button': ('Открыть программу', path)},
+                         daemon=True).start()
+    return bool(chat)
+
+
 def tell_coaches(lookup, text):
     import logging
     import threading

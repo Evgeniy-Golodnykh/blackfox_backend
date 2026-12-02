@@ -234,3 +234,133 @@ class CoachProgramTests(APITestCase):
         self.assertEqual(self.client.post(ADMIN_URL, {
             'kind': 'once', 'sport': 'running', 'title': 'x', 'weeks': 4},
             format='json').status_code, 403)
+
+
+class AddClientTests(APITestCase):
+    """The admin or the program's coach adds a client with paid access;
+    staff aren't counted among the participants."""
+
+    def setUp(self):
+        self.boss = user_with('boss', User.Roles.ADMIN)
+        self.fox = user_with('fox', User.Roles.COACH)
+        self.program = TrainingProgram.objects.get(slug='hyrox')
+        from programs.models import ProgramAuthor
+        ProgramAuthor.objects.create(program=self.program, user=self.fox)
+        self.anna = make('anna')
+        self.anna.first_name = 'Анна'
+        self.anna.save()
+        self.url = f'{ADMIN_URL}hyrox/'
+
+    def test_find_and_add(self):
+        self.client.force_authenticate(self.fox)
+        found = self.client.get(f'{self.url}candidates/', {'q': 'Анн'}).json()
+        self.assertEqual([(f['name'], f['email'], f['enrollment'])
+                          for f in found],
+                         [('Анна', 'an***@example.com', None)])
+        self.assertEqual(self.client.get(f'{self.url}candidates/',
+                                         {'q': 'fox'}).json(), [])
+        with mock.patch('programs.bot.tell_client') as tell:
+            with self.captureOnCommitCallbacks(execute=True):
+                added = self.client.post(f'{self.url}clients/',
+                                         {'user': self.anna.pk},
+                                         format='json')
+        self.assertEqual(added.status_code, 201)
+        self.assertTrue(added.json()['paid'])
+        self.assertEqual(tell.call_args.args[2],
+                         '/more/online-programs/hyrox/hyrox')
+        again = self.client.post(f'{self.url}clients/',
+                                 {'user': self.anna.pk}, format='json')
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(ProgramEnrollment.objects.filter(
+            user=self.anna).count(), 1)
+        staff = self.client.post(f'{self.url}clients/',
+                                 {'user': self.boss.pk}, format='json')
+        self.assertEqual(staff.status_code, 400)
+
+    def test_staff_are_not_participants(self):
+        for user in (self.boss, self.fox, self.anna):
+            ProgramEnrollment.objects.create(user=user, program=self.program,
+                                             started_on=START)
+        self.client.force_authenticate(self.boss)
+        names = [c['name'] for c in self.client.get(
+            f'{self.url}clients/').json()]
+        self.assertEqual(names, ['Анна'])
+        rows = self.client.get('/api/staff/participants/').json()
+        self.assertEqual([r['username'] for r in rows], ['anna'])
+        self.assertEqual(self.client.get(self.url).json()['clients'], 1)
+
+
+class PhotoClearDeleteTests(APITestCase):
+    """The program's own photo, clearing its workouts, deleting it."""
+
+    def setUp(self):
+        import tempfile
+
+        from django.test import override_settings
+
+        media = override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+        media.enable()
+        self.addCleanup(media.disable)
+        self.boss = user_with('boss', User.Roles.ADMIN)
+        self.client.force_authenticate(self.boss)
+        self.slug = self.client.post(ADMIN_URL, {
+            'sport': 'running', 'title': 'Подготовка к 5 км',
+            'summary': 'x', 'weeks': 4, 'days_per_week': 3, 'minutes': 40,
+            'price': 1000}, format='json').json()['slug']
+        self.program = TrainingProgram.objects.get(slug=self.slug)
+        for day in (1, 2, 3):
+            ProgramDay.objects.create(program=self.program, day=day,
+                                      title=f'День {day}', base='x')
+        self.url = f'{ADMIN_URL}{self.slug}/'
+
+    def test_photo_up_and_back(self):
+        from io import BytesIO
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        buf = BytesIO()
+        Image.new('RGB', (2400, 1200), 'red').save(buf, 'PNG')
+        upload = SimpleUploadedFile('p.png', buf.getvalue(), 'image/png')
+        response = self.client.post(f'{self.url}photo/', {'image': upload},
+                                    format='multipart')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIn('/media/programs/', response.json()['photo'])
+        row = [r for r in self.client.get('/api/programs/catalog/').json()
+               if r['program'] == self.slug][0]
+        self.assertEqual(row['photo'], response.json()['photo'])
+        self.assertEqual(Image.open(self.program.photo.image.path).size,
+                         (1600, 800))
+        bad = SimpleUploadedFile('p.txt', b'nope', 'text/plain')
+        self.assertEqual(self.client.post(f'{self.url}photo/', {
+            'image': bad}, format='multipart').status_code, 400)
+        self.client.delete(f'{self.url}photo/')
+        row = [r for r in self.client.get('/api/programs/catalog/').json()
+               if r['program'] == self.slug][0]
+        self.assertIsNone(row['photo'])
+
+    def test_clear_keeps_what_clients_did(self):
+        anna = make('anna')
+        WorkoutLog.objects.create(user=anna, day=self.program.days.get(day=2),
+                                  done_on=START)
+        response = self.client.delete(f'{self.url}days/')
+        self.assertEqual(response.json(), {'deleted': 2, 'kept': 1})
+        self.assertEqual(list(self.program.days.values_list('day',
+                                                            flat=True)), [2])
+
+    def test_delete_only_without_participants(self):
+        url = f'{self.url}delete/'
+        self.assertEqual(self.client.delete(url, {'title': 'другое'},
+                                            format='json').status_code, 400)
+        enrollment = ProgramEnrollment.objects.create(
+            user=make('anna'), program=self.program, started_on=START)
+        self.assertEqual(self.client.delete(url, {
+            'title': 'подготовка к 5 км'}, format='json').status_code, 409)
+        enrollment.delete()
+        self.assertEqual(self.client.delete(url, {
+            'title': 'подготовка к 5 км'}, format='json').status_code, 204)
+        self.assertFalse(TrainingProgram.objects.filter(
+            slug=self.slug).exists())
+        self.assertEqual(self.client.delete(
+            f'{ADMIN_URL}hyrox/delete/', {'title': 'Hyrox'},
+            format='json').status_code, 400)

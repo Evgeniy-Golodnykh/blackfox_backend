@@ -348,8 +348,11 @@ class ProgramCatalogView(APIView):
             'price': prices.get(p.slug),
             'is_published': p.is_published,
             'label': p.label.text if hasattr(p, 'label') else '',
+            'photo': (request.build_absolute_uri(p.photo.image.url)
+                      if hasattr(p, 'photo') else None),
             'authors': [author_card(a.user, request)
                         for a in p.authors.all()],
             **card_data(p),
         } for p in TrainingProgram.objects.select_related(
-            'info', 'label').prefetch_related('authors__user__coach_profile')])
+            'info', 'label', 'photo').prefetch_related(
+                'authors__user__coach_profile')])

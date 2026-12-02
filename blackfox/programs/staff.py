@@ -16,6 +16,15 @@ ACTIVE_DAYS = 7
 RUNWAY_DAYS = 7
 
 
+def clients_of(program):
+    """The program's participants without its staff: the admins and the
+    program's own coaches see every day anyway — they aren't clients."""
+
+    return (program.enrollments
+            .exclude(user__role='admin')
+            .exclude(user__authored_programs__program=program))
+
+
 def can_manage(user, program):
     if not user.is_authenticated or not user.is_active:
         return False
@@ -72,7 +81,7 @@ def last_done(program):
 
 
 def program_stats(program, today):
-    enrollments = list(program.enrollments.select_related(
+    enrollments = list(clients_of(program).select_related(
         'program', 'program__schedule', 'program__info'))
     last = last_done(program)
     counts = {'total': len(enrollments), 'trial': 0, 'paid': 0,
@@ -121,7 +130,7 @@ def participants(programs, today):
         for user_id in WorkoutLog.objects.filter(
                 day__program=program).values_list('user_id', flat=True):
             done[user_id] = done.get(user_id, 0) + 1
-        for e in program.enrollments.select_related(
+        for e in clients_of(program).select_related(
                 'user', 'program', 'program__schedule', 'program__info'):
             info = getattr(program, 'info', None)
             rows.append({

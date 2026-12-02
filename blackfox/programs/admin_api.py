@@ -21,7 +21,7 @@ from programs.models import (
     ProgramDay, ProgramEnrollment, ProgramInfo, ProgramPrice,
     ProgramSchedule, TrainingProgram, WorkoutLog,
 )
-from programs.staff import person, program_stats
+from programs.staff import clients_of, person, program_stats
 
 User = get_user_model()
 INFO_FIELDS = ('summary', 'weeks', 'days_per_week', 'minutes')
@@ -145,7 +145,7 @@ def program_data(program, today=None):
         'scheduled_until': when(days[-1].day) if days and starts else None,
         'days': [{'day': d.day, 'title': d.title, 'date': when(d.day)}
                  for d in days],
-        'clients': program.enrollments.count(),
+        'clients': clients_of(program).count(),
         'authors': [person(a.user) for a in program.authors.select_related(
             'user')],
         'stats': program_stats(program, today or date.today()),
@@ -370,9 +370,18 @@ def parse_price(data, errors):
 
 
 class AdminDaysView(APIView):
-    """POST /api/admin/programs/<slug>/days/ — add a day."""
+    """POST /api/admin/programs/<slug>/days/ — add a day.
+    DELETE — clear the program: every workout nobody has done goes; the
+    ones in clients' diaries stay (their entries would go with them)."""
 
     permission_classes = (IsAuthenticated, CanManageProgram)
+
+    def delete(self, request, slug):
+        program = get_object_or_404(TrainingProgram, slug=slug)
+        days = program.days.all()
+        kept = days.filter(logs__isnull=False).distinct().count()
+        deleted, _ = days.filter(logs__isnull=True).delete()
+        return Response({'deleted': deleted, 'kept': kept})
 
     def post(self, request, slug):
         program = get_object_or_404(TrainingProgram, slug=slug)
@@ -381,6 +390,76 @@ class AdminDaysView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save(program=program)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class AdminDeleteProgramView(APIView):
+    """DELETE /api/admin/programs/<slug>/delete/ {"title"} — the admin
+    deletes a program written in the app, while it has no participants;
+    the title typed again guards against a slip."""
+
+    permission_classes = (IsAuthenticated, IsAdmin)
+
+    def delete(self, request, slug):
+        program = get_object_or_404(TrainingProgram, slug=slug)
+        if not ProgramInfo.objects.filter(program=program).exists():
+            return Response({'detail': 'Эта программа встроена в приложение '
+                                       '— её можно только закрыть.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if clients_of(program).exists():
+            return Response({'detail': 'В программе есть участники — '
+                                       'закройте её для новых клиентов.'},
+                            status=status.HTTP_409_CONFLICT)
+        typed = str(request.data.get('title') or '').strip().lower()
+        if typed != program.title.strip().lower():
+            return Response({'title': ['Введите название программы.']},
+                            status=status.HTTP_400_BAD_REQUEST)
+        program.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AdminPhotoView(APIView):
+    """POST (multipart «image») / DELETE /api/admin/programs/<slug>/photo/
+    — the program's own photo (without one — the direction's). The admin;
+    a coach — while the program is their draft, like the rest of the card."""
+
+    permission_classes = (IsAuthenticated, CanManageProgram)
+
+    def post(self, request, slug):
+        from django.core.files.base import ContentFile
+
+        from programs.models import ProgramPhoto
+        from tgbot.feedback import to_jpeg
+
+        program = get_object_or_404(TrainingProgram, slug=slug)
+        if not (request.user.is_admin or is_draft(program)):
+            return Response({'detail': admin_only_message},
+                            status=status.HTTP_403_FORBIDDEN)
+        upload = request.FILES.get('image')
+        jpeg = to_jpeg(upload) if upload else None
+        if jpeg is None:
+            return Response({'image': ['Нужна фотография (JPG или PNG, '
+                                       'до 10 МБ).']},
+                            status=status.HTTP_400_BAD_REQUEST)
+        row = ProgramPhoto.objects.filter(program=program).first()
+        if row is not None:
+            row.image.delete(save=False)
+        else:
+            row = ProgramPhoto(program=program)
+        row.image.save(f'{program.slug}.jpg', ContentFile(jpeg), save=True)
+        return Response({'photo': request.build_absolute_uri(row.image.url)})
+
+    def delete(self, request, slug):
+        from programs.models import ProgramPhoto
+
+        program = get_object_or_404(TrainingProgram, slug=slug)
+        if not (request.user.is_admin or is_draft(program)):
+            return Response({'detail': admin_only_message},
+                            status=status.HTTP_403_FORBIDDEN)
+        row = ProgramPhoto.objects.filter(program=program).first()
+        if row is not None:
+            row.image.delete(save=False)
+            row.delete()
+        return Response({'photo': None})
 
 
 class AdminDayView(APIView):
@@ -473,9 +552,80 @@ class AdminClientsView(APIView):
                 day__program=program).values_list('user_id', flat=True):
             done[user_id] = done.get(user_id, 0) + 1
         return Response([enrollment_data(e, today, done.get(e.user_id, 0))
-                         for e in program.enrollments.select_related(
+                         for e in clients_of(program).select_related(
                              'user', 'program', 'program__info',
                              'program__schedule').order_by('-started_on')])
+
+    def post(self, request, slug):
+        """{"user": id} — add a client with paid access (a subscription —
+        30 days, a one-off program — to its end) and tell them in the bot.
+        Already in — the access opens (or runs 30 more days)."""
+
+        program = get_object_or_404(
+            TrainingProgram.objects.select_related('schedule', 'info'),
+            slug=slug)
+        user = User.objects.filter(pk=request.data.get('user'),
+                                   role=User.Roles.USER,
+                                   is_active=True).first()
+        if user is None:
+            return Response({'user': ['Выберите клиента.']},
+                            status=status.HTTP_400_BAD_REQUEST)
+        today = local_today(request.user)
+        enrollment, created = ProgramEnrollment.objects.get_or_create(
+            user=user, program=program, defaults={'started_on': today})
+        enrollment.paid_until = full_access_until(enrollment, today)
+        enrollment.save(update_fields=['paid_until'])
+        text = (f'🎉 Вам открыт доступ к программе «{program.title}». '
+                'Тренировки — в приложении, каждый день новая.')
+        sport = program.info.sport if hasattr(program, 'info') else slug
+        path = f'/more/online-programs/{sport}/{program.slug}'
+        from programs.bot import tell_client
+
+        transaction.on_commit(lambda: tell_client(user, text, path))
+        done = WorkoutLog.objects.filter(user=user,
+                                         day__program=program).count()
+        return Response(enrollment_data(enrollment, today, done),
+                        status=status.HTTP_201_CREATED if created
+                        else status.HTTP_200_OK)
+
+
+class CandidatesView(APIView):
+    """GET /api/admin/programs/<slug>/candidates/?q= — clients to add: by
+    name, login or email (at least 2 letters), up to 10. A coach sees the
+    email half-hidden."""
+
+    permission_classes = (IsAuthenticated, CanManageProgram)
+
+    def get(self, request, slug):
+        from django.db.models import Q
+
+        program = get_object_or_404(TrainingProgram, slug=slug)
+        q = str(request.query_params.get('q') or '').strip()
+        if len(q) < 2:
+            return Response([])
+        found = Q()
+        for word in q.split()[:3]:
+            found &= (Q(first_name__icontains=word)
+                      | Q(last_name__icontains=word)
+                      | Q(username__icontains=word)
+                      | Q(email__icontains=word))
+        users = (User.objects.filter(found, role=User.Roles.USER,
+                                     is_active=True)
+                 .order_by('first_name', 'last_name', 'username')[:10])
+        inside = dict(ProgramEnrollment.objects.filter(
+            program=program, user__in=users).values_list('user_id', 'pk'))
+        admin = request.user.is_admin
+        return Response([{
+            'id': u.pk,
+            'name': client_name(u),
+            'email': u.email if admin else hide_email(u.email),
+            'enrollment': inside.get(u.pk),
+        } for u in users])
+
+
+def hide_email(email):
+    name, _, domain = (email or '').partition('@')
+    return f'{name[:2]}***@{domain}' if domain else ''
 
 
 def enrollment_data(enrollment, today, done):
