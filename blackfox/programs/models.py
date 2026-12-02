@@ -311,3 +311,20 @@ class ProgramReview(models.Model):
 
     def __str__(self):
         return f'{self.program}: {self.get_status_display()}'
+
+
+class ProgramLabel(models.Model):
+    """A short mark on the program's card — «PRO», «NEW». Set by the admin
+    (a table of its own, so the programs table stays as it is)."""
+
+    program = models.OneToOneField(TrainingProgram, on_delete=models.CASCADE,
+                                   related_name='label',
+                                   verbose_name='программа')
+    text = models.CharField(max_length=12, verbose_name='метка')
+
+    class Meta:
+        verbose_name = 'Метка программы'
+        verbose_name_plural = 'Метки программ'
+
+    def __str__(self):
+        return f'{self.program}: {self.text}'

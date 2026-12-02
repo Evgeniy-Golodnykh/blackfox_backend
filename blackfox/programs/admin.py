@@ -1,8 +1,8 @@
 from django.contrib import admin
 
 from programs.models import (
-    ProgramDay, ProgramEnrollment, ProgramInfo, ProgramPrice, ProgramSchedule,
-    TrainingProgram, WorkoutLog,
+    ProgramDay, ProgramEnrollment, ProgramInfo, ProgramLabel, ProgramPrice,
+    ProgramSchedule, TrainingProgram, WorkoutLog,
 )
 
 
@@ -59,3 +59,8 @@ class ProgramScheduleAdmin(admin.ModelAdmin):
 class ProgramInfoAdmin(admin.ModelAdmin):
     list_display = ('program', 'sport', 'kind', 'weeks')
     list_filter = ('sport', 'kind')
+
+
+@admin.register(ProgramLabel)
+class ProgramLabelAdmin(admin.ModelAdmin):
+    list_display = ('program', 'text')
