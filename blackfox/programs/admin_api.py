@@ -134,6 +134,7 @@ def program_data(program, today=None):
         'price': price_of(program),
         # Written in the app (one-off programs): its shop card.
         'kind': info.kind if info else 'subscription',
+        'label': label_of(program),
         'sport': info.sport if info else None,
         **{f: getattr(info, f) if info else None for f in INFO_FIELDS},
         'mode': schedule.mode,
@@ -259,8 +260,11 @@ class AdminProgramView(APIView):
         if str(request.data.get('title', '')).strip():
             program.title = str(request.data['title']).strip()[:120]
         price = parse_price(request.data, errors)
+        label = parse_label(request, errors)
         if errors:
             return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+        if label is not None:
+            save_label(program, label)
         if 'price' in request.data:
             save_price(program, price, request.user)
         if info_serializer is not None:
@@ -268,6 +272,38 @@ class AdminProgramView(APIView):
         schedule.save()
         program.save()
         return Response(program_data(program))
+
+
+def label_of(program):
+    from programs.models import ProgramLabel
+
+    row = ProgramLabel.objects.filter(program=program).first()
+    return row.text if row else ''
+
+
+def parse_label(request, errors):
+    """The card's mark from request.data['label'] («» — none), or None
+    when not given. The admin's only."""
+
+    if 'label' not in request.data:
+        return None
+    if not request.user.is_admin:
+        errors['label'] = [admin_only_message]
+        return None
+    text = str(request.data.get('label') or '').strip().upper()
+    if len(text) > 12:
+        errors['label'] = ['Метка — до 12 символов.']
+    return text
+
+
+def save_label(program, text):
+    from programs.models import ProgramLabel
+
+    if text:
+        ProgramLabel.objects.update_or_create(program=program,
+                                              defaults={'text': text})
+    else:
+        ProgramLabel.objects.filter(program=program).delete()
 
 
 def apply_publish(program, data, errors):

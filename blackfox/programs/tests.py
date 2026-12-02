@@ -239,6 +239,22 @@ class AdminProgramsApiTests(APITestCase):
         self.assertEqual(len(listed), 6)  # four + two preparations
         self.assertEqual(self.client.delete(url + 'days/2/').status_code, 204)
 
+    def test_label_on_the_card(self):
+        url = '/api/admin/programs/crossfit/'
+        data = self.client.patch(url, {'label': ' pro '},
+                                 format='json').json()
+        self.assertEqual(data['label'], 'PRO')
+        self.client.force_authenticate(make('anna'))
+        catalog = {row['program']: row for row in self.client.get(
+            '/api/programs/catalog/').json()}
+        self.assertEqual(catalog['crossfit']['label'], 'PRO')
+        self.assertEqual(catalog['hyrox']['label'], '')
+        self.client.force_authenticate(self.boss)
+        self.assertEqual(self.client.patch(
+            url, {'label': 'X' * 13}, format='json').status_code, 400)
+        self.assertEqual(self.client.patch(
+            url, {'label': ''}, format='json').json()['label'], '')
+
     def test_clients_cant(self):
         self.client.force_authenticate(make('anna'))
         self.assertEqual(
