@@ -328,3 +328,21 @@ class ProgramLabel(models.Model):
 
     def __str__(self):
         return f'{self.program}: {self.text}'
+
+
+class ProgramPhoto(models.Model):
+    """The program's own photo on its card and page (none — the
+    direction's picture from the app). A table of its own, so the programs
+    table stays as it is."""
+
+    program = models.OneToOneField(TrainingProgram, on_delete=models.CASCADE,
+                                   related_name='photo',
+                                   verbose_name='программа')
+    image = models.ImageField(upload_to='programs/', verbose_name='фото')
+
+    class Meta:
+        verbose_name = 'Фото программы'
+        verbose_name_plural = 'Фото программ'
+
+    def __str__(self):
+        return str(self.program)
