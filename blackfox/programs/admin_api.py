@@ -538,7 +538,16 @@ class AdminAuthorsView(APIView):
         if coach is None:
             return Response({'user': ['Выберите тренера.']},
                             status=status.HTTP_400_BAD_REQUEST)
-        ProgramAuthor.objects.get_or_create(program=program, user=coach)
+        _, created = ProgramAuthor.objects.get_or_create(program=program,
+                                                         user=coach)
+        if created:
+            from programs.bot import tell_coach
+
+            text = (f'🏋️ Вас назначили тренером программы «{program.title}». '
+                    'В приложении она в разделе «Программы»: участники, '
+                    'подписки и тренировки — все дни открыты, каждую '
+                    'можно поправить.')
+            transaction.on_commit(lambda: tell_coach(coach, text))
         return Response(program_data(program))
 
     def delete(self, request, slug):

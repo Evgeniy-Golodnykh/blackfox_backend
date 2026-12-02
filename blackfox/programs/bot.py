@@ -42,6 +42,16 @@ def tell_authors(program, text):
     """A message to the program's coaches in the bot, in the background
     (a request mustn't wait for Telegram). Returns how many."""
 
+    return tell_coaches({'user__authored_programs__program': program}, text)
+
+
+def tell_coach(user, text):
+    """A message to one coach in the bot, in the background."""
+
+    return tell_coaches({'user': user}, text)
+
+
+def tell_coaches(lookup, text):
     import logging
     import threading
 
@@ -49,8 +59,8 @@ def tell_authors(program, text):
     from tgbot.telegram_api import send_message
 
     chats = list(TelegramAccount.objects.filter(
-        user__authored_programs__program=program, user__is_active=True,
-        can_write=True).values_list('telegram_id', flat=True))
+        user__is_active=True, can_write=True, **lookup,
+    ).values_list('telegram_id', flat=True).distinct())
 
     def send():
         for chat in chats:

@@ -552,3 +552,56 @@ class SubscriptionAccessTests(APITestCase):
         self.assertTrue(first['paid'])
         self.assertEqual(self.client.get(
             '/api/admin/programs/running/').json()['kind'], 'subscription')
+
+
+class StaffPreviewTests(APITestCase):
+    """The admin and the program's coaches see every day, no start, no
+    free week, no paywall; a client who hasn't started sees the titles."""
+
+    def setUp(self):
+        self.program = TrainingProgram.objects.get(slug='hyrox')
+        for day in (1, 3, 8, 40):
+            ProgramDay.objects.create(program=self.program, day=day,
+                                      title=f'День {day}', base=f'База {day}')
+
+    def test_admin_sees_every_day_of_a_closed_program(self):
+        boss = make('boss')
+        boss.role = User.Roles.ADMIN
+        boss.save()
+        self.client.force_authenticate(boss)
+        with on(1):
+            data = self.client.get('/api/programs/hyrox/').json()
+            day = self.client.get('/api/programs/hyrox/days/40/')
+            write = self.client.put('/api/programs/hyrox/days/40/',
+                                    {'level': 'base'}, format='json')
+        self.assertTrue(data['preview'])
+        self.assertEqual([d['state'] for d in data['days']], ['open'] * 4)
+        self.assertEqual(day.status_code, 200)
+        self.assertEqual(day.json()['versions']['base'], 'База 40')
+        self.assertEqual(write.status_code, 403)
+
+    def test_program_coach_yes_other_coach_no(self):
+        from programs.models import ProgramAuthor
+        coach, other = make('coach'), make('other')
+        for user in (coach, other):
+            user.role = User.Roles.COACH
+            user.save()
+        ProgramAuthor.objects.create(program=self.program, user=coach)
+        self.client.force_authenticate(coach)
+        with on(1):
+            self.assertEqual(self.client.get(
+                '/api/programs/hyrox/days/8/').status_code, 200)
+        self.client.force_authenticate(other)
+        with on(1):
+            self.assertEqual(self.client.get(
+                '/api/programs/hyrox/days/8/').status_code, 404)
+
+    def test_a_client_before_starting_sees_the_titles(self):
+        self.program.is_published = True
+        self.program.save()
+        self.client.force_authenticate(make('anna'))
+        with on(1):
+            response = self.client.get('/api/programs/hyrox/')
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual([d['title'] for d in response.json()['preview_days']],
+                         ['День 1', 'День 3', 'День 8'])

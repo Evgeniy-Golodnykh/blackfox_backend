@@ -37,6 +37,16 @@ class ProgramCoachTests(APITestCase):
         return self.client.post(f'{self.url}authors/', {'user': coach.pk},
                                 format='json').json()
 
+    def test_the_coach_is_told_once(self):
+        with mock.patch('programs.bot.tell_coaches') as tell:
+            with self.captureOnCommitCallbacks(execute=True):
+                self.add_author(self.fox)
+                self.add_author(self.fox)
+        self.assertEqual(tell.call_count, 1)
+        lookup, text = tell.call_args.args
+        self.assertEqual(lookup, {'user': self.fox})
+        self.assertIn('«Hyrox»', text)
+
     def test_only_the_programs_they_lead(self):
         self.as_(self.fox)
         self.assertEqual(self.client.get(self.url).status_code, 403)

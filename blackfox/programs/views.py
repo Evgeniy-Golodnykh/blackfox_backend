@@ -16,9 +16,13 @@ from programs.access import (
 from programs.models import (
     ProgramDay, ProgramEnrollment, TrainingProgram, WorkoutLog,
 )
+from programs.preview import staff_overview, teaser
+from programs.staff import can_manage
 
 not_started_message = 'Программа ещё не начата.'
 not_open_message = 'Эта программа скоро откроется.'
+preview_message = ('Это просмотр программы. Отмечать тренировки можно, '
+                   'когда начнёте её сами.')
 START_AHEAD_DAYS = 120
 bad_start_message = (f'Выберите дату старта — от сегодня и не позже чем '
                      f'через {START_AHEAD_DAYS} дней.')
@@ -122,14 +126,19 @@ class ProgramView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, slug):
+        today = local_today(request.user)
+        program = TrainingProgram.objects.filter(slug=slug).first()
+        if program is not None and can_manage(request.user, program):
+            return Response(staff_overview(program, request.user, today))
         enrollment = enrollment_of(request.user, slug)
         if enrollment is None:
-            program = TrainingProgram.objects.filter(slug=slug).first()
+            available = bool(program and program.is_published)
             return Response({
                 'detail': not_started_message,
-                'available': bool(program and program.is_published),
+                'available': available,
+                'preview_days': teaser(program, today) if available else [],
             }, status=status.HTTP_404_NOT_FOUND)
-        return Response(overview(enrollment, local_today(request.user)))
+        return Response(overview(enrollment, today))
 
 
 def chosen_start(data, today):
@@ -197,10 +206,18 @@ class LogSerializer(serializers.ModelSerializer):
         fields = ('level', 'result', 'feel', 'note')
 
 
-def open_day(request, slug, day):
-    """(enrollment, program day, today) or an error Response."""
+def open_day(request, slug, day, writing=False):
+    """(enrollment, program day, today) or an error Response. Staff see
+    any day; to write the diary they need the program started."""
 
     enrollment = enrollment_of(request.user, slug)
+    program = TrainingProgram.objects.filter(slug=slug).first()
+    if program is not None and can_manage(request.user, program):
+        if writing and enrollment is None:
+            return Response({'detail': preview_message},
+                            status=status.HTTP_403_FORBIDDEN)
+        row = get_object_or_404(ProgramDay, program=program, day=day)
+        return enrollment, row, local_today(request.user)
     if enrollment is None:
         return Response({'detail': not_started_message},
                         status=status.HTTP_404_NOT_FOUND)
@@ -229,7 +246,7 @@ class ProgramDayView(APIView):
         return Response(self.data(row, log))
 
     def put(self, request, slug, day):
-        found = open_day(request, slug, day)
+        found = open_day(request, slug, day, writing=True)
         if isinstance(found, Response):
             return found
         enrollment, row, today = found
@@ -241,7 +258,7 @@ class ProgramDayView(APIView):
         return Response(self.data(row, log))
 
     def delete(self, request, slug, day):
-        found = open_day(request, slug, day)
+        found = open_day(request, slug, day, writing=True)
         if isinstance(found, Response):
             return found
         WorkoutLog.objects.filter(user=request.user, day=found[1]).delete()
