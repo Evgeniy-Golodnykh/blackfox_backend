@@ -1,10 +1,10 @@
 <!doctype html>
 <!--
-  Картинки «Поделиться» (как у Strava): 10 вариантов — питание за день и за
-  неделю, вес, тренировка, программа. share/render.py открывает этот файл в
+  Картинки «Поделиться» (как у Strava): 17 вариантов — питание за день и за
+  неделю, вес, программа тренировок. share/render.py открывает этот файл в
   headless Chromium, вызывает window.renderShare(data) и снимает #sticker в
   PNG с прозрачным фоном: человек кладёт картинку на своё фото в сторис.
-  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #10.
+  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #17.
   Макеты — docs/share-cards/ в репозитории приложения.
 -->
 <html lang="ru">
@@ -78,6 +78,20 @@
   .weekbars div.b { width: 22px; border-radius: 6px; margin: 0 6px; }
   .wd { display: flex; justify-content: space-between; margin: 8px 10px 0; }
   .wd .k { width: 34px; }
+  .rings7 { display: flex; justify-content: space-between; margin: 22px 4px 0; }
+  .rings7 .k { margin-top: 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 20px; }
+  .tiles div { aspect-ratio: 1; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-family: 'Tektur'; font-weight: 600; font-size: 15px; }
+  .legend { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+  .legend .r { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; }
+  .legend .r i { width: 10px; height: 10px; border-radius: 50%; }
+  .legend .r b { font-family: 'Tektur'; font-weight: 600; margin-left: auto; padding-left: 14px; }
+  .plan { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+  .plan .r { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.06); }
+  .plan .r.cur { background: rgba(22,236,146,.14); }
+  .plan .r .d { font-family: 'Tektur'; font-weight: 600; font-size: 12px; color: rgba(255,255,255,.6); width: 62px; white-space: nowrap; }
+  .plan .r span { flex: 1; font-size: 14px; font-weight: 500; }
+  .plan .r b { font-family: 'Tektur'; font-weight: 600; font-size: 14px; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -211,7 +225,7 @@
       ${cells([
         d.burned && [num(d.burned), 'ккал потрачено'],
         d.deficit != null && [signed(d.deficit, num), d.deficit <= 0 ? 'дефицит в день' : 'профицит в день'],
-        d.workouts && [d.workouts, 'тренировок'],
+        d.perWeek && [`${signed(d.perWeek, dec)}<small>кг</small>`, 'в неделю'],
       ])}`],
 
     // Вес «было → стало».
@@ -228,7 +242,7 @@
         d.burned && [num(d.burned), 'ккал потрачено'],
         d.deficit != null && [signed(d.deficit, num), d.deficit <= 0 ? 'дефицит в день' : 'профицит в день'],
         d.waist != null && [`${signed(d.waist, (v) => num(v))}<small>см</small>`, 'талия'],
-        d.waist == null && d.workouts && [d.workouts, 'тренировок'],
+        d.waist == null && d.perWeek && [`${signed(d.perWeek, dec)}<small>кг</small>`, 'в неделю'],
       ])}
       ${line}`],
 
@@ -240,7 +254,7 @@
       <div class="k" style="margin-top:8px">${esc(d.heroLabel)}</div>
       ${d.rows.length ? `<div class="list">${d.rows.map(([a, b]) => `<div class="r"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>` : ''}
       ${cells([
-        d.burned && [num(d.burned), 'ккал'],
+        d.date && [`<span style="font-size:22px">${esc(d.date)}</span>`, 'дата'],
         d.feel && [esc(d.feel), 'самочувствие'],
         [`${d.day}<small>/${d.total}</small>`, 'день'],
       ])}
@@ -250,11 +264,9 @@
     9: ['dark', 'logoSmall', (d) => `
       <div class="k" style="color:${G}">✓ Тренировка сделана</div>
       <div class="hero" style="font-size:${d.hero.length > 6 ? 44 : 64}px;margin-top:10px">${esc(d.hero)}</div>
+      ${d.title ? `<div class="sub" style="font-weight:600">${esc(d.title)}</div>` : ''}
       <div class="sub">${esc(d.program)} · день ${d.day}/${d.total}</div>
-      ${cells([
-        d.burned && [`<span style="font-size:22px">${num(d.burned)}</span>`, 'ккал'],
-        d.feel && [`<span style="font-size:22px">${esc(d.feel)}</span>`, 'самочувствие'],
-      ])}`, true],
+      ${d.feel ? cells([[`<span style="font-size:22px">${esc(d.feel)}</span>`, 'самочувствие']]) : ''}`, true],
 
     // Программа.
     10: ['dark', 'insta', (d) => `
@@ -266,9 +278,91 @@
         d.finished && [d.workouts, 'тренировок'],
         d.percent != null && [`${d.percent}<small>%</small>`, 'выполнено'],
         d.weightChange != null && [`${signed(d.weightChange, dec)}<small>кг</small>`, 'вес'],
-        d.burned && !d.finished && [num(d.burned), 'ккал потрачено'],
       ])}
       ${line}`],
+
+    // Питание за день — тарелка: доли калорий из белков, жиров, углеводов.
+    11: ['dark', 'logo', (d) => {
+      const parts = [['Белки', d.protein * 4, d.protein, G], ['Жиры', d.fat * 9, d.fat, O], ['Углеводы', d.carbs * 4, d.carbs, Y]];
+      const sum = parts.reduce((a, p) => a + p[1], 0) || 1;
+      const size = 170, stroke = 22, r = (size - stroke) / 2, c = 2 * Math.PI * r;
+      let at = 0;
+      const arcs = parts.map(([, kcal, , color]) => {
+        const len = kcal / sum * c, gap = 3;
+        const arc = `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${color}" stroke-width="${stroke}" fill="none" stroke-dasharray="${Math.max(0, len - gap).toFixed(1)} ${c.toFixed(1)}" stroke-dashoffset="${(-at).toFixed(1)}"/>`;
+        at += len;
+        return arc;
+      }).join('');
+      return `
+      <div class="t">Тарелка · ${esc(d.date)}</div>
+      <div style="display:flex;align-items:center;gap:26px;margin-top:22px">
+        <div class="ring" style="width:${size}px;height:${size}px;margin:0">
+          <svg width="${size}" height="${size}">${arcs}</svg>
+          <div class="in"><div class="n" style="font-size:32px;font-family:Tektur;font-weight:600">${num(d.calories)}</div><div class="k">ккал</div></div>
+        </div>
+        <div class="legend" style="flex:1">
+          ${parts.map(([l, kcal, g, color]) => `<div class="r"><i style="background:${color}"></i>${l}<b>${Math.round(kcal / sum * 100)}%</b></div><div class="k" style="margin:-6px 0 0 20px;text-align:left">${num(g)} г</div>`).join('')}
+        </div>
+      </div>
+      ${d.target ? `<div class="pill">${vsTarget(d.calories, d.target)}</div>` : ''}`;
+    }],
+
+    // Питание за день — коротко, узкая наклейка.
+    12: ['clear', 'text', (d) => `
+      <div class="k">${esc(d.date)}</div>
+      <div class="hero" style="font-size:72px;margin-top:8px">${num(d.calories)}</div>
+      <div class="k" style="margin-top:6px">ккал${d.target ? ` · норма ${num(d.target)}` : ''}</div>
+      <div class="t" style="margin-top:18px;font-size:16px;letter-spacing:.08em">Б ${num(d.protein)} · Ж ${num(d.fat)} · У ${num(d.carbs)}</div>
+      ${d.streak > 1 ? `<div class="pill">🔥 ${d.streak} ${esc(d.streakWord)} в норме</div>` : ''}`, true],
+
+    // Неделя кольцами: каждый день против своей нормы.
+    13: ['clear', 'insta', (d) => `
+      <div class="t">Неделя · ${esc(d.range)}</div>
+      ${d.target ? `<div class="hero" style="font-size:64px">${d.inNorm}<small>из 7</small></div><div class="sub">дней в норме</div>`
+        : `<div class="hero" style="font-size:64px">${d.logged}<small>из 7</small></div><div class="sub">дней с дневником</div>`}
+      <div class="rings7">${d.days.map((x) => `<div>${ring(x.target ? x.calories / x.target : (x.calories ? 1 : 0), 50, 6,
+        x.norm == null ? 'rgba(255,255,255,0)' : x.norm ? G : O,
+        x.norm ? `<span style="color:${G};font-weight:700">✓</span>` : '')}<div class="k">${x.wd}</div></div>`).join('')}</div>`],
+
+    // Неделя — средние за день.
+    14: ['dark', 'logoText', (d) => `
+      <div class="t">В среднем за день</div>
+      <div class="sub">${esc(d.range)}</div>
+      <div class="hero" style="font-size:72px">${num(d.calories)}<small>ккал</small></div>
+      ${d.target ? `<div class="sub">${vsTarget(d.calories, d.target)}</div>` : ''}
+      ${cells([['protein', 'белки', G], ['fat', 'жиры', O], ['carbs', 'углеводы', Y]].map(([key, k, c]) =>
+        [`${num(d[key])}<small>г</small>`, k, d.targets[key] ? `<div class="bar"><i style="width:${Math.min(100, pct(d[key], d.targets[key]) * 100)}%;background:${c}"></i></div>` : '']))}`],
+
+    // Неделя плитками: какие дни в норме.
+    15: ['dark', 'logoSmall', (d) => `
+      <div class="k">${esc(d.range)}</div>
+      <div class="hero" style="font-size:56px;margin-top:10px">${d.target ? d.inNorm : d.logged}<small>/7</small></div>
+      <div class="sub">${d.target ? 'дней в норме' : 'дней с дневником'}</div>
+      <div class="tiles">${d.days.map((x) => {
+        const bg = x.norm == null ? 'rgba(255,255,255,.07)' : x.norm || !d.target ? G : O;
+        const fg = x.norm == null ? 'rgba(255,255,255,.4)' : '#0E1012';
+        return `<div style="background:${bg};color:${fg}">${x.norm == null ? '' : x.norm || !d.target ? '✓' : '•'}</div>`;
+      }).join('')}</div>
+      <div class="wd" style="margin:6px 0 0">${d.days.map((x) => `<div class="k" style="width:auto;flex:1;font-size:9px">${x.wd}</div>`).join('')}</div>`, true],
+
+    // Неделя программы: что за тренировки и какие сделаны.
+    16: ['dark', 'insta', (d) => `
+      <div class="t">${esc(d.program)}</div>
+      <div class="pill" style="margin-top:10px">Неделя ${d.week}${d.weeks ? ` из ${d.weeks}` : ''} · ${d.done}/${d.rows.length}</div>
+      <div class="plan">${d.rows.map((r) => `<div class="r${r.current ? ' cur' : ''}">
+        <div class="d">ДЕНЬ ${r.day}</div><span>${esc(r.title)}</span>
+        <b style="color:${r.done ? G : 'rgba(255,255,255,.35)'}">${r.done ? (r.result ? esc(r.result) : '✓') : '—'}</b></div>`).join('')}</div>`],
+
+    // Прогресс по программе с тренировкой дня.
+    17: ['clear', 'logo', (d) => `
+      <div class="t">${esc(d.program)}</div>
+      <div style="margin-top:18px">${ring(d.percent / 100, 180, 14, G,
+        `<div class="hero" style="margin:0;font-size:52px">${d.percent}<small style="font-size:22px">%</small></div><div class="k">программы</div>`)}</div>
+      <div class="sub" style="margin-top:14px">${d.done} ${esc(d.doneWord)} из ${d.planned}</div>
+      <div class="line"></div>
+      <div class="k" style="margin-top:16px">${esc(d.date)} · день ${d.day}</div>
+      <div class="t" style="margin-top:8px;font-size:18px;letter-spacing:.04em;text-transform:none">${esc(d.title)}</div>
+      ${d.result ? `<div class="hero" style="font-size:44px;margin-top:8px">${esc(d.result)}</div>` : ''}`],
   };
 
   window.renderShare = function (data) {
@@ -282,12 +376,14 @@
   // Пример для просмотра в браузере: share.html#1 … #10.
   if (!window.__SHARE_EXTERNAL__) {
     const day = { date: '3 декабря', calories: 1842, target: 1900, protein: 142, fat: 58, carbs: 184, targets: { protein: 150, fat: 60, carbs: 190 }, streak: 12, streakWord: 'дней', eaten: 1842, burned: 2410, balance: -568, proteinTarget: 150 };
-    const week = { range: '24–30 ноября', days: [1880, 1790, 1950, 2310, 1860, 1720, 1900].map((c, i) => ({ wd: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][i], calories: c })), target: 1900, inNorm: 6, logged: 7, balance: -3120, protein: 139, calories: 1916, burned: 16870, weightChange: -0.8 };
-    const weight = { period: '6 недель', start: 86.2, end: 81.6, change: -4.6, changePct: -5, points: [86.2, 85.9, 85.4, 85.6, 84.8, 84.3, 84.1, 83.5, 83.2, 82.9, 82.4, 81.6], burned: 18400, deficit: -430, workouts: 38, waist: -6 };
-    const workout = { program: 'Anvil Method', day: 23, total: 53, title: 'Сила + метком', hero: '42:18', heroLabel: 'результат', rows: [['Back squat 5×5', '100 кг'], ['Row 2 000 м', '7:41']], burned: 520, feel: 'отлично' };
-    const program = { title: 'Anvil Method', finished: true, day: 53, total: 53, totalWord: 'дня', workouts: 46, workoutsWord: 'тренировок', percent: 92, weightChange: -3.1, burned: 21000 };
+    const week = { range: '24–30 ноября', days: [1880, 1790, 1950, 2310, 1860, 0, 1900].map((c, i) => ({ wd: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][i], calories: c, target: 1900, norm: c ? c <= 1995 : null })), target: 1900, inNorm: 5, logged: 6, balance: -3120, protein: 139, fat: 61, carbs: 182, targets: { protein: 150, fat: 60, carbs: 190 }, calories: 1916, burned: 16870, weightChange: -0.8 };
+    const weight = { period: '6 недель', start: 86.2, end: 81.6, change: -4.6, changePct: -5, points: [86.2, 85.9, 85.4, 85.6, 84.8, 84.3, 84.1, 83.5, 83.2, 82.9, 82.4, 81.6], burned: 18400, deficit: -430, perWeek: -0.8, waist: null };
+    const workout = { program: 'Anvil Method', day: 23, total: 53, title: 'Сила + метком', date: '3 декабря', hero: '42:18', heroLabel: 'результат', rows: [['Back squat 5×5', '100 кг'], ['Row 2 000 м', '7:41']], feel: '4/5' };
+    const program = { title: 'Anvil Method', finished: true, day: 53, total: 53, totalWord: 'дня', workouts: 46, workoutsWord: 'тренировок', percent: 92, weightChange: -3.1 };
+    const pweek = { program: 'Anvil Method', week: 4, weeks: 8, done: 3, rows: [[22, 'Сила: присед', true, '100 кг'], [23, 'Сила + метком', true, '42:18'], [24, 'Гимнастика', true, ''], [26, 'Рывок', false, ''], [27, 'Длинный метком', false, '']].map(([day, title, done, result]) => ({ day, title, done, result, current: day === 23 })) };
+    const progress = { program: 'Anvil Method', day: 23, total: 53, done: 19, planned: 46, percent: 41, doneWord: 'тренировок', title: 'Сила + метком', date: '3 декабря', result: '42:18' };
     const n = Number(location.hash.slice(1)) || 1;
-    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program][n];
+    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress][n];
     document.body.className = 'demo';
     window.renderShare({ ...data, variant: n });
   }

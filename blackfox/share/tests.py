@@ -75,6 +75,13 @@ class DataTests(TestCase):
         self.assertEqual(data['logged'], 3)
         self.assertEqual(data['inNorm'], 2)  # 2400 is over 1900
         self.assertEqual(data['weightChange'], -1.2)
+        self.assertEqual([d['norm'] for d in data['days']][:4],
+                         [True, True, False, None])
+        self.assertEqual((data['fat'], data['targets']['carbs']), (58, 190))
+        for variant in (13, 14, 15):
+            self.assertEqual(
+                build(self.anna, variant, {'date': '2026-12-02'},
+                      TODAY)['variant'], variant)
 
     def test_weight_over_weeks(self):
         for back, weight in ((40, 86.0), (30, 84.0), (1, 82.5)):
@@ -83,6 +90,8 @@ class DataTests(TestCase):
         self.assertEqual(data['period'], '6 недель')
         self.assertEqual((data['start'], data['end']), (86.0, 82.5))
         self.assertEqual(data['change'], -3.5)
+        self.assertNotIn('workouts', data)
+        self.assertEqual(data['perWeek'], -0.7)  # weeks 0 and 5
         self.assertIsNone(build(self.anna, 6, {'weeks': '3'}, TODAY))
         with self.assertRaises(ValueError):
             build(self.anna, 7, {'weeks': '5'}, TODAY)
@@ -107,13 +116,30 @@ class DataTests(TestCase):
         self.assertEqual(data['rows'], [['Присед', '100 кг'],
                                         ['Гребля 2000 м', '7:41'],
                                         ['Разминка', '']])
+        self.assertNotIn('burned', data)
         first = build(self.anna, 9, {'program': 'hyrox', 'day': '1'}, TODAY)
         self.assertEqual((first['hero'], first['feel']), ('42:18', '4/5'))
+        week = build(self.anna, 16, {'program': 'hyrox', 'day': '1'}, TODAY)
+        self.assertEqual(
+            [(r['day'], r['done'], r['result'], r['current'])
+             for r in week['rows']],
+            [(1, True, '42:18', True), (2, True, '', False),
+             (4, False, '', False)])
+        progress = build(self.anna, 17, {'program': 'hyrox'}, TODAY)
+        self.assertEqual((progress['day'], progress['done'],
+                          progress['planned'], progress['percent']),
+                         (2, 2, 3, 67))
         program_data = build(self.anna, 10, {'program': 'hyrox'}, TODAY)
         self.assertFalse(program_data['finished'])
         self.assertEqual(program_data['day'], 3)
         self.assertEqual(program_data['workouts'], 2)
         self.assertEqual(program_data['percent'], 100)  # days 1 and 2 due
+        self.assertNotIn('burned', program_data)
+        found = options(self.anna, TODAY)
+        self.assertEqual([d['day'] for d in found['programs'][0]['days']],
+                         [2, 1])
+        self.assertEqual(found['reason']['params'],
+                         {'program': 'hyrox', 'day': 2})
 
     def test_someone_elses_log_is_not_shared(self):
         program = TrainingProgram.objects.get(slug='hyrox')
@@ -122,6 +148,7 @@ class DataTests(TestCase):
         log = WorkoutLog.objects.create(user=make_user('bob'), day=day,
                                         done_on=TODAY)
         self.assertIsNone(build(self.anna, 8, {'log': str(log.pk)}, TODAY))
+        self.assertIsNone(build(self.anna, 16, {'program': 'hyrox'}, TODAY))
 
     def test_options(self):
         food(self.anna, TODAY)
@@ -160,7 +187,7 @@ class ViewTests(APITestCase):
         self.assertEqual(self.client.get(
             '/api/share/image/?variant=2').status_code, 404)
         self.assertEqual(self.client.get(
-            '/api/share/image/?variant=11').status_code, 400)
+            '/api/share/image/?variant=18').status_code, 400)
 
     def test_the_link_works_without_signing_in(self):
         url = self.client.post('/api/share/link/', {'variant': 3},

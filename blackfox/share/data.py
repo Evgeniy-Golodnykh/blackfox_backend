@@ -1,11 +1,14 @@
 """Numbers for the «Поделиться» pictures (share/template/share.html →
-window.renderShare). Ten variants in five groups:
+window.renderShare). Seventeen variants in four groups:
 
-    1–3  a day of food      (date)
-    4–5  a week of food     (monday)
-    6–7  weight over weeks  (weeks: 3, 6, 12 or 26)
-    8–9  a logged workout   (log id, or program slug + day)
-    10   a training program (program slug)
+    1–3, 11–12   a day of food      (date)
+    4–5, 13–15   a week of food     (monday)
+    6–7          weight over weeks  (weeks: 3, 6, 12 or 26)
+    8–10, 16–17  a training program (program slug; 8, 9, 16 and 17 also a
+                 day of it — by default the latest one done)
+
+The program pictures leave out calories burned: they are about the
+training, not the energy.
 
 Each builder returns the dict the template draws, or None when the person
 has nothing to show for it. The numbers follow the bot's reports
@@ -28,9 +31,11 @@ from tgbot.digest import (
 )
 from training.models import BodyStatsDiary
 
-GROUPS = {1: 'day', 2: 'day', 3: 'day', 4: 'week', 5: 'week',
-          6: 'weight', 7: 'weight', 8: 'workout', 9: 'workout',
-          10: 'program'}
+GROUPS = {1: 'day', 2: 'day', 3: 'day', 11: 'day', 12: 'day',
+          4: 'week', 5: 'week', 13: 'week', 14: 'week', 15: 'week',
+          6: 'weight', 7: 'weight',
+          8: 'program', 9: 'program', 10: 'program', 16: 'program',
+          17: 'program'}
 PERIODS = {3: '3 недели', 6: '6 недель', 12: '3 месяца', 26: 'полгода'}
 WEEKDAYS = ('Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс')
 
@@ -64,7 +69,7 @@ def burned_between(user, since, until):
     return total or None
 
 
-# ----- 1–3: a day of food ---------------------------------------------------
+# ----- 1–3, 11–12: a day of food ---------------------------------------------
 
 def day_data(user, day, variant):
     entry = diary_by_date(user, day, day).get(day)
@@ -99,7 +104,7 @@ def day_data(user, day, variant):
     return data
 
 
-# ----- 4–5: a week of food --------------------------------------------------
+# ----- 4–5, 13–15: a week of food --------------------------------------------
 
 def week_data(user, monday):
     sunday = monday + timedelta(days=6)
@@ -115,26 +120,42 @@ def week_data(user, monday):
         user, monday - timedelta(days=7), monday - timedelta(days=1)).items())
     change = (round(this_week - week_before, 1)
               if this_week is not None and week_before is not None else None)
+
+    def day(i):
+        entry = diary.get(monday + timedelta(days=i))
+        logged = has_food(entry)
+        return {'wd': WEEKDAYS[i],
+                'calories': round(entry.calories_actual) if logged else 0,
+                'target': round(entry.calories_target or 0) if logged else 0,
+                'norm': in_norm(entry) if logged else None}
+
+    def mean(field):
+        return round(average(getattr(e, field) for e in logged))
+
+    def mean_target(field):
+        values = [getattr(e, field) for e in logged if getattr(e, field)]
+        return round(average(values)) if values else 0
+
     return {
         'range': week_range(monday),
-        'days': [
-            {'wd': WEEKDAYS[i],
-             'calories': round(getattr(diary.get(monday + timedelta(days=i)),
-                                       'calories_actual', 0))}
-            for i in range(7)
-        ],
+        'days': [day(i) for i in range(7)],
         'target': round(average(targets)) if targets else 0,
         'inNorm': sum(1 for e in logged if in_norm(e)),
         'logged': len(logged),
         'calories': round(average(e.calories_actual for e in logged)),
-        'protein': round(average(e.protein_actual for e in logged)),
+        'protein': mean('protein_actual'),
+        'fat': mean('fat_actual'),
+        'carbs': mean('carbohydrate_actual'),
+        'targets': {'protein': mean_target('protein_target'),
+                    'fat': mean_target('fat_target'),
+                    'carbs': mean_target('carbohydrate_target')},
         'balance': energy['balance'] if energy else None,
         'burned': burned_between(user, monday, sunday),
         'weightChange': change,
     }
 
 
-# ----- 6–7: weight over a period --------------------------------------------
+# ----- 6–7: weight over a period ---------------------------------------------
 
 def weight_data(user, weeks, today):
     """Weekly averages over the period (as in the app, not single
@@ -142,13 +163,14 @@ def weight_data(user, weeks, today):
 
     since = today - timedelta(days=weeks * 7 - 1)
     weights = weights_by_date(user, since, today)
-    points = []
+    points, weeks_of = [], []
     for week in range(weeks):
         start = since + timedelta(days=7 * week)
         value = average(w for d, w in weights.items()
                         if start <= d < start + timedelta(days=7))
         if value is not None:
             points.append(round(value, 1))
+            weeks_of.append(week)
     if len(points) < 2:
         return None
     start, end = points[0], points[-1]
@@ -169,15 +191,14 @@ def weight_data(user, weeks, today):
         'burned': burned_between(user, since, today),
         'deficit': (round(energy['balance'] / energy['days'])
                     if energy else None),
-        'workouts': WorkoutLog.objects.filter(
-            user=user, done_on__gte=since, done_on__lte=today).count()
-        or None,
+        # Kilograms a week on average: the period's pace.
+        'perWeek': round(change / (weeks_of[-1] - weeks_of[0]), 1),
         'waist': (round(waists[-1] - waists[0])
                   if len(waists) > 1 and waists[-1] != waists[0] else None),
     }
 
 
-# ----- 8–9: a logged workout ------------------------------------------------
+# ----- 8–10, 16–17: a training program ---------------------------------------
 
 def total_days(program):
     return ProgramDay.objects.filter(program=program).aggregate(
@@ -209,12 +230,10 @@ def workout_data(log):
         'hero': result if short else '✓',
         'heroLabel': 'результат' if short else 'тренировка сделана',
         'rows': [] if short else result_rows(result),
-        'burned': burned_on(log.user, log.done_on),
+        'date': day_month(log.done_on),
         'feel': f'{log.feel}/5' if log.feel else None,
     }
 
-
-# ----- 10: a training program -----------------------------------------------
 
 def program_data(enrollment, today):
     program = enrollment.program
@@ -249,11 +268,64 @@ def program_data(enrollment, today):
         'weightChange': (round(at_end - at_start, 1)
                          if at_start is not None and at_end is not None
                          and last - first >= timedelta(days=7) else None),
-        'burned': burned_between(enrollment.user, first, last),
     }
 
 
-# ----- choosing ------------------------------------------------------------
+def program_week_data(log):
+    """The program's week around a workout done: each training day of it,
+    what it was and whether it's done (with the result)."""
+
+    program = log.day.program
+    week = (log.day.day - 1) // 7
+    days = ProgramDay.objects.filter(
+        program=program, day__gt=week * 7, day__lte=week * 7 + 7,
+    ).order_by('day')
+    logs = {lg.day_id: lg for lg in WorkoutLog.objects.filter(
+        user=log.user, day__in=days)}
+    total = total_days(program)
+    rows = []
+    for day in days:
+        done = logs.get(day.pk)
+        result = (done.result.strip() if done else '')
+        rows.append({
+            'day': day.day,
+            'title': day.title,
+            'done': done is not None,
+            'result': result if len(result) <= 12 else '',
+            'current': day.pk == log.day_id,
+        })
+    return {
+        'program': program.title,
+        'week': week + 1,
+        'weeks': (total + 6) // 7,
+        'rows': rows,
+        'done': sum(1 for r in rows if r['done']),
+    }
+
+
+def progress_data(log, today):
+    """How far into the program, with the workout of that day."""
+
+    program = log.day.program
+    planned = ProgramDay.objects.filter(program=program).count()
+    done = WorkoutLog.objects.filter(user=log.user,
+                                     day__program=program).count()
+    workout = workout_data(log)
+    return {
+        'program': program.title,
+        'day': log.day.day,
+        'total': workout['total'],
+        'done': done,
+        'planned': planned,
+        'percent': min(100, round(done / planned * 100)) if planned else 0,
+        'doneWord': plural(done, 'тренировка', 'тренировки', 'тренировок'),
+        'title': workout['title'],
+        'date': workout['date'],
+        'result': workout['hero'] if workout['hero'] != '✓' else '',
+    }
+
+
+# ----- choosing --------------------------------------------------------------
 
 def parse_date(value):
     try:
@@ -263,16 +335,36 @@ def parse_date(value):
 
 
 def find_log(user, params):
-    """The person's own log: by id, by program and day, else the latest."""
+    """The person's own log: by id, by program and day, else the latest
+    (in the program, if one is given)."""
 
     logs = WorkoutLog.objects.select_related(
         'day', 'day__program', 'user').filter(user=user)
     if str(params.get('log') or '').isdigit():
         return logs.filter(pk=params['log']).first()
-    if params.get('program') and str(params.get('day')).isdigit():
-        return logs.filter(day__program__slug=params['program'],
-                           day__day=params['day']).first()
+    if params.get('program'):
+        logs = logs.filter(day__program__slug=params['program'])
+        if str(params.get('day')).isdigit():
+            return logs.filter(day__day=params['day']).first()
     return logs.order_by('-done_on', '-pk').first()
+
+
+def program_build(user, variant, params, today):
+    if variant != 10:
+        log = find_log(user, params)
+        if log is None:
+            return None
+        if variant == 16:
+            return program_week_data(log)
+        if variant == 17:
+            return progress_data(log, today)
+        return workout_data(log)
+    enrollments = ProgramEnrollment.objects.select_related(
+        'program', 'user').filter(user=user)
+    enrollment = (enrollments.filter(program__slug=params['program'])
+                  .first() if params.get('program')
+                  else enrollments.order_by('-started_on').first())
+    return program_data(enrollment, today) if enrollment else None
 
 
 def build(user, variant, params, today):
@@ -297,16 +389,8 @@ def build(user, variant, params, today):
         if weeks not in PERIODS:
             raise ValueError('weeks')
         data = weight_data(user, weeks, today)
-    elif group == 'workout':
-        log = find_log(user, params)
-        data = workout_data(log) if log else None
     else:
-        enrollments = ProgramEnrollment.objects.select_related(
-            'program', 'user').filter(user=user)
-        enrollment = (enrollments.filter(program__slug=params['program'])
-                      .first() if params.get('program')
-                      else enrollments.order_by('-started_on').first())
-        data = program_data(enrollment, today) if enrollment else None
+        data = program_build(user, variant, params, today)
     if data is not None:
         data['variant'] = variant
     return data
@@ -335,22 +419,30 @@ def options(user, today):
              for m in mondays[:4]]
     weight = [{'weeks': n, 'label': label} for n, label in PERIODS.items()
               if weight_data(user, n, today)]
-    workouts = [{'log': log.pk,
-                 'label': f'{log.day.program.title} · день {log.day.day}',
-                 'date': log.done_on.isoformat()}
-                for log in WorkoutLog.objects.select_related(
-                    'day', 'day__program').filter(user=user)
-                .order_by('-done_on', '-pk')[:10]]
-    programs = [{'program': e.program.slug, 'label': e.program.title}
-                for e in ProgramEnrollment.objects.select_related('program')
-                .filter(user=user).order_by('-started_on')
-                if current_day(e, today) >= 1]
+    logs = list(WorkoutLog.objects.select_related('day', 'day__program')
+                .filter(user=user).order_by('-done_on', '-pk')[:60])
+    programs = []
+    for e in (ProgramEnrollment.objects.select_related('program')
+              .filter(user=user).order_by('-started_on')):
+        if current_day(e, today) < 1:
+            continue
+        done = [log for log in logs if log.day.program_id == e.program_id]
+        programs.append({
+            'program': e.program.slug,
+            'label': e.program.title,
+            # The days done, newest first: what a workout picture is of.
+            'days': [{'day': log.day.day,
+                      'label': (f'День {log.day.day} · '
+                                f'{day_month(log.done_on)}'),
+                      'date': log.done_on.isoformat()}
+                     for log in done[:7]],
+        })
     return {'days': days, 'weeks': weeks, 'weight': weight,
-            'workouts': workouts, 'programs': programs,
-            'reason': reason(user, today, workouts, programs)}
+            'programs': programs,
+            'reason': reason(user, today, logs, programs)}
 
 
-def reason(user, today, workouts, programs):
+def reason(user, today, logs, programs):
     """The best occasion to invite sharing right now — the app's
     «покажите это» block — or None. `key` changes with the occasion, so a
     block closed once comes back for the next one."""
@@ -364,10 +456,12 @@ def reason(user, today, workouts, programs):
             return {'key': f'program-{item["program"]}',
                     'title': 'Программа пройдена — покажите это 🏆',
                     'variant': 10, 'params': {'program': item['program']}}
-    if workouts and workouts[0]['date'] >= yesterday:
-        return {'key': f'workout-{workouts[0]["log"]}',
+    if logs and logs[0].done_on.isoformat() >= yesterday:
+        log = logs[0]
+        return {'key': f'workout-{log.pk}',
                 'title': 'Тренировка сделана — покажите её 💪',
-                'variant': 9, 'params': {'log': workouts[0]['log']}}
+                'variant': 9, 'params': {'program': log.day.program.slug,
+                                         'day': log.day.day}}
     monday = today - timedelta(days=today.weekday())
     for start in (monday, monday - timedelta(days=7)):
         week = week_data(user, start)
