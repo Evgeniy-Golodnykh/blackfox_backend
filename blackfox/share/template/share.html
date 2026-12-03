@@ -1,10 +1,10 @@
 <!doctype html>
 <!--
-  Картинки «Поделиться» (как у Strava): 17 вариантов — питание за день и за
+  Картинки «Поделиться» (как у Strava): 18 вариантов — питание за день и за
   неделю, вес, программа тренировок. share/render.py открывает этот файл в
   headless Chromium, вызывает window.renderShare(data) и снимает #sticker в
   PNG с прозрачным фоном: человек кладёт картинку на своё фото в сторис.
-  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #17.
+  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #18.
   Макеты — docs/share-cards/ в репозитории приложения.
 -->
 <html lang="ru">
@@ -91,6 +91,11 @@
   .plan .r.cur { background: rgba(22,236,146,.14); }
   .plan .r .d { font-family: 'Tektur'; font-weight: 600; font-size: 12px; color: rgba(255,255,255,.6); width: 62px; white-space: nowrap; }
   .plan .r span { flex: 1; font-size: 14px; font-weight: 500; }
+  .wsec { margin-top: 16px; text-align: left; }
+  .wsec .st { font-family: 'Tektur'; font-weight: 600; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #16EC92; margin-bottom: 6px; }
+  .wsec .h { font-family: 'Tektur'; font-weight: 600; font-size: 14px; margin: 6px 0 3px; }
+  .wsec .i { font-size: 14px; font-weight: 500; color: rgba(255,255,255,.88); padding-left: 14px; position: relative; line-height: 1.45; }
+  .wsec .i::before { content: ''; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.5); }
   .plan .r b { font-family: 'Tektur'; font-weight: 600; font-size: 14px; white-space: nowrap; }
 </style>
 </head>
@@ -363,6 +368,18 @@
       <div class="k" style="margin-top:16px">${esc(d.date)} · день ${d.day}</div>
       <div class="t" style="margin-top:8px;font-size:18px;letter-spacing:.04em;text-transform:none">${esc(d.title)}</div>
       ${d.result ? `<div class="hero" style="font-size:44px;margin-top:8px">${esc(d.result)}</div>` : ''}`],
+
+    // Состав тренировки: что было в этот день, коротко.
+    18: ['dark', 'logoText', (d) => `
+      <div class="k">${esc(d.program)} · день ${d.day}${d.date ? ` · ${esc(d.date)}` : ''}</div>
+      <div class="t" style="margin-top:10px;font-size:22px;letter-spacing:.02em;text-transform:none">${esc(d.title)}</div>
+      ${d.level ? `<div class="pill" style="margin-top:10px">${esc(d.level)} уровень</div>` : ''}
+      ${d.sections.map((sec) => `<div class="wsec">
+        ${sec.title ? `<div class="st">${esc(sec.title)}</div>` : ''}
+        ${sec.lines.map(([kind, text]) => kind === 'head' ? `<div class="h">${esc(text)}</div>` : `<div class="i">${esc(text)}</div>`).join('')}
+      </div>`).join('')}
+      ${d.done ? `<div class="line"></div><div style="display:flex;align-items:baseline;justify-content:center;gap:12px;margin-top:14px">
+        <div class="k" style="color:#16EC92">✓ Сделано</div>${d.result ? `<div class="hero" style="margin:0;font-size:34px">${esc(d.result)}</div>` : ''}</div>` : ''}`],
   };
 
   window.renderShare = function (data) {
@@ -382,8 +399,11 @@
     const program = { title: 'Anvil Method', finished: true, day: 53, total: 53, totalWord: 'дня', workouts: 46, workoutsWord: 'тренировок', percent: 92, weightChange: -3.1 };
     const pweek = { program: 'Anvil Method', week: 4, weeks: 8, done: 3, rows: [[22, 'Сила: присед', true, '100 кг'], [23, 'Сила + метком', true, '42:18'], [24, 'Гимнастика', true, ''], [26, 'Рывок', false, ''], [27, 'Длинный метком', false, '']].map(([day, title, done, result]) => ({ day, title, done, result, current: day === 23 })) };
     const progress = { program: 'Anvil Method', day: 23, total: 53, done: 19, planned: 46, percent: 41, doneWord: 'тренировок', title: 'Сила + метком', date: '3 декабря', result: '42:18' };
+    const content = { program: 'Hyrox', day: 12, total: 56, title: 'Бег и сани', date: '2 декабря', level: null, done: true, result: '48:10', sections: [
+      { title: 'Основная часть', lines: [['head', '5 раундов'], ['item', '1 км бег @ темп 5:30/км'], ['item', '20 м толкание саней @ 102 кг'], ['item', '20 бёрпи с прыжком вперёд'], ['item', '5:00 гребля @ 2:05/500 м']] },
+      { title: 'Заминка', lines: [['item', '5:00 лёгкий велосипед'], ['item', 'Растяжка ног и спины']] }] };
     const n = Number(location.hash.slice(1)) || 1;
-    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress][n];
+    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content][n];
     document.body.className = 'demo';
     window.renderShare({ ...data, variant: n });
   }

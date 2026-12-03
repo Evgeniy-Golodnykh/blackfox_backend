@@ -11,7 +11,9 @@ from programs.models import (
 )
 from training.models import FoodDiary
 
-from .data import build, options, result_rows, week_range
+from .data import (
+    build, date_label, options, result_rows, summary_lines, week_range,
+)
 
 User = get_user_model()
 TODAY = date(2026, 12, 3)  # a Thursday
@@ -136,10 +138,44 @@ class DataTests(TestCase):
         self.assertEqual(program_data['percent'], 100)  # days 1 and 2 due
         self.assertNotIn('burned', program_data)
         found = options(self.anna, TODAY)
-        self.assertEqual([d['day'] for d in found['programs'][0]['days']],
-                         [2, 1])
+        self.assertEqual([(d['day'], d['done'], d['label'])
+                          for d in found['programs'][0]['days']],
+                         [(2, True, 'Вчера'), (1, True, 'вт, 1 декабря')])
         self.assertEqual(found['reason']['params'],
                          {'program': 'hyrox', 'day': 2})
+
+    def test_what_the_workout_was(self):
+        program = TrainingProgram.objects.get(slug='hyrox')
+        ProgramDay.objects.create(
+            program=program, day=1, title='Бег и сани',
+            base='## Основная часть\n5 раундов:\n• 1 км бег\n• 20 бёрпи')
+        day2 = ProgramDay.objects.create(program=program, day=2,
+                                         title='Сила', base='• Присед',
+                                         hard='• Присед 100 кг')
+        ProgramEnrollment.objects.create(
+            user=self.anna, program=program,
+            started_on=TODAY - timedelta(days=1))
+        # Not done yet: what it is, without a result.
+        data = build(self.anna, 18, {'program': 'hyrox', 'day': '1'}, TODAY)
+        self.assertEqual((data['title'], data['date'], data['done']),
+                         ('Бег и сани', '2 декабря', False))
+        self.assertEqual(data['sections'], [{
+            'title': 'Основная часть',
+            'lines': [['head', '5 раундов'], ['item', '1 км бег'],
+                      ['item', '20 бёрпи']]}])
+        self.assertIsNone(build(self.anna, 8, {'program': 'hyrox',
+                                               'day': '1'}, TODAY))
+        # Done at the hard level: that text and the result.
+        WorkoutLog.objects.create(user=self.anna, day=day2, done_on=TODAY,
+                                  level='hard', result='5×5')
+        data = build(self.anna, 18, {'program': 'hyrox', 'day': '2'}, TODAY)
+        self.assertEqual(data['sections'][0]['lines'],
+                         [['item', 'Присед 100 кг']])
+        self.assertEqual((data['done'], data['result'], data['level']),
+                         (True, '5×5', 'сложный'))
+        self.assertEqual(len(build(self.anna, 16, {'program': 'hyrox',
+                                                   'day': '1'},
+                                   TODAY)['rows']), 2)
 
     def test_someone_elses_log_is_not_shared(self):
         program = TrainingProgram.objects.get(slug='hyrox')
@@ -166,6 +202,13 @@ class DataTests(TestCase):
     def test_helpers(self):
         self.assertEqual(week_range(date(2026, 11, 23)), '23–29 ноября')
         self.assertEqual(result_rows('5 раундов'), [['5 раундов', '']])
+        self.assertEqual(date_label(TODAY - timedelta(days=3), TODAY),
+                         'пн, 30 ноября')
+        long = '## Разминка\n' + '• a\n' * 4 + '## Основная часть\n' + (
+            '• b\n' * 12) + '## Заминка\n• c'
+        shown = summary_lines(long)
+        self.assertEqual([s['title'] for s in shown], ['Основная часть'])
+        self.assertEqual(len(shown[0]['lines']), 10)
 
 
 @mock.patch('share.views.local_today', lambda user: TODAY)
@@ -187,7 +230,7 @@ class ViewTests(APITestCase):
         self.assertEqual(self.client.get(
             '/api/share/image/?variant=2').status_code, 404)
         self.assertEqual(self.client.get(
-            '/api/share/image/?variant=18').status_code, 400)
+            '/api/share/image/?variant=19').status_code, 400)
 
     def test_the_link_works_without_signing_in(self):
         url = self.client.post('/api/share/link/', {'variant': 3},
