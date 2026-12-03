@@ -2,10 +2,13 @@
 share/template/share.html, calls window.renderShare(data) and screenshots
 #sticker as a PNG with a transparent background (1100 px wide).
 
-One browser per worker process, started on the first picture and reused —
-a cold start takes about a second. Any failure returns None.
+A browser for each picture, closed right after: the server has little
+memory, and a Chromium kept in every worker process can starve the
+database. Pictures are kept in the cache, so a repeat costs nothing.
+Any failure returns None.
 """
 
+import fcntl
 import hashlib
 import json
 import logging
@@ -19,34 +22,29 @@ logger = logging.getLogger(__name__)
 TEMPLATE = Path(__file__).resolve().parent / 'template' / 'share.html'
 SCALE = 2.5  # 440 CSS px → 1100 px
 CACHE_SECONDS = 10 * 60
-
-_state = {'playwright': None, 'browser': None}
-
-
-def _browser():
-    if _state['browser'] is None or not _state['browser'].is_connected():
-        from playwright.sync_api import sync_playwright
-
-        if _state['playwright'] is None:
-            _state['playwright'] = sync_playwright().start()
-        _state['browser'] = _state['playwright'].chromium.launch(
-            executable_path=settings.CARD_CHROMIUM_PATH or None,
-            args=['--no-sandbox', '--disable-dev-shm-usage'],
-        )
-    return _state['browser']
+# One picture at a time across the worker processes: two Chromiums at once
+# is the most memory this needs.
+LOCK_FILE = '/tmp/blackfox-share.lock'
 
 
 def _draw(data):
-    page = _browser().new_page(viewport={'width': 520, 'height': 900},
-                               device_scale_factor=SCALE)
-    try:
-        page.add_init_script('window.__SHARE_EXTERNAL__ = true')
-        page.goto(TEMPLATE.as_uri())
-        page.evaluate('data => window.renderShare(data)', data)
-        return page.locator('#sticker').screenshot(type='png',
-                                                   omit_background=True)
-    finally:
-        page.close()
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(
+            executable_path=settings.CARD_CHROMIUM_PATH or None,
+            args=['--no-sandbox', '--disable-dev-shm-usage'],
+        )
+        try:
+            page = browser.new_page(viewport={'width': 520, 'height': 900},
+                                    device_scale_factor=SCALE)
+            page.add_init_script('window.__SHARE_EXTERNAL__ = true')
+            page.goto(TEMPLATE.as_uri())
+            page.evaluate('data => window.renderShare(data)', data)
+            return page.locator('#sticker').screenshot(
+                type='png', omit_background=True)
+        finally:
+            browser.close()
 
 
 def render(data):
@@ -60,10 +58,11 @@ def render(data):
     if png:
         return png
     try:
-        png = _draw(data)
+        with open(LOCK_FILE, 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            png = _draw(data)
     except Exception as err:
         logger.warning('Share picture failed: %s', type(err).__name__)
-        _state['browser'] = None  # start afresh next time
         return None
     cache.set(key, png, CACHE_SECONDS)
     return png
