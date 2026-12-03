@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 
 SEND_URL = 'https://api.telegram.org/bot{token}/sendMessage'
 PHOTO_URL = 'https://api.telegram.org/bot{token}/sendPhoto'
+DOCUMENT_URL = 'https://api.telegram.org/bot{token}/sendDocument'
 
 SENT = 'sent'
 BLOCKED = 'blocked'  # the person blocked the bot / deleted the chat
@@ -93,6 +94,34 @@ def send_photo(chat_id, jpeg, caption, button=None):
     if button:
         payload['reply_markup'] = json.dumps(web_app_button(*button))
     return send_with_retry(token, payload, photo=jpeg)
+
+
+def send_document(chat_id, data, filename, caption):
+    """A file (a PNG «Поделиться» picture): unlike a photo, Telegram keeps
+    it as it is — a transparent background stays transparent."""
+
+    token = settings.TELEGRAM_BOT_TOKEN
+    if not token:
+        return FAILED
+    payload = {'chat_id': chat_id, 'caption': caption[:1024]}
+
+    def attempt():
+        try:
+            return requests.post(
+                DOCUMENT_URL.format(token=token), data=payload,
+                files={'document': (filename, data, 'image/png')},
+                timeout=30,
+            )
+        except requests.RequestException as err:
+            logger.warning('Telegram document to %s failed: %s', chat_id,
+                           type(err).__name__)
+            return None
+
+    response = attempt()
+    if response is not None and response.status_code == 429:
+        time.sleep(retry_after(response))
+        response = attempt()
+    return result_of(response, chat_id)
 
 
 EDIT_URL = 'https://api.telegram.org/bot{token}/editMessageText'

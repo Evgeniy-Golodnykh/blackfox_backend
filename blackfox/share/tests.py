@@ -1,0 +1,192 @@
+from datetime import date, timedelta
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from rest_framework.test import APITestCase
+
+from activity.models import ActivityDay
+from programs.models import (
+    ProgramDay, ProgramEnrollment, TrainingProgram, WorkoutLog,
+)
+from training.models import FoodDiary
+
+from .data import build, options, result_rows, week_range
+
+User = get_user_model()
+TODAY = date(2026, 12, 3)  # a Thursday
+PNG = b'\x89PNG fake'
+
+
+def make_user(name='anna'):
+    return User.objects.create_user(
+        username=name, email=f'{name}@example.com',
+        password='Str0ng-pass-123', gender=User.Gender.FEMALE,
+    )
+
+
+def food(user, day, calories=1840, protein=142, weight=0):
+    return FoodDiary.objects.create(
+        user=user, date=day, calories_actual=calories, calories_target=1900,
+        protein_actual=protein, protein_target=140, fat_actual=58,
+        fat_target=60, carbohydrate_actual=184, carbohydrate_target=190,
+        fiber_actual=18, fiber_target=25, sugar_actual=30, sugar_target=50,
+        weight_actual=weight, weight_target=75,
+    )
+
+
+class DataTests(TestCase):
+
+    def setUp(self):
+        self.anna = make_user()
+
+    def test_a_day_of_food(self):
+        for back in range(3):
+            food(self.anna, TODAY - timedelta(days=back))
+        data = build(self.anna, 1, {'date': TODAY.isoformat()}, TODAY)
+        self.assertEqual(data['date'], '3 декабря')
+        self.assertEqual(data['calories'], 1840)
+        self.assertEqual(data['targets']['protein'], 140)
+        self.assertEqual(data['streak'], 3)
+        self.assertEqual(data['streakWord'], 'дня')
+        self.assertEqual(data['variant'], 1)
+
+    def test_energy_needs_calories_burned(self):
+        food(self.anna, TODAY)
+        self.assertIsNone(build(self.anna, 2, {}, TODAY))
+        ActivityDay.objects.create(user=self.anna, date=TODAY,
+                                   calories_burned=2410)
+        data = build(self.anna, 2, {}, TODAY)
+        self.assertEqual(data['balance'], 1840 - 2410)
+
+    def test_no_food_nothing_to_share(self):
+        self.assertIsNone(build(self.anna, 3, {}, TODAY))
+
+    def test_a_week(self):
+        monday = date(2026, 11, 30)
+        for i, calories in enumerate((1800, 1850, 2400)):
+            food(self.anna, monday + timedelta(days=i), calories=calories,
+                 weight=80 - i * 0.2)
+        food(self.anna, monday - timedelta(days=3), weight=81)
+        data = build(self.anna, 4, {'date': '2026-12-02'}, TODAY)
+        self.assertEqual(data['range'], '30 ноября – 6 декабря')
+        self.assertEqual([d['calories'] for d in data['days']][:4],
+                         [1800, 1850, 2400, 0])
+        self.assertEqual(data['logged'], 3)
+        self.assertEqual(data['inNorm'], 2)  # 2400 is over 1900
+        self.assertEqual(data['weightChange'], -1.2)
+
+    def test_weight_over_weeks(self):
+        for back, weight in ((40, 86.0), (30, 84.0), (1, 82.5)):
+            food(self.anna, TODAY - timedelta(days=back), weight=weight)
+        data = build(self.anna, 6, {'weeks': '6'}, TODAY)
+        self.assertEqual(data['period'], '6 недель')
+        self.assertEqual((data['start'], data['end']), (86.0, 82.5))
+        self.assertEqual(data['change'], -3.5)
+        self.assertIsNone(build(self.anna, 6, {'weeks': '3'}, TODAY))
+        with self.assertRaises(ValueError):
+            build(self.anna, 7, {'weeks': '5'}, TODAY)
+
+    def test_a_workout_and_the_program(self):
+        program = TrainingProgram.objects.get(slug='hyrox')
+        days = [ProgramDay.objects.create(program=program, day=n,
+                                          title=f'День {n}', base='x')
+                for n in (1, 2, 4)]
+        ProgramEnrollment.objects.create(
+            user=self.anna, program=program,
+            started_on=TODAY - timedelta(days=2))
+        WorkoutLog.objects.create(user=self.anna, day=days[0],
+                                  done_on=TODAY - timedelta(days=2),
+                                  result='42:18', feel=4)
+        WorkoutLog.objects.create(
+            user=self.anna, day=days[1], done_on=TODAY - timedelta(days=1),
+            result='Присед: 100 кг; Гребля 2000 м: 7:41; Разминка')
+        data = build(self.anna, 8, {}, TODAY)  # the latest log
+        self.assertEqual((data['day'], data['total']), (2, 4))
+        self.assertEqual(data['hero'], '✓')
+        self.assertEqual(data['rows'], [['Присед', '100 кг'],
+                                        ['Гребля 2000 м', '7:41'],
+                                        ['Разминка', '']])
+        first = build(self.anna, 9, {'program': 'hyrox', 'day': '1'}, TODAY)
+        self.assertEqual((first['hero'], first['feel']), ('42:18', '4/5'))
+        program_data = build(self.anna, 10, {'program': 'hyrox'}, TODAY)
+        self.assertFalse(program_data['finished'])
+        self.assertEqual(program_data['day'], 3)
+        self.assertEqual(program_data['workouts'], 2)
+        self.assertEqual(program_data['percent'], 100)  # days 1 and 2 due
+
+    def test_someone_elses_log_is_not_shared(self):
+        program = TrainingProgram.objects.get(slug='hyrox')
+        day = ProgramDay.objects.create(program=program, day=1, title='Д',
+                                        base='x')
+        log = WorkoutLog.objects.create(user=make_user('bob'), day=day,
+                                        done_on=TODAY)
+        self.assertIsNone(build(self.anna, 8, {'log': str(log.pk)}, TODAY))
+
+    def test_options(self):
+        food(self.anna, TODAY)
+        food(self.anna, TODAY - timedelta(days=1))
+        found = options(self.anna, TODAY)
+        self.assertEqual([d['label'] for d in found['days']],
+                         ['Сегодня', 'Вчера'])
+        self.assertEqual(found['weeks'][0]['label'], 'Эта неделя')
+        self.assertEqual(found['weight'], [])
+        self.assertIsNone(found['reason'])
+        food(self.anna, TODAY - timedelta(days=2))
+        self.assertEqual(options(self.anna, TODAY)['reason']['title'],
+                         '3 дня подряд в норме 🔥')
+
+    def test_helpers(self):
+        self.assertEqual(week_range(date(2026, 11, 23)), '23–29 ноября')
+        self.assertEqual(result_rows('5 раундов'), [['5 раундов', '']])
+
+
+@mock.patch('share.views.local_today', lambda user: TODAY)
+@mock.patch('share.views.render', lambda data: PNG)
+class ViewTests(APITestCase):
+
+    def setUp(self):
+        self.anna = make_user()
+        food(self.anna, TODAY)
+        self.client.force_authenticate(self.anna)
+
+    def test_the_picture(self):
+        response = self.client.get('/api/share/image/?variant=1')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'image/png')
+        self.assertEqual(response.content, PNG)
+
+    def test_nothing_to_show_or_a_wrong_variant(self):
+        self.assertEqual(self.client.get(
+            '/api/share/image/?variant=2').status_code, 404)
+        self.assertEqual(self.client.get(
+            '/api/share/image/?variant=11').status_code, 400)
+
+    def test_the_link_works_without_signing_in(self):
+        url = self.client.post('/api/share/link/', {'variant': 3},
+                               format='json').json()['url']
+        self.client.force_authenticate(None)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('attachment', response['Content-Disposition'])
+        self.assertEqual(self.client.get(
+            '/api/share/file/forged/').status_code, 410)
+
+    def test_send_to_the_chat(self):
+        from tgbot.models import TelegramAccount
+
+        self.assertEqual(self.client.post(
+            '/api/share/send/', {'variant': 1}, format='json').status_code,
+            409)
+        TelegramAccount.objects.create(user=self.anna, telegram_id=42)
+        with mock.patch('tgbot.telegram_api.send_document',
+                        return_value='sent') as send:
+            response = self.client.post('/api/share/send/', {'variant': 1},
+                                        format='json')
+        self.assertEqual(response.status_code, 200)
+        chat, png, name, _ = send.call_args.args
+        self.assertEqual((chat, png, name), (42, PNG, 'blackfox-1.png'))
+
+    def test_options(self):
+        response = self.client.get('/api/share/options/')
+        self.assertEqual(response.json()['days'][0]['label'], 'Сегодня')

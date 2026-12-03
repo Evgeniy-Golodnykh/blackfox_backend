@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'programs',
     'supplements',
     'questionnaire',
+    'share',
     'tgbot',
     'users',
     'training',
@@ -215,6 +216,7 @@ REST_FRAMEWORK = {
         'questionnaire': os.getenv('QUESTIONNAIRE_THROTTLE_RATE', '5/hour'),
         'telegram_test': '10/hour',
         'feedback': '20/hour',
+        'share_send': '30/hour',
     },
 }
 

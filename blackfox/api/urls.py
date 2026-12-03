@@ -46,6 +46,7 @@ urlpatterns = [
     path('', include('coaching.urls')),
     path('', include('course.urls')),
     path('', include('programs.urls')),
+    path('', include('share.urls')),
     path('', include('supplements.urls')),
     path('', include('tgbot.urls')),
     path('fooddiary/manual/', ManualFoodView.as_view(),
