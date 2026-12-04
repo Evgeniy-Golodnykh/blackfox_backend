@@ -53,9 +53,9 @@
   .logo { display: block; margin: 18px auto 0; width: 54px; height: 48px; color: #fff; }
   .logo svg { display: block; width: 100%; height: 100%; }
   .logo.small { width: 30px; height: 27px; margin-top: 16px; }
-  .logoRow { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px; }
-  .logoRow .logo { margin: 0; width: 30px; height: 27px; }
-  .logoRow .brand { margin: 0; }
+  .logoStack { display: flex; flex-direction: column; align-items: center; margin-top: 16px; }
+  .logoStack .logo { margin: 0; }
+  .logoStack .brand { margin-top: 8px; font-size: 10px; }
   .at { margin-top: 18px; font-size: 13px; font-weight: 600; letter-spacing: .08em; color: rgba(255,255,255,.92); display: inline-flex; align-items: center; gap: 8px; }
   .at i { width: 16px; height: 16px; border: 2px solid currentColor; border-radius: 5px; position: relative; }
   .at i::after { content: ''; position: absolute; left: 2px; top: 2px; right: 2px; bottom: 2px; border: 2px solid currentColor; border-radius: 50%; }
@@ -118,7 +118,9 @@
     text: () => '<div class="brand">BLACK FOX <b>·</b> NUTRITION</div>',
     logo: () => `<div class="logo">${LOGO}</div>`,
     logoSmall: () => `<div class="logo small">${LOGO}</div>`,
-    logoText: () => `<div class="logoRow"><div class="logo">${LOGO}</div><div class="brand">BLACK FOX</div></div>`,
+    // Logo and name together: only a small logo with the name under it,
+    // never side by side.
+    logoText: () => `<div class="logoStack"><div class="logo small">${LOGO}</div><div class="brand">BLACK FOX</div></div>`,
     insta: () => '<div class="at"><i></i>@blackfox_nutrition</div>',
   };
   const line = '<div class="line"></div>';
