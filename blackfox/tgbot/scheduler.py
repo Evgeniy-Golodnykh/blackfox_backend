@@ -17,7 +17,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from activity.sync import sync_activity
-from tgbot import cards, coach_week, digest, morning
+from tgbot import cards, coach_week, digest, morning, streak
 from tgbot.card_render import CardRenderer
 from tgbot.models import NotificationLog, NotificationSettings
 from tgbot.telegram_api import BLOCKED, FAILED, send_message, send_photo
@@ -108,6 +108,16 @@ def access_reminder(user, local, today, sent):
     return [(message, today)] if message else []
 
 
+def streak_milestone(user, today, sent):
+    """7, 14 or 30 days in the norm: the congratulations, before the
+    evening report, once."""
+
+    if ('streak', today) in sent:
+        return []
+    message = streak.streak_message(user, today)
+    return [(message, today)] if message else []
+
+
 def due_messages(user, prefs, now, refresh=True):
     """[(Message, log date)] due for this user right now."""
 
@@ -144,6 +154,7 @@ def due_messages(user, prefs, now, refresh=True):
         if message:
             due.append((message, today))
     if evening_report:
+        due.extend(streak_milestone(user, today, sent))
         message = digest.daily_report(user, today)
         if message:
             due.append((message, today))
@@ -174,6 +185,12 @@ def card_data(user, message):
 def send(account, message, renderer=None):
     """The picture with a caption when it can be drawn, else the text."""
 
+    if renderer is not None and message.share is not None:
+        from share.render import render
+        png = render({**message.share, 'solid': True})
+        if png:
+            return send_photo(account.telegram_id, png, message.caption,
+                              message.button, markup=message.markup)
     if renderer is not None and message.card_date is not None:
         data = card_data(account.user, message)
         jpeg = renderer.render(data) if data else None

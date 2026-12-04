@@ -35,6 +35,9 @@ class Message:
     also: Tuple[str, ...] = ()
     # The text uses <b>; names in it are escaped.
     html: bool = False
+    # A «Поделиться» picture's data (share.data.build) to send as the
+    # photo, captioned with `caption`.
+    share: Optional[dict] = None
 
 
 def num(value):

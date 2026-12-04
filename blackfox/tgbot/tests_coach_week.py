@@ -147,3 +147,68 @@ class CoachScheduleTests(TestCase):
     def test_example_now(self, send, _sleep):
         self.assertEqual(scheduler.send_now(self.coach, 'coach_week',
                                             moscow(TODAY, '15:00')), SENT)
+
+
+@override_settings(TELEGRAM_REPORT_CARDS=False)
+@mock.patch('tgbot.scheduler.time.sleep')
+@mock.patch('tgbot.scheduler.refresh_diary')
+@mock.patch('tgbot.scheduler.send_message', return_value=SENT)
+class StreakMilestoneTests(TestCase):
+
+    def setUp(self):
+        from tgbot.tests_notifications import make_client as client
+        self.user = client('anna')
+        TelegramAccount.objects.create(user=self.user, telegram_id=888)
+
+    def streak(self, days):
+        for back in range(days):
+            eat(self.user, TODAY - timedelta(days=back))
+
+    def texts(self, send):
+        return [c.args[1] for c in send.call_args_list]
+
+    def test_congratulates_on_day_14_once(self, send, _refresh, _sleep):
+        self.streak(14)
+        scheduler.run(moscow(TODAY, '21:05'), refresh=False)
+        scheduler.run(moscow(TODAY, '21:15'), refresh=False)
+        texts = self.texts(send)
+        congrats = [t for t in texts if 'подряд в норме!' in t]
+        self.assertEqual(len(congrats), 1)
+        self.assertTrue(congrats[0].startswith('🔥 14 дней подряд в норме!'))
+        self.assertIn('Следующая цель — 30 дней', congrats[0])
+        # Before the day's report.
+        self.assertLess(texts.index(congrats[0]),
+                        next(i for i, t in enumerate(texts)
+                             if t.startswith('📊')))
+        markup = next(c.kwargs['markup'] for c in send.call_args_list
+                      if c.args[1] == congrats[0])
+        self.assertIn('variant=19',
+                      markup['inline_keyboard'][0][0]['web_app']['url'])
+
+    def test_not_between_milestones(self, send, _refresh, _sleep):
+        self.streak(10)
+        scheduler.run(moscow(TODAY, '21:05'), refresh=False)
+        self.assertFalse([t for t in self.texts(send)
+                          if 'подряд в норме!' in t])
+
+    def test_off_with_the_evening_report(self, send, _refresh, _sleep):
+        self.streak(7)
+        NotificationSettings.objects.create(user=self.user,
+                                            daily_report=False)
+        scheduler.run(moscow(TODAY, '21:05'), refresh=False)
+        self.assertFalse([t for t in self.texts(send)
+                          if 'подряд в норме!' in t])
+
+    @override_settings(TELEGRAM_REPORT_CARDS=True)
+    @mock.patch('tgbot.scheduler.new_renderer')
+    @mock.patch('tgbot.scheduler.send_photo', return_value=SENT)
+    @mock.patch('share.render.render', return_value=b'png')
+    def test_sent_as_the_picture(self, render, photo, renderer, send,
+                                 _refresh, _sleep):
+        renderer.return_value.render.return_value = None
+        self.streak(7)
+        scheduler.run(moscow(TODAY, '21:05'), refresh=False)
+        data = render.call_args.args[0]
+        self.assertEqual((data['variant'], data['streak'], data['solid']),
+                         (19, 7, True))
+        self.assertTrue(photo.call_args.args[2].startswith('🔥 7 дней'))

@@ -195,9 +195,26 @@ class DataTests(TestCase):
         self.assertEqual(found['weeks'][0]['label'], 'Эта неделя')
         self.assertEqual(found['weight'], [])
         self.assertIsNone(found['reason'])
+        self.assertEqual(found['streak'], {'days': 2, 'date': '2026-12-03',
+                                           'label': '2 дня'})
         food(self.anna, TODAY - timedelta(days=2))
-        self.assertEqual(options(self.anna, TODAY)['reason']['title'],
-                         '3 дня подряд в норме 🔥')
+        reason = options(self.anna, TODAY)['reason']
+        self.assertEqual(reason['title'], '🔥 3 дня подряд в норме')
+        self.assertEqual(reason['variant'], 19)
+
+    def test_streak(self):
+        self.assertIsNone(build(self.anna, 19, {}, TODAY))
+        for back in range(1, 15):  # 14 days up to yesterday
+            food(self.anna, TODAY - timedelta(days=back))
+        data = build(self.anna, 20, {}, TODAY)
+        self.assertEqual(data['streak'], 14)
+        self.assertEqual(data['streakWord'], 'дней')
+        self.assertEqual(data['range'], '19 ноября – 2 декабря')
+        self.assertEqual(data['variant'], 20)
+        # A milestone beats the week's invite.
+        reason = options(self.anna, TODAY)['reason']
+        self.assertEqual(reason['variant'], 19)
+        self.assertEqual(reason['params'], {'date': '2026-12-02'})
 
     def test_helpers(self):
         self.assertEqual(week_range(date(2026, 11, 23)), '23–29 ноября')
@@ -230,7 +247,7 @@ class ViewTests(APITestCase):
         self.assertEqual(self.client.get(
             '/api/share/image/?variant=2').status_code, 404)
         self.assertEqual(self.client.get(
-            '/api/share/image/?variant=19').status_code, 400)
+            '/api/share/image/?variant=21').status_code, 400)
 
     def test_the_link_works_without_signing_in(self):
         url = self.client.post('/api/share/link/', {'variant': 3},

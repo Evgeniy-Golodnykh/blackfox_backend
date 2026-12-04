@@ -1,5 +1,5 @@
 """Numbers for the «Поделиться» pictures (share/template/share.html →
-window.renderShare). Eighteen variants in four groups:
+window.renderShare). Twenty variants in five groups:
 
     1–3, 11–12   a day of food      (date)
     4–5, 13–15   a week of food     (monday)
@@ -7,6 +7,7 @@ window.renderShare). Eighteen variants in four groups:
     8–10, 16–18  a training program (program slug; 8, 9, 16, 17 and 18
                  also a day of it — by default the latest one done; 16
                  and 18 also a day not done yet)
+    19–20        the streak of days in the norm (date: its last day)
 
 The program pictures leave out calories burned: they are about the
 training, not the energy.
@@ -36,7 +37,9 @@ GROUPS = {1: 'day', 2: 'day', 3: 'day', 11: 'day', 12: 'day',
           4: 'week', 5: 'week', 13: 'week', 14: 'week', 15: 'week',
           6: 'weight', 7: 'weight',
           8: 'program', 9: 'program', 10: 'program', 16: 'program',
-          17: 'program', 18: 'program'}
+          17: 'program', 18: 'program', 19: 'streak', 20: 'streak'}
+# A streak this long gets the bot's congratulations and the app's invite.
+MILESTONES = (7, 14, 30)
 # Need the workout done (a result to show).
 NEEDS_LOG = (8, 9, 17)
 PERIODS = {3: '3 недели', 6: '6 недель', 12: '3 месяца', 26: 'полгода'}
@@ -475,11 +478,42 @@ def build(user, variant, params, today):
         if weeks not in PERIODS:
             raise ValueError('weeks')
         data = weight_data(user, weeks, today)
+    elif group == 'streak':
+        data = streak_data(user, parse_date(params.get('date')) or today)
     else:
         data = program_build(user, variant, params, today)
     if data is not None:
         data['variant'] = variant
     return data
+
+
+def current_streak(user, today):
+    """(days, last day): the streak ending today, else yesterday (today
+    may not be logged yet)."""
+
+    streak = norm_streak(user, today)
+    if streak:
+        return streak, today
+    yesterday = today - timedelta(days=1)
+    return norm_streak(user, yesterday), yesterday
+
+
+def streak_range(first, last):
+    if first.month == last.month:
+        return f'{first.day}–{last.day} {MONTHS[last.month - 1]}'
+    return f'{day_month(first)} – {day_month(last)}'
+
+
+def streak_data(user, day):
+    """The streak ending on `day` (or the day before), or None if under
+    two days."""
+
+    streak, last = current_streak(user, day)
+    if streak < 2:
+        return None
+    first = last - timedelta(days=streak - 1)
+    return {'streak': streak, 'streakWord': days_word(streak),
+            'range': streak_range(first, last), 'date': last.isoformat()}
 
 
 def date_label(day, today):
@@ -542,8 +576,12 @@ def options(user, today):
                 for e in (ProgramEnrollment.objects.select_related('program')
                           .filter(user=user).order_by('-started_on'))
                 if current_day(e, today) >= 1]
+    streak, last = current_streak(user, today)
     return {'days': days, 'weeks': weeks, 'weight': weight,
             'programs': programs,
+            'streak': ({'days': streak, 'date': last.isoformat(),
+                        'label': f'{streak} {days_word(streak)}'}
+                       if streak >= 2 else None),
             'reason': reason(user, today, logs, programs)}
 
 
@@ -553,6 +591,10 @@ def reason(user, today, logs, programs):
     block closed once comes back for the next one."""
 
     yesterday = (today - timedelta(days=1)).isoformat()
+    streak, last = current_streak(user, today)
+    # A milestone comes first: it happens once.
+    if streak in MILESTONES:
+        return streak_reason(streak, last)
     for item in programs:
         enrollment = ProgramEnrollment.objects.select_related(
             'program', 'user').get(user=user, program__slug=item['program'])
@@ -580,10 +622,12 @@ def reason(user, today, logs, programs):
         return {'key': f'weight-{today.isocalendar()[1]}',
                 'title': f'Минус {lost} кг — есть чем гордиться',
                 'variant': 6, 'params': {'weeks': 6}}
-    streak = norm_streak(user, today) or norm_streak(
-        user, today - timedelta(days=1))
     if streak >= 3:
-        return {'key': f'streak-{today.isoformat()}',
-                'title': f'{streak} {days_word(streak)} подряд в норме 🔥',
-                'variant': 1, 'params': {}}
+        return streak_reason(streak, last)
     return None
+
+
+def streak_reason(streak, last):
+    return {'key': f'streak-{last.isoformat()}',
+            'title': f'🔥 {streak} {days_word(streak)} подряд в норме',
+            'variant': 19, 'params': {'date': last.isoformat()}}

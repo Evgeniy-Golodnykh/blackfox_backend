@@ -1,10 +1,10 @@
 <!doctype html>
 <!--
-  Картинки «Поделиться» (как у Strava): 18 вариантов — питание за день и за
-  неделю, вес, программа тренировок. share/render.py открывает этот файл в
+  Картинки «Поделиться» (как у Strava): 20 вариантов — питание за день и за
+  неделю, вес, программа тренировок, серия дней в норме. share/render.py открывает этот файл в
   headless Chromium, вызывает window.renderShare(data) и снимает #sticker в
   PNG с прозрачным фоном: человек кладёт картинку на своё фото в сторис.
-  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #18.
+  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #20.
   Макеты — docs/share-cards/ в репозитории приложения.
 -->
 <html lang="ru">
@@ -97,6 +97,20 @@
   .wsec .i { font-size: 14px; font-weight: 500; color: rgba(255,255,255,.88); padding-left: 14px; position: relative; line-height: 1.45; }
   .wsec .i::before { content: ''; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.5); }
   .plan .r b { font-family: 'Tektur'; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .streakTiles { display: grid; grid-template-columns: repeat(var(--cols, 7), 1fr); gap: 6px; margin-top: 22px; }
+  .streakTiles div { aspect-ratio: 1; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: 'Tektur'; font-weight: 600; font-size: 12px; }
+  .goals { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
+  .goals div { font-family: 'Tektur'; font-weight: 600; font-size: 12px; letter-spacing: .08em; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); color: rgba(255,255,255,.55); }
+  .goals div.on { background: linear-gradient(180deg, rgba(22,236,146,.26), rgba(22,236,146,.08)); border-color: rgba(22,236,146,.55); color: #7DF7C4; }
+  .streakTiles .on { position: relative; border: 1px solid rgba(125,247,196,.35);
+    background: linear-gradient(155deg, rgba(125,247,196,.72) 0%, rgba(22,236,146,.38) 45%, rgba(10,127,82,.2) 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22); }
+  .streakTiles .now { border: 1px solid rgba(194,255,230,.8);
+    background: linear-gradient(155deg, #C2FFE6 0%, #16EC92 50%, #0A7F52 100%);
+    box-shadow: 0 0 18px rgba(22,236,146,.55), inset 0 1px 0 rgba(255,255,255,.5); }
+  .streakTiles .off { border: 1px dashed rgba(255,255,255,.16); }
+  .goals div.next { border-color: #16EC92; color: #16EC92; }
+  .flame { font-size: 40px; line-height: 1; }
 </style>
 </head>
 <body>
@@ -382,12 +396,42 @@
       </div>`).join('')}
       ${d.done ? `<div class="line"></div><div style="display:flex;align-items:baseline;justify-content:center;gap:12px;margin-top:14px">
         <div class="k" style="color:#16EC92">✓ Сделано</div>${d.result ? `<div class="hero" style="margin:0;font-size:34px">${esc(d.result)}</div>` : ''}</div>` : ''}`],
+    // Серия дней в норме: крупное число и дни серии плитками до следующей цели.
+    19: ['dark', 'logoText', (d) => {
+      // On a milestone the tiles are just the streak; between them, the
+      // streak and the empty days left to the next goal.
+      const GOALS = [7, 14, 30, 60, 100];
+      const goal = GOALS.find((g) => g > d.streak) || d.streak;
+      const shown = GOALS.includes(d.streak) ? d.streak : Math.max(goal, d.streak);
+      const cols = shown > 14 ? 10 : 7;
+      return `
+      <div class="pill" style="margin:0">🔥 Серия</div>
+      <div class="hero" style="font-size:96px">${d.streak}</div>
+      <div class="t" style="margin-top:6px">${esc(d.streakWord)} подряд в норме</div>
+      <div class="sub">${esc(d.range)}</div>
+      <div class="streakTiles" style="--cols:${cols}">${Array.from({ length: shown }, (_, i) =>
+        // Older days quieter, the streak brightening toward today.
+        i === d.streak - 1 ? '<div class="now">🔥</div>'
+          : i < d.streak ? `<div class="on" style="opacity:${(0.5 + 0.5 * (i + 1) / d.streak).toFixed(2)}"></div>`
+          : '<div class="off"></div>').join('')}</div>
+      <div class="goals">${[7, 14, 30].map((g) => `<div class="${d.streak >= g ? 'on' : g === goal && !GOALS.includes(d.streak) ? 'next' : ''}">${d.streak >= g ? '✓ ' : ''}${g} дн.</div>`).join('')}</div>`;
+    }],
+    // Серия поверх фото: огонь, число и шкала целей.
+    20: ['clear', 'text', (d) => `
+      <div class="flame">🔥</div>
+      <div class="hero" style="font-size:120px;margin-top:6px">${d.streak}</div>
+      <div class="t" style="margin-top:4px">${esc(d.streakWord)} подряд в норме</div>
+      <div class="goals">${[7, 14, 30].map((g) => `<div class="${d.streak >= g ? 'on' : ''}" style="${d.streak >= g ? '' : 'background:rgba(0,0,0,.35)'}">${d.streak >= g ? '✓ ' : ''}${g} дн.</div>`).join('')}</div>
+      ${line}`],
   };
+
 
   window.renderShare = function (data) {
     const [style, footer, body, narrow] = V[data.variant];
     const el = document.getElementById('sticker');
     el.className = style + (narrow ? ' narrow' : '');
+    // For the bot: a photo can't be see-through, so a plain dark backdrop.
+    el.style.cssText = data.solid ? 'border-radius:0;background:#111213' : '';
     el.innerHTML = body(data) + footers[footer]();
     return document.fonts.ready;
   };
@@ -405,7 +449,8 @@
       { title: 'Основная часть', lines: [['head', '5 раундов'], ['item', '1 км бег @ темп 5:30/км'], ['item', '20 м толкание саней @ 102 кг'], ['item', '20 бёрпи с прыжком вперёд'], ['item', '5:00 гребля @ 2:05/500 м']] },
       { title: 'Заминка', lines: [['item', '5:00 лёгкий велосипед'], ['item', 'Растяжка ног и спины']] }] };
     const n = Number(location.hash.slice(1)) || 1;
-    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content][n];
+    const streak = { streak: 14, streakWord: 'дней', range: '20 ноября – 3 декабря' };
+    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak][n];
     document.body.className = 'demo';
     window.renderShare({ ...data, variant: n });
   }
