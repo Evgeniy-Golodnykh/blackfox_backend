@@ -31,6 +31,8 @@ WEEKLY_AT = dtime(10, 0)
 # «Первые 14 дней»: the day's lesson, after the morning check-in.
 LESSON_AT = dtime(9, 0)
 WORKOUT_AT = dtime(8, 0)
+# A program's access running out (programs/reminders.py).
+ACCESS_AT = dtime(12, 0)
 # A slot missed by more than this (server down) is skipped, not sent at
 # night.
 LATE_LIMIT = timedelta(hours=3)
@@ -93,6 +95,19 @@ def morning_workout(user, local, today, sent):
     return [(message, today)] if message else []
 
 
+def access_reminder(user, local, today, sent):
+    """A program's free week or subscription running out: once a day at
+    most, after 12:00 local."""
+
+    from programs.reminders import KINDS, access_message
+
+    if (any((kind, today) in sent for kind in KINDS)
+            or not is_due(local, ACCESS_AT)):
+        return []
+    message = access_message(user, today)
+    return [(message, today)] if message else []
+
+
 def due_messages(user, prefs, now, refresh=True):
     """[(Message, log date)] due for this user right now."""
 
@@ -134,6 +149,7 @@ def due_messages(user, prefs, now, refresh=True):
             due.append((message, today))
 
     due.extend(morning_workout(user, local, today, sent))
+    due.extend(access_reminder(user, local, today, sent))
     from supplements.bot import due_reminders
     due.extend(due_reminders(user, local, today, sent, is_due, parse_time))
     due.extend(morning_lesson(user, local, today, sent))
