@@ -3,7 +3,8 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -17,6 +18,7 @@ HISTORY_DAYS = 60
 
 only_clients_message = 'Чек-ин отмечает только клиент.'
 not_your_client_message = 'Это не ваш клиент.'
+only_clients_photo_message = 'Фото прогресса добавляет только клиент.'
 
 
 def can_read(viewer, username):
@@ -56,3 +58,88 @@ class CheckinsView(APIView):
             CheckinSerializer(checkin).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
+
+
+class ProgressPhotosView(APIView):
+    """GET /api/progress-photos/?user=<username> — the months with photos
+    (the client's own, or a coach's client).
+    POST /api/progress-photos/ {pose, image} — this month's photo of the
+    pose, the client's own; replaces the one taken before."""
+
+    permission_classes = (IsAuthenticated,)
+    parser_classes = (MultiPartParser, FormParser, JSONParser)
+
+    def get(self, request):
+        from checkins.photos import overview
+        from course.progress import local_today
+
+        username = request.query_params.get('user') or request.user.username
+        user = User.objects.filter(username=username).first()
+        if user is None or not can_view(request.user, user):
+            return Response({'detail': not_your_client_message},
+                            status=status.HTTP_403_FORBIDDEN)
+        data = overview(user, local_today(user))
+        data['own'] = user.pk == request.user.pk
+        return Response(data)
+
+    def post(self, request):
+        from checkins.photos import BadPhoto, overview, save_photo
+        from course.progress import local_today
+
+        if request.user.role != User.Roles.USER:
+            return Response({'detail': only_clients_photo_message},
+                            status=status.HTTP_403_FORBIDDEN)
+        upload = request.FILES.get('image')
+        if upload is None:
+            return Response({'detail': 'Нет фото.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        today = local_today(request.user)
+        try:
+            save_photo(request.user, request.data.get('pose'), upload, today)
+        except BadPhoto as err:
+            return Response({'detail': str(err)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        data = overview(request.user, today)
+        data['own'] = True
+        return Response(data, status=status.HTTP_201_CREATED)
+
+
+class ProgressPhotoView(APIView):
+    """DELETE /api/progress-photos/<id>/ — the client removes their own."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def delete(self, request, pk):
+        from checkins.models import ProgressPhoto
+        from checkins.photos import delete_photo
+
+        photo = ProgressPhoto.objects.filter(pk=pk,
+                                             user=request.user).first()
+        if photo is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        delete_photo(photo)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ProgressPhotoImageView(APIView):
+    """GET /api/progress-photos/<id>/image/?s=… — the JPEG, by the signed
+    link the list gives (an <img> can't send the login token)."""
+
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+
+    def get(self, request, pk):
+        from django.http import FileResponse, Http404
+
+        from checkins.photos import photo_from_link
+
+        photo = photo_from_link(pk, request.query_params.get('s'))
+        if photo is None:
+            raise Http404
+        try:
+            response = FileResponse(photo.image.open('rb'),
+                                    content_type='image/jpeg')
+        except FileNotFoundError:
+            raise Http404
+        response['Cache-Control'] = 'private, max-age=3600'
+        return response

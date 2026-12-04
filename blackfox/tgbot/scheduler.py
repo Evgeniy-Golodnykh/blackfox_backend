@@ -33,6 +33,8 @@ LESSON_AT = dtime(9, 0)
 WORKOUT_AT = dtime(8, 0)
 # A program's access running out (programs/reminders.py).
 ACCESS_AT = dtime(12, 0)
+# «Фото прогресса»: the 1st of the month (checkins/photos.py).
+PHOTO_AT = dtime(11, 0)
 # A slot missed by more than this (server down) is skipped, not sent at
 # night.
 LATE_LIMIT = timedelta(hours=3)
@@ -108,6 +110,19 @@ def access_reminder(user, local, today, sent):
     return [(message, today)] if message else []
 
 
+def photo_reminder(user, prefs, local, today, sent):
+    """«Фото прогресса»: on the 1st of the month, with the reminders'
+    switch, once, if the month has no photos yet."""
+
+    if (today.day != 1 or not prefs.reminders
+            or ('progress_photo', today) in sent
+            or not is_due(local, PHOTO_AT)):
+        return []
+    from checkins.photos import reminder_message
+    message = reminder_message(user, today)
+    return [(message, today)] if message else []
+
+
 def streak_milestone(user, today, sent):
     """7, 14 or 30 days in the norm: the congratulations, before the
     evening report, once."""
@@ -164,6 +179,7 @@ def due_messages(user, prefs, now, refresh=True):
     from supplements.bot import due_reminders
     due.extend(due_reminders(user, local, today, sent, is_due, parse_time))
     due.extend(morning_lesson(user, local, today, sent))
+    due.extend(photo_reminder(user, prefs, local, today, sent))
 
     if (prefs.weekly_report and local.weekday() == 0
             and ('weekly_report', today) not in sent

@@ -119,3 +119,31 @@ class DayComment(models.Model):
 
     def __str__(self):
         return f'{self.client} {self.date:%d.%m.%Y}'
+
+
+class Referral(models.Model):
+    """«Приведи друга»: a friend who signed up by a client's personal link.
+    The friend joins the inviter's coach; the inviter sees who came."""
+
+    inviter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='referrals',
+        verbose_name='кто пригласил',
+    )
+    friend = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='referred_by',
+        verbose_name='друг',
+    )
+    created_at = models.DateTimeField(auto_now_add=True,
+                                      verbose_name='когда пришёл')
+
+    class Meta:
+        ordering = ('-created_at',)
+        verbose_name = 'Приглашённый друг'
+        verbose_name_plural = 'Приглашённые друзья'
+
+    def __str__(self):
+        return f'{self.inviter} → {self.friend}'

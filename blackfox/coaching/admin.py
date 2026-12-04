@@ -1,7 +1,7 @@
 from django.contrib import admin
 
 from coaching.models import (
-    CoachClient, CoachInvite, DayComment, NewClientNotice,
+    CoachClient, CoachInvite, DayComment, NewClientNotice, Referral,
 )
 
 
@@ -28,3 +28,9 @@ class NewClientNoticeAdmin(admin.ModelAdmin):
 class DayCommentAdmin(admin.ModelAdmin):
     list_display = ('client', 'date', 'coach', 'updated_at')
     raw_id_fields = ('client', 'coach')
+
+
+@admin.register(Referral)
+class ReferralAdmin(admin.ModelAdmin):
+    list_display = ('friend', 'inviter', 'created_at')
+    raw_id_fields = ('inviter', 'friend')

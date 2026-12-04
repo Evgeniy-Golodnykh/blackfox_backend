@@ -45,3 +45,47 @@ class DailyCheckin(models.Model):
 
     def __str__(self):
         return f'Чек-ин {self.user} за {self.date}'
+
+
+def progress_photo_path(_photo, _filename):
+    """A random name under media/progress/: never guessable, and nginx
+    doesn't serve the folder (infra/nginx) — the API hands photos out."""
+
+    import uuid
+
+    return f'progress/{uuid.uuid4().hex}.jpg'
+
+
+class ProgressPhoto(models.Model):
+    """«Фото прогресса»: once a month, front, side and back. Only the client
+    and their coach see them."""
+
+    class Pose(models.TextChoices):
+        FRONT = 'front', 'Анфас'
+        SIDE = 'side', 'Профиль'
+        BACK = 'back', 'Спина'
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='progress_photos',
+        verbose_name='клиент',
+    )
+    month = models.DateField(verbose_name='месяц (1-е число)')
+    pose = models.CharField(max_length=5, choices=Pose.choices,
+                            verbose_name='поза')
+    image = models.FileField(upload_to=progress_photo_path,
+                             verbose_name='фото')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Фото прогресса'
+        verbose_name_plural = 'Фото прогресса'
+        ordering = ['-month', 'pose']
+        constraints = [
+            models.UniqueConstraint(fields=('user', 'month', 'pose'),
+                                    name='unique_progress_photo'),
+        ]
+
+    def __str__(self):
+        return f'{self.user} · {self.month:%m.%Y} · {self.get_pose_display()}'

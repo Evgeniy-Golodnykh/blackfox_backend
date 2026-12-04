@@ -419,3 +419,89 @@ class DayCommentView(APIView):
             return error
         DayComment.objects.filter(client=client, date=day).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+bad_friend_link_message = 'Ссылка-приглашение недействительна.'
+
+
+class FriendsView(APIView):
+    """GET /api/friends/ — «Приведи друга»: the client's personal link, the
+    coach a friend will get, and who has come so far."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        from coaching.access import coach_of
+        from coaching.friends import (
+            bot_link_for, code_for, friends_of, link_for,
+        )
+
+        user = request.user
+        if user.role != User.Roles.USER:
+            return Response({'detail': not_a_client_message},
+                            status=status.HTTP_403_FORBIDDEN)
+        coach = coach_of(user)
+        friends = friends_of(user)
+        return Response({
+            'code': code_for(user),
+            'url': link_for(user),
+            'bot_url': bot_link_for(user),
+            'coach': ({'first_name': coach.first_name,
+                       'last_name': coach.last_name} if coach else None),
+            'count': len(friends),
+            'active': sum(f['status'] == 'active' for f in friends),
+            'friends': friends,
+        })
+
+
+class FriendInviteView(APIView):
+    """GET /api/friends/invite/<code>/ — public: who invites, and their
+    coach, for the friend's page before they sign up."""
+
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+
+    def get(self, request, code):
+        from coaching.access import coach_of
+        from coaching.friends import user_from_code
+
+        inviter = user_from_code(code)
+        if inviter is None:
+            return Response({'detail': bad_friend_link_message},
+                            status=status.HTTP_404_NOT_FOUND)
+        coach = coach_of(inviter)
+        return Response({
+            'name': inviter.first_name or 'Ваш друг',
+            'coach': (PublicCoachSerializer(
+                coach, context={'request': request}).data
+                if coach and coach.is_active else None),
+        })
+
+
+class FriendJoinView(APIView):
+    """POST /api/friends/join/ {"code": …} — the friend, just signed up,
+    is counted for the inviter and joins the inviter's coach."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request):
+        from coaching.friends import (
+            NotAllowedError, join_inviters_coach, notify_inviter, record,
+            user_from_code,
+        )
+
+        inviter = user_from_code(request.data.get('code'))
+        if inviter is None:
+            return Response({'detail': bad_friend_link_message},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if request.user.role != User.Roles.USER:
+            return Response({'joined': False, 'coach': None})
+        try:
+            record(request.user, inviter)
+        except NotAllowedError:
+            return Response({'joined': False, 'coach': None})
+        coach = join_inviters_coach(request.user, inviter)
+        notify_inviter(inviter, request.user)
+        return Response({'joined': True, 'coach': (
+            {'username': coach.username, 'first_name': coach.first_name,
+             'last_name': coach.last_name} if coach else None)})

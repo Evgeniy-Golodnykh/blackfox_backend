@@ -356,8 +356,29 @@ class TelegramWebhookView(APIView):
         if argument.startswith('join_'):
             return self.join_by_link(chat_id, account,
                                      argument[len('join_'):])
+        if argument.startswith('friend_'):
+            return self.friend_link(chat_id, argument[len('friend_'):])
         return self.link_by_code(chat_id, sender.get('id'),
                                  sender.get('username', ''), argument)
+
+    def friend_link(self, chat_id, code):
+        """«Приведи друга»: a client's link opened in the bot — the
+        friend's page, where they start."""
+
+        from coaching.friends import code_for, user_from_code
+
+        inviter = user_from_code(code)
+        if inviter is None:
+            return reply(chat_id, 'Ссылка-приглашение недействительна — '
+                                  'попросите друга прислать её ещё раз.')
+        name = inviter.first_name or 'Ваш друг'
+        return reply(
+            chat_id,
+            f'{name} зовёт вас в BLACK FOX 🦊\n\nПитание по плану от '
+            'тренера, дневник и отчёты здесь, в Telegram. Начните с анкеты '
+            '— 3 минуты.',
+            path=f'/i/{code_for(inviter)}', button='Открыть приглашение',
+        )
 
     def join_by_link(self, chat_id, account, code):
         """A coach's link opened in the bot: join right away if this

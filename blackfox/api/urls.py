@@ -10,7 +10,10 @@ from rest_framework_simplejwt.views import (
 )
 
 from activity.views import ActivityView
-from checkins.views import CheckinsView
+from checkins.views import (
+    CheckinsView, ProgressPhotoImageView, ProgressPhotosView,
+    ProgressPhotoView,
+)
 from content.views import ArticleViewSet, VideoViewSet
 from questionnaire.views import QuestionnaireViewSet
 from training.manual import ManualFoodView
@@ -39,6 +42,12 @@ urlpatterns = [
     path('fatsecret/', include('fatsecret.urls')),
     path('cycle/', include('cycles.urls')),
     path('checkins/', CheckinsView.as_view(), name='checkins'),
+    path('progress-photos/', ProgressPhotosView.as_view(),
+         name='progress-photos'),
+    path('progress-photos/<int:pk>/', ProgressPhotoView.as_view(),
+         name='progress-photo'),
+    path('progress-photos/<int:pk>/image/', ProgressPhotoImageView.as_view(),
+         name='progress-photo-image'),
     path('activity/', ActivityView.as_view(), name='activity'),
     path('admin/analytics/', AnalyticsView.as_view(), name='admin-analytics'),
     path('admin/users/<str:username>/', AdminUserView.as_view(),
