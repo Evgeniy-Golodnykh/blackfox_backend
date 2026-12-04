@@ -85,6 +85,14 @@ def norm_streak(user, until):
     return streak
 
 
+def plural(n, one, few, many):
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        return few
+    return many
+
+
 def days_word(n):
     if n % 10 == 1 and n % 100 != 11:
         return 'день'
@@ -225,7 +233,7 @@ def weekly_report(user, monday):
         period = f'{start.day}–{end.day} {MONTHS[end.month - 1]}'
     else:
         period = f'{day_month(start)} – {day_month(end)}'
-    lines = [f'🗓 Неделя {period}', '',
+    lines = [f'🏆 Итоги недели · {period}', '',
              f'Записей: {len(logged)} из 7 дней']
 
     avg_calories = average(e.calories_actual for e in logged)
@@ -242,7 +250,6 @@ def weekly_report(user, monday):
     else:
         lines.append(f'Средние калории: {num(avg_calories)}')
 
-    caption = f'🗓 Неделя {period}'
     weights = weights_by_date(user, start - timedelta(days=7), end)
     this_week = average(w for d, w in weights.items() if d >= start)
     last_week = average(w for d, w in weights.items() if d < start)
@@ -251,13 +258,31 @@ def weekly_report(user, monday):
         sign = '−' if delta < 0 else '+'
         lines.append(f'Вес: {kg(last_week)} → {kg(this_week)} кг '
                      f'({sign}{kg(abs(delta))})')
-        caption += f' · вес {sign}{kg(abs(delta))} кг'
     elif this_week is not None:
         lines.append(f'Вес: {kg(this_week)} кг')
 
+    from tgbot import cards  # cards builds on this module
+
+    data = cards.week_card(user, monday)
+    win = cards.week_win(data) if data else None
+    if win:
+        lines[1:1] = [f'Победа недели: {win[1]}', '']
+    caption = cards.week_caption(data, period) if data else lines[0]
+    # «Поделиться» opens the week's picture for stories in the app.
+    share = f'/more/share?variant=4&date={start.isoformat()}'
+    markup = {'inline_keyboard': [
+        [app_button('📤 Поделиться в сторис', share)],
+        [app_button('Открыть статистику', '/stats')],
+    ]}
     return Message(kind='weekly_report', text='\n'.join(lines),
                    button=('Открыть статистику', '/stats'),
-                   caption=caption, card_date=monday)
+                   caption=caption, card_date=monday, markup=markup)
+
+
+def app_button(text, path):
+    from tgbot.telegram_api import web_app_button
+
+    return web_app_button(text, path)['inline_keyboard'][0][0]
 
 
 # ----- reminders -----------------------------------------------------------

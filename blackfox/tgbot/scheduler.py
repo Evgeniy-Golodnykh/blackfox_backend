@@ -160,7 +160,7 @@ def due_messages(user, prefs, now, refresh=True):
         message = digest.weekly_report(user, today)
         if message:
             due.append((message, today))
-    return morning.merge(due)
+    return morning.merge(due, user)
 
 
 def card_data(user, message):
@@ -179,7 +179,7 @@ def send(account, message, renderer=None):
         jpeg = renderer.render(data) if data else None
         if jpeg:
             return send_photo(account.telegram_id, jpeg, message.caption,
-                              message.button)
+                              message.button, markup=message.markup)
     return send_message(account.telegram_id, message.text, message.button,
                         markup=message.markup)
 

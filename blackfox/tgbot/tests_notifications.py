@@ -124,13 +124,43 @@ class DigestTests(TestCase):
                                     stress=3, hunger=3)
         eat(self.user, last_monday - timedelta(days=3), weight=82.5)
 
-        text = digest.weekly_report(self.user, TODAY).text
+        message = digest.weekly_report(self.user, TODAY)
+        text = message.text
 
-        self.assertTrue(text.startswith('🗓 Неделя 16–22 ноября'))
+        self.assertTrue(text.startswith('🏆 Итоги недели · 16–22 ноября'))
+        # The weight went down by 0.6 kg — that's the week's victory.
+        self.assertIn('Победа недели: −0,6 кг', text)
+        self.assertEqual(message.caption.split('\n')[:2],
+                         ['🏆 Итоги недели · 16–22 ноября',
+                          'Победа недели: −0,6 кг'])
+        rows = message.markup['inline_keyboard']
+        self.assertEqual(rows[0][0]['text'], '📤 Поделиться в сторис')
+        self.assertTrue(rows[0][0]['web_app']['url'].endswith(
+            '/more/share?variant=4&date=2026-11-16'))
+        self.assertTrue(rows[1][0]['web_app']['url'].endswith('/stats'))
         self.assertIn('Записей: 5 из 7 дней', text)
         self.assertIn('Средние калории: 1 960 / 2 000', text)
         self.assertIn('Дней в норме (±10%): 3', text)
         self.assertIn('Вес: 82,5 → 81,9 кг (−0,6)', text)
+
+    def test_week_win_order(self):
+        days = [{'calories': c} for c in (2000, 1990, 2050, 2100, 1950, 0, 0)]
+        data = {'days': days, 'target': {'calories': 2000}}
+        # Five days within ±10% beat the workouts.
+        self.assertEqual(cards.week_win({**data, 'workouts': 4}),
+                         ('norm', '5 из 7 дней в норме'))
+        # Weight down beats everything.
+        weight = {'avg': 81.5, 'prevAvg': 82.0}
+        self.assertEqual(cards.week_win({**data, 'weight': weight}),
+                         ('weight', '−0,5 кг'))
+        # Fewer days in the norm: the workouts.
+        few = {'days': days[:2] + [{'calories': 0}] * 5,
+               'target': {'calories': 2000}, 'workouts': 3}
+        self.assertEqual(cards.week_win(few), ('workouts', '3 тренировки'))
+        self.assertEqual(cards.week_caption(few, '16–22 ноября'),
+                         '🏆 Итоги недели · 16–22 ноября\n'
+                         'Победа недели: 3 тренировки\n'
+                         '2 из 7 дней в норме')
 
     def test_no_weekly_report_for_an_empty_week(self):
         self.assertIsNone(digest.weekly_report(self.user, TODAY))

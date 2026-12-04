@@ -8,7 +8,8 @@ import logging
 from datetime import timedelta
 
 from tgbot.digest import (
-    burned_on, day_comment, diary_by_date, has_food, weights_by_date,
+    burned_on, day_comment, diary_by_date, has_food, kg, plural,
+    weights_by_date,
 )
 
 logger = logging.getLogger(__name__)
@@ -311,3 +312,73 @@ def week_card(user, monday):
     if weight:
         data['weight'] = weight
     return data
+
+
+def workouts_words(n):
+    return f'{n} {plural(n, "тренировка", "тренировки", "тренировок")}'
+
+
+def week_in_norm(data):
+    """Days with calories within ±10% of the week's target, or None
+    without a target — as the picture counts them."""
+
+    target = data.get('target', {}).get('calories')
+    if not target:
+        return None
+    return sum(1 for day in data['days'] if day['calories']
+               and abs(day['calories'] - target) <= target * 0.1)
+
+
+def week_win(data):
+    """«Победа недели» — the first that fits: the weight went down, 5+
+    days in the norm, 3+ workouts, protein on target 5+ days, every day
+    logged; else the days in the norm. Short words for the caption; the
+    picture (card.html, weekWin) says the same. None if nothing to praise.
+    """
+
+    weight = data.get('weight') or {}
+    delta = (weight['avg'] - weight['prevAvg']
+             if 'prevAvg' in weight else None)
+    in_norm = week_in_norm(data)
+    workouts = data.get('workouts') or 0
+    protein_days = data.get('proteinDays')
+    logged = sum(1 for day in data['days'] if day['calories'])
+    if delta is not None and delta <= -0.2:
+        return 'weight', f'−{kg(-delta)} кг'
+    if in_norm is not None and in_norm >= 5:
+        return 'norm', f'{in_norm} из 7 дней в норме'
+    if workouts >= 3:
+        return 'workouts', workouts_words(workouts)
+    if protein_days is not None and protein_days >= 5:
+        return 'protein', f'белок в цели {protein_days} дн.'
+    if logged == 7:
+        return 'logged', '7 из 7 дней с записями'
+    if in_norm:
+        return 'norm', f'{in_norm} из 7 дней в норме'
+    return None
+
+
+def week_caption(data, period):
+    """Three short lines under the Monday picture: the title, the victory,
+    the rest of the week's facts."""
+
+    lines = [f'🏆 Итоги недели · {period}']
+    win = week_win(data)
+    if win:
+        lines.append(f'Победа недели: {win[1]}')
+    facts = []
+    in_norm = week_in_norm(data)
+    if in_norm is not None and (not win or win[0] != 'norm'):
+        facts.append(f'{in_norm} из 7 дней в норме')
+    workouts = data.get('workouts') or 0
+    if workouts and (not win or win[0] != 'workouts'):
+        facts.append(workouts_words(workouts))
+    weight = data.get('weight') or {}
+    if 'prevAvg' in weight and (not win or win[0] != 'weight'):
+        delta = round(weight['avg'] - weight['prevAvg'], 1)
+        if delta:
+            sign = '−' if delta < 0 else '+'
+            facts.append(f'вес {sign}{kg(abs(delta))} кг')
+    if facts:
+        lines.append(' · '.join(facts))
+    return '\n'.join(lines)

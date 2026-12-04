@@ -26,11 +26,16 @@ def body(message):
     return parts[1] if len(parts) > 1 else ''
 
 
-def compose(messages):
+def greeting(user):
+    name = (getattr(user, 'first_name', '') or '').strip()
+    return f'☀️ Доброе утро, {name}!' if name else '☀️ Доброе утро!'
+
+
+def compose(messages, user=None):
     """The merged Message for 2+ morning messages (any order)."""
 
     by_kind = {message.kind: message for message in messages}
-    sections = ['☀️ Доброе утро!']
+    sections = [greeting(user)]
     links, ticks = [], []
     if 'checkin' in by_kind:
         sections.append('📝 Чек-ин за 10 секунд: сон, бодрость, стресс, '
@@ -57,14 +62,14 @@ def compose(messages):
     )
 
 
-def merge(due):
+def merge(due, user=None):
     """[(Message, log date)] with the morning ones, if 2+, as one."""
 
     morning = [item for item in due if item[0].kind in MORNING_KINDS]
     if len(morning) < 2:
         return due
     rest = [item for item in due if item[0].kind not in MORNING_KINDS]
-    merged = compose([message for message, _ in morning])
+    merged = compose([message for message, _ in morning], user)
     return [(merged, morning[0][1]), *rest]
 
 

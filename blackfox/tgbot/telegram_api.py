@@ -84,14 +84,17 @@ def send_message(chat_id, text, button=None, markup=None):
     return send_with_retry(token, payload)
 
 
-def send_photo(chat_id, jpeg, caption, button=None):
-    """The picture report with a short caption (seen in the chat list)."""
+def send_photo(chat_id, jpeg, caption, button=None, markup=None):
+    """The picture report with a short caption (seen in the chat list);
+    button = (text, app path), or a ready reply markup."""
 
     token = settings.TELEGRAM_BOT_TOKEN
     if not token:
         return FAILED
     payload = {'chat_id': chat_id, 'caption': caption[:1024]}
-    if button:
+    if markup:
+        payload['reply_markup'] = json.dumps(markup)
+    elif button:
         payload['reply_markup'] = json.dumps(web_app_button(*button))
     return send_with_retry(token, payload, photo=jpeg)
 

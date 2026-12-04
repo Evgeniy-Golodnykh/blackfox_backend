@@ -29,6 +29,13 @@ class MorningTests(TestCase):
             checkin_reminder=True, checkin_time='08:00', reminders=False)
         add(self.anna, 'vitamin_d', 'morning', '2000 МЕ')
 
+    def test_greets_by_name(self, send):
+        self.anna.first_name = 'Анна'
+        self.anna.save(update_fields=['first_name'])
+        scheduler.run(now=moscow(TODAY, '08:05'), refresh=False)
+        self.assertTrue(
+            send.call_args.args[1].startswith('☀️ Доброе утро, Анна!'))
+
     def test_checkin_and_supplements_go_as_one(self, send):
         results = scheduler.run(now=moscow(TODAY, '08:05'), refresh=False)
         self.assertEqual(len(results), 1)
