@@ -17,7 +17,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from activity.sync import sync_activity
-from tgbot import cards, digest, morning
+from tgbot import cards, coach_week, digest, morning
 from tgbot.card_render import CardRenderer
 from tgbot.models import NotificationLog, NotificationSettings
 from tgbot.telegram_api import BLOCKED, FAILED, send_message, send_photo
@@ -181,7 +181,7 @@ def send(account, message, renderer=None):
             return send_photo(account.telegram_id, jpeg, message.caption,
                               message.button, markup=message.markup)
     return send_message(account.telegram_id, message.text, message.button,
-                        markup=message.markup)
+                        markup=message.markup, html=message.html)
 
 
 def new_renderer():
@@ -212,6 +212,27 @@ def deliver(account, message, log_date, renderer=None):
     return result
 
 
+def coach_due(coach, prefs, now):
+    """The Monday summary for a coach, at 10:00 their time; the
+    «Итоги недели» switch turns it off."""
+
+    local = local_now_for(prefs, now)
+    today = local.date()
+    if (not prefs.weekly_report or local.weekday() != 0
+            or not is_due(local, WEEKLY_AT)
+            or NotificationLog.objects.filter(
+                user=coach, kind='coach_week', date=today).exists()):
+        return []
+    message = coach_week.coach_summary(coach, today)
+    return [(message, today)] if message else []
+
+
+def coach_recipients():
+    return User.objects.filter(
+        role=User.Roles.COACH, is_active=True, telegram__can_write=True,
+    ).select_related('telegram')
+
+
 def recipients():
     return User.objects.filter(
         role=User.Roles.USER, is_active=True, telegram__can_write=True,
@@ -230,19 +251,26 @@ def run(now=None, dry_run=False, usernames=None, refresh=True):
     try:
         for user in users:
             report.extend(run_for(user, now, dry_run, refresh, renderer))
+        coaches = coach_recipients()
+        if usernames:
+            coaches = coaches.filter(username__in=usernames)
+        for coach in coaches:
+            report.extend(run_for(coach, now, dry_run, refresh, renderer,
+                                  due=coach_due))
     finally:
         if renderer is not None:
             renderer.close()
     return report
 
 
-def run_for(user, now, dry_run, refresh, renderer):
+def run_for(user, now, dry_run, refresh, renderer, due=None):
     """[(username, Message, result)] for one user."""
 
     prefs = (NotificationSettings.objects.filter(user=user).first()
              or NotificationSettings(user=user))
     try:
-        messages = due_messages(user, prefs, now, refresh=refresh)
+        messages = (due(user, prefs, now) if due else
+                    due_messages(user, prefs, now, refresh=refresh))
     except Exception as err:
         logger.exception('Telegram schedule for %s failed: %s', user.pk,
                          type(err).__name__)
@@ -276,6 +304,9 @@ def send_now(user, kind, now=None):
     elif kind == 'weekly_report':
         monday = today - timedelta(days=today.weekday())
         message = digest.weekly_report(user, monday)
+    elif kind == 'coach_week':
+        monday = today - timedelta(days=today.weekday())
+        message = coach_week.coach_summary(user, monday)
     else:
         message = digest.Message(
             kind='checkin',

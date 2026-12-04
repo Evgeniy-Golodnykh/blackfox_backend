@@ -33,6 +33,8 @@ class Message:
     # Other kinds this message stands for (the merged «Доброе утро»), each
     # logged as sent too.
     also: Tuple[str, ...] = ()
+    # The text uses <b>; names in it are escaped.
+    html: bool = False
 
 
 def num(value):

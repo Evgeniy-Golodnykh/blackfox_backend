@@ -151,12 +151,13 @@ def set_all_notifications(telegram_id, enabled):
 
 class TelegramTestMessageView(APIView):
     """POST /api/users/me/telegram/test/ {"kind": …} — send yourself an
-    example right now (daily_report, weekly_report or checkin)."""
+    example right now (daily_report, weekly_report, checkin, or a coach's
+    coach_week)."""
 
     permission_classes = (IsAuthenticated,)
     throttle_scope = 'telegram_test'
     throttle_classes = (ScopedRateThrottle,)
-    KINDS = ('daily_report', 'weekly_report', 'checkin')
+    KINDS = ('daily_report', 'weekly_report', 'checkin', 'coach_week')
 
     def post(self, request):
         kind = request.data.get('kind')
