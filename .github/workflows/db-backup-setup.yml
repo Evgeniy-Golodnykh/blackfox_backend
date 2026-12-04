@@ -6,7 +6,9 @@ name: set up daily database backups
 # again just rewrites the script and the cron line (no duplicates).
 #
 # Dumps: ~/db_backups/daily_<date>.dump (pg_dump custom format — restore
-# with pg_restore). The dumps made before migrations (blackfox_*.dump)
+# with pg_restore). «Фото прогресса»: ~/photo_backups/progress/ — new
+# photos added daily, deleted ones kept 14 days in ~/photo_backups/removed/.
+# The dumps made before migrations (blackfox_*.dump)
 # are left alone. Only file names and sizes are printed: the log is
 # public, the data never is.
 
@@ -54,4 +56,6 @@ jobs:
           cd "$HOME" && /bin/sh "$HOME/bfn_backup.sh"
           echo "== Daily dumps =="
           ls -lh ~/db_backups/daily_*.dump | awk '{print $5, $9}'
+          echo "== Photos =="
+          echo "files: $(ls -1 ~/photo_backups/progress 2>/dev/null | wc -l)"
           df -h "$HOME" | tail -n 1 | awk '{print "free on disk:", $4}'

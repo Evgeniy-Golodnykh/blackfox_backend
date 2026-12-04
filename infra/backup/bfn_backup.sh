@@ -1,5 +1,6 @@
 #!/bin/sh
-# Daily dump of the BlackFox database; keeps the last 14.
+# Daily dump of the BlackFox database; keeps the last 14. Also copies the
+# «Фото прогресса» photos to ~/photo_backups (see backup_photos below).
 # Installed on the server by .github/workflows/db-backup-setup.yml and run
 # by cron from the compose project directory (the home directory).
 set -e
@@ -31,3 +32,41 @@ echo "$(date '+%F %T') ok $(du -h "$FILE" | cut -f1) $FILE"
 ls -1t "$DIR"/daily_*.dump | tail -n +$((KEEP + 1)) | while read -r old; do
   rm -f "$old"
 done
+
+# «Фото прогресса»: a copy of the photos next to the dumps. Only new
+# photos are added; one the client deleted moves aside and is gone after
+# KEEP days, like the dumps. A failure here never spoils the dump above.
+backup_photos() {
+  PHOTOS="$HOME/photo_backups"
+  mkdir -p "$PHOTOS/progress" "$PHOTOS/removed"
+  chmod 700 "$PHOTOS"
+  if ! sudo docker compose exec -T backend test -d /app/media/progress; then
+    echo "$(date '+%F %T') photos: none yet"
+    return 0
+  fi
+  LIST="$PHOTOS/.list"
+  sudo docker compose exec -T backend sh -c 'cd /app/media/progress && ls -1' > "$LIST"
+  NEW="$PHOTOS/.new"
+  : > "$NEW"
+  while read -r name; do
+    [ -f "$PHOTOS/progress/$name" ] || echo "$name" >> "$NEW"
+  done < "$LIST"
+  ADDED=$(grep -c . "$NEW" || true)
+  if [ -s "$NEW" ]; then
+    sudo docker compose exec -T backend tar -C /app/media/progress -cf - -T - < "$NEW" \
+      | tar -C "$PHOTOS/progress" -xf -
+    # Every new photo must have arrived, else the run says so.
+    while read -r name; do
+      [ -s "$PHOTOS/progress/$name" ] || return 1
+    done < "$NEW"
+  fi
+  for file in "$PHOTOS"/progress/*; do
+    [ -f "$file" ] || continue
+    grep -qxF "$(basename "$file")" "$LIST" || { mv "$file" "$PHOTOS/removed/" && touch "$PHOTOS/removed/$(basename "$file")"; }
+  done
+  find "$PHOTOS/removed" -type f -mtime +"$KEEP" -delete
+  chmod -R go-rwx "$PHOTOS"
+  rm -f "$NEW" "$LIST"
+  echo "$(date '+%F %T') photos ok: $(ls -1 "$PHOTOS/progress" | wc -l | tr -d ' ') files, +$ADDED new, $(du -sh "$PHOTOS/progress" | cut -f1)"
+}
+backup_photos || echo "$(date '+%F %T') photos: FAILED"
