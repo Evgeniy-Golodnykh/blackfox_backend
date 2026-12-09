@@ -258,6 +258,7 @@ def deliver(account, message, log_date, renderer=None):
         with transaction.atomic():
             logs = [NotificationLog.objects.create(
                 user=account.user, kind=kind, date=log_date,
+                detail=message.detail if kind == message.kind else '',
             ) for kind in (message.kind, *message.also)]
     except IntegrityError:
         return 'skipped'

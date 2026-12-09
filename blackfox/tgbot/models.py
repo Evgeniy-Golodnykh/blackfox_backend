@@ -108,6 +108,9 @@ class NotificationLog(models.Model):
     kind = models.CharField(max_length=20, verbose_name='что')
     # The user's local day it's for (the Monday, for the weekly summary).
     date = models.DateField(verbose_name='за день')
+    # Which one, where it matters (the fact's «topic-N»).
+    detail = models.CharField(max_length=40, blank=True, default='',
+                              verbose_name='что именно')
     sent_at = models.DateTimeField(auto_now_add=True, verbose_name='когда')
 
     class Meta:

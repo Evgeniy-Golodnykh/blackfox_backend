@@ -25,6 +25,6 @@ class NotificationSettingsAdmin(admin.ModelAdmin):
 
 @admin.register(NotificationLog)
 class NotificationLogAdmin(admin.ModelAdmin):
-    list_display = ('user', 'kind', 'date', 'sent_at')
+    list_display = ('user', 'kind', 'detail', 'date', 'sent_at')
     list_filter = ('kind', 'date')
     raw_id_fields = ('user',)
