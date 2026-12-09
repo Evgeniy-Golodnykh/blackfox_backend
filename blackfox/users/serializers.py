@@ -1,4 +1,5 @@
 from django.contrib.auth.password_validation import validate_password
+from django.utils import timezone
 from djoser.compat import get_user_email_field_name
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -7,6 +8,7 @@ from users.mixins import UserValidationMixin
 from users.models import CoachProfile, User
 
 error_match_password_message = 'Password confirmation does not match'
+error_consent_message = 'Нужно согласие на обработку персональных данных.'
 
 
 class CoachProfileSerializer(serializers.ModelSerializer):
@@ -89,6 +91,8 @@ class CustomUserCreateSerializer(
     last_name = serializers.CharField(write_only=True, required=True)
     gender = serializers.CharField(write_only=True, required=True)
     role = serializers.CharField(write_only=True, required=True)
+    # The «Согласен на обработку персональных данных» box (152-FZ).
+    consent = serializers.BooleanField(write_only=True, required=True)
 
     class Meta:
         model = User
@@ -101,7 +105,13 @@ class CustomUserCreateSerializer(
             'last_name',
             'gender',
             'role',
+            'consent',
         )
+
+    def validate_consent(self, value):
+        if not value:
+            raise serializers.ValidationError(error_consent_message)
+        return value
 
     def validate(self, attrs):
         if attrs['password'] != attrs['confirm_password']:
@@ -110,8 +120,10 @@ class CustomUserCreateSerializer(
 
     def create(self, validated_data):
         validated_data.pop('confirm_password')
+        validated_data.pop('consent')
         password = validated_data.pop('password')
-        user = User(**validated_data, is_active=False)
+        user = User(**validated_data, is_active=False,
+                    pd_consent_at=timezone.now())
         user.set_password(password)
         user.save()
         return user

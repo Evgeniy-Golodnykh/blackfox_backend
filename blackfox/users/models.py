@@ -49,6 +49,13 @@ class User(AbstractUser):
         blank=True,
         null=True,
     )
+    pd_consent_at = models.DateTimeField(
+        verbose_name='согласие на обработку ПДн',
+        help_text='Когда дал согласие при регистрации (152-ФЗ). Пусто — '
+                  'аккаунт создан раньше, чем появилось согласие.',
+        blank=True,
+        null=True,
+    )
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username']
