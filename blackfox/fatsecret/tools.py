@@ -96,8 +96,14 @@ def get_fatsecret_data(session, params, date):
     }
 
 
-def get_fooddiary_objects(user, reload=False):
-    """A function to create FoodDiary instance from FatSecret data."""
+def get_fooddiary_objects(user, reload=False, recheck_days=0):
+    """A function to create FoodDiary instance from FatSecret data.
+
+    By default only the latest stored day and the ones after it are pulled
+    again. `recheck_days` pulls the last N days again too: food added in
+    FatSecret to a day already stored (late, or not synced on the phone
+    yet) is picked up only so. Call it inside a transaction: the days are
+    deleted before FatSecret answers."""
 
     fooddiary = FoodDiary.objects.filter(user=user).first()
     project = Project.objects.filter(user=user).first()
@@ -105,6 +111,13 @@ def get_fooddiary_objects(user, reload=False):
     if reload:
         last_diary_date = max(project.start_date, lookback_date)
         FoodDiary.objects.filter(user=user).delete()
+    elif fooddiary and recheck_days:
+        last_diary_date = max(
+            min(fooddiary.date,
+                dt.date.today() - dt.timedelta(recheck_days - 1)),
+            lookback_date, project.start_date)
+        FoodDiary.objects.filter(user=user,
+                                 date__gte=last_diary_date).delete()
     elif fooddiary:
         last_diary_date = max(fooddiary.date, lookback_date)
         if last_diary_date > lookback_date:

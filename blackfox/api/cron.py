@@ -3,6 +3,7 @@ import logging
 import time
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Max
 from django.db.models.functions import Coalesce
 
@@ -30,6 +31,12 @@ delete_inactive_project_message = 'Inactive project for user "{user}" deleted'
 delete_inactive_user_message = 'Inactive {role} "{user}" deleted'
 
 
+# At night the last week is pulled again: food added in FatSecret to a
+# day already stored shows up by the morning, and the Monday summaries
+# (the client's and the coach's) count the full week.
+NIGHTLY_RECHECK_DAYS = 7
+
+
 def fooddiary_autoupdate():
     """A function for Cron to autoupdate users Fatsecret data."""
 
@@ -40,8 +47,11 @@ def fooddiary_autoupdate():
     )
     for user in users:
         try:
-            objs = get_fooddiary_objects(user)
-            FoodDiary.objects.bulk_create(objs=objs, batch_size=500)
+            # One transaction: a FatSecret failure keeps the stored days.
+            with transaction.atomic():
+                objs = get_fooddiary_objects(
+                    user, recheck_days=NIGHTLY_RECHECK_DAYS)
+                FoodDiary.objects.bulk_create(objs=objs, batch_size=500)
             logging.info(fooddiary_autoupdate_successful_message.format(
                 user=user.username
             ))

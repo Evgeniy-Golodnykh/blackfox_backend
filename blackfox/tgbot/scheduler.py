@@ -60,9 +60,15 @@ def local_now_for(prefs, now):
     return now.astimezone(zone)
 
 
-def refresh_diary(user):
-    """Pull today's food from FatSecret, as the app does on opening. A
-    failure leaves the diary as it was."""
+# The evening report pulls the last days again (food added to yesterday
+# late), the Monday summary — the whole week it sums up.
+EVENING_RECHECK_DAYS = 3
+WEEKLY_RECHECK_DAYS = 8
+
+
+def refresh_diary(user, recheck_days=EVENING_RECHECK_DAYS):
+    """Pull the food from FatSecret, the last `recheck_days` days again
+    too. A failure leaves the diary as it was."""
 
     from fatsecret.tools import get_fooddiary_objects
 
@@ -70,7 +76,8 @@ def refresh_diary(user):
         return
     try:
         with transaction.atomic():
-            FoodDiary.objects.bulk_create(get_fooddiary_objects(user))
+            FoodDiary.objects.bulk_create(
+                get_fooddiary_objects(user, recheck_days=recheck_days))
     except Exception as err:  # FatSecret down, token revoked…
         logger.warning('FatSecret refresh for %s failed: %s', user.pk,
                        type(err).__name__)
@@ -181,13 +188,22 @@ def due_messages(user, prefs, now, refresh=True):
     due.extend(morning_lesson(user, local, today, sent))
     due.extend(photo_reminder(user, prefs, local, today, sent))
 
-    if (prefs.weekly_report and local.weekday() == 0
+    due.extend(weekly_report(user, prefs, local, today, sent,
+                             refresh and has_project))
+    return morning.merge(due, user)
+
+
+def weekly_report(user, prefs, local, today, sent, refresh):
+    """Monday's «Итоги недели», after the week is pulled again."""
+
+    if not (prefs.weekly_report and local.weekday() == 0
             and ('weekly_report', today) not in sent
             and is_due(local, WEEKLY_AT)):
-        message = digest.weekly_report(user, today)
-        if message:
-            due.append((message, today))
-    return morning.merge(due, user)
+        return []
+    if refresh:
+        refresh_diary(user, WEEKLY_RECHECK_DAYS)
+    message = digest.weekly_report(user, today)
+    return [(message, today)] if message else []
 
 
 def card_data(user, message):
@@ -335,6 +351,7 @@ def send_now(user, kind, now=None):
         ).order_by('-date').first()
         message = digest.daily_report(user, last.date) if last else None
     elif kind == 'weekly_report':
+        refresh_diary(user, WEEKLY_RECHECK_DAYS)
         monday = today - timedelta(days=today.weekday())
         message = digest.weekly_report(user, monday)
     elif kind == 'coach_week':
