@@ -46,8 +46,7 @@ class FactTests(TestCase):
         self.assertIn(FACTS[0][0], first.args[1])
         self.assertIn(FACTS[1][0], second.args[1])
         self.assertTrue(first.kwargs['html'])
-        self.assertEqual(first.kwargs['markup']['inline_keyboard'][0][0][
-            'url'], FACTS[0][2])
+        self.assertIsNone(first.kwargs['markup'])
 
     def test_off_with_its_switch(self, send, *_):
         from tgbot.models import NotificationSettings
@@ -60,7 +59,5 @@ class FactTests(TestCase):
 
     def test_fifty_short_facts(self, *_):
         self.assertEqual(len(FACTS), 50)
-        for title, text, link in FACTS:
+        for title, text in FACTS:
             self.assertLess(len(title) + len(text), 300)
-            if link:
-                self.assertTrue(link.startswith('https://fizikl.org/blog/'))
