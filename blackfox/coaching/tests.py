@@ -342,7 +342,8 @@ class NewClientNoticeTests(APITestCase):
         User.objects.filter(pk=user.pk).update(date_joined=self.hour_ago)
         return user
 
-    def test_admin_told_once_about_a_client_without_anything(self, send):
+    def test_admin_told_once_about_every_new_account(self, send):
+        from coaching.models import Referral
         from coaching.notices import announce_new_clients
         lone = self.joined('lone')
         with_app = self.joined('withapp')
@@ -350,14 +351,26 @@ class NewClientNoticeTests(APITestCase):
                                      consent_at=timezone.now(), user=with_app)
         with_coach = self.joined('withcoach')
         CoachClient.objects.create(client=with_coach, coach=self.fox)
+        friend = self.joined('friend')
+        Referral.objects.create(inviter=with_coach, friend=friend)
+        self.joined('newcoach', role=User.Roles.COACH)
         make('fresh')  # signed up a minute ago: the claim may still come
         inactive = self.joined('inactive')
         User.objects.filter(pk=inactive.pk).update(is_active=False)
 
-        self.assertEqual(announce_new_clients(), 1)
+        self.assertEqual(announce_new_clients(), 5)
         text = send.call_args[0][1]
-        self.assertIn('@lone', text)
+        self.assertIn('Новые пользователи: 5', text)
+        for name in ('@lone', '@withapp', '@withcoach', '@friend',
+                     '@newcoach'):
+            self.assertIn(name, text)
+        self.assertNotIn('@fresh', text)
+        self.assertNotIn('@inactive', text)
+        self.assertIn('Без анкеты, без тренера', text)
         self.assertIn('/users/lone', text)
+        self.assertIn('С анкетой, без тренера', text)
+        self.assertIn('Пришёл по приглашению друга', text)
+        self.assertIn('🏋️ Тренер', text)
         self.assertEqual(announce_new_clients(), 0)  # only once
         self.assertTrue(lone.new_client_notice)
 
