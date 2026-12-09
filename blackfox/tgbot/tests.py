@@ -314,7 +314,7 @@ class NotificationSettingsTests(APITestCase):
         self.assertEqual(self.client.get(NOTIFY_URL).json(), {
             'telegram_linked': False,
             'daily_report': True, 'weekly_report': True,
-            'checkin_reminder': True, 'reminders': True,
+            'checkin_reminder': True, 'reminders': True, 'facts': True,
             'checkin_time': '08:00', 'report_time': '21:00',
             'timezone': 'Europe/Moscow',
         })
@@ -372,18 +372,18 @@ class BotCommandTests(APITestCase):
 
     def test_stop_and_start(self):
         self.assertIn('выключены', self.command('/stop').json()['text'])
-        self.assertEqual(self.flags(), [False] * 4)
+        self.assertEqual(self.flags(), [False] * 5)
         # No plan yet: /start explains instead of switching reports on.
         self.assertIn('тренер составит',
                       self.command('/start').json()['text'])
-        self.assertEqual(self.flags(), [False] * 4)
+        self.assertEqual(self.flags(), [False] * 5)
 
     def test_blocking_switches_everything_off(self):
         self.client.post(WEBHOOK_URL, {'update_id': 2, 'my_chat_member': {
             'chat': {'id': TG_ID, 'type': 'private'},
             'new_chat_member': {'status': 'kicked'},
         }}, format='json', HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN=SECRET)
-        self.assertEqual(self.flags(), [False] * 4)
+        self.assertEqual(self.flags(), [False] * 5)
         self.assertFalse(TelegramAccount.objects.get().can_write)
 
     def test_stop_when_not_linked(self):

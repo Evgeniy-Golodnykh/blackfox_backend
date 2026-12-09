@@ -13,7 +13,8 @@ class NotificationSettingsSerializer(serializers.ModelSerializer):
         model = NotificationSettings
         fields = (
             'telegram_linked', 'daily_report', 'weekly_report',
-            'checkin_reminder', 'reminders', 'checkin_time', 'report_time',
+            'checkin_reminder', 'reminders', 'facts', 'checkin_time',
+            'report_time',
             'timezone',
         )
 

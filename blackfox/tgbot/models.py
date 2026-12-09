@@ -63,6 +63,8 @@ class NotificationSettings(models.Model):
                                            verbose_name='утренний чек-ин')
     reminders = models.BooleanField(default=True,
                                     verbose_name='мягкие напоминания')
+    facts = models.BooleanField(default=True,
+                                verbose_name='факты о питании и тренировках')
     checkin_time = models.CharField(
         max_length=5,
         choices=[(t, t) for t in CHECKIN_TIMES],
@@ -82,7 +84,8 @@ class NotificationSettings(models.Model):
     )
     updated_at = models.DateTimeField(auto_now=True)
 
-    FLAGS = ('daily_report', 'weekly_report', 'checkin_reminder', 'reminders')
+    FLAGS = ('daily_report', 'weekly_report', 'checkin_reminder', 'reminders',
+             'facts')
 
     class Meta:
         verbose_name = 'Настройки уведомлений'

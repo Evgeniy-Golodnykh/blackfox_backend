@@ -83,7 +83,7 @@ class OnboardingTests(APITestCase):
     @mock.patch('tgbot.onboarding.threading.Thread')
     def test_first_link_switches_reports_off_and_says_hello(self, thread):
         self.assertEqual(self.link_from_app(), 204)
-        self.assertEqual(flags(self.user), [False] * 4)
+        self.assertEqual(flags(self.user), [False] * 5)
         thread.assert_called_once()
         # A second login inside Telegram doesn't greet again.
         thread.reset_mock()
@@ -97,7 +97,7 @@ class OnboardingTests(APITestCase):
         body = self.say('/start')
         self.assertIn('когда тренер составит ваш план', body['text'])
         self.assertNotIn('enable_reports', str(body))
-        self.assertEqual(flags(self.user), [False] * 4)
+        self.assertEqual(flags(self.user), [False] * 5)
 
     @mock.patch('tgbot.views.send_message')
     def test_enable_button(self, send):
@@ -114,7 +114,7 @@ class OnboardingTests(APITestCase):
 
         self.assertEqual(answer['method'], 'answerCallbackQuery')
         self.assertEqual(answer['callback_query_id'], '77')
-        self.assertEqual(flags(self.user), [True] * 4)
+        self.assertEqual(flags(self.user), [True] * 5)
         self.assertIn('Отчёты включены', send.call_args.args[1])
 
     def test_start_with_a_plan_turns_reports_on(self):
@@ -122,7 +122,7 @@ class OnboardingTests(APITestCase):
         make_project(self.user)
         body = self.say('/start')
         self.assertIn('Отчёты включены', body['text'])
-        self.assertEqual(flags(self.user), [True] * 4)
+        self.assertEqual(flags(self.user), [True] * 5)
 
     def test_help_and_fatsecret_hint(self):
         nofs = make_user('olga', fatsecret=False)

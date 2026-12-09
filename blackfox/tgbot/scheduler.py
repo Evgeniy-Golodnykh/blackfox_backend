@@ -35,6 +35,7 @@ WORKOUT_AT = dtime(8, 0)
 ACCESS_AT = dtime(12, 0)
 # «Фото прогресса»: the 1st of the month (checkins/photos.py).
 PHOTO_AT = dtime(11, 0)
+FACT_AT = dtime(13, 0)
 # A slot missed by more than this (server down) is skipped, not sent at
 # night.
 LATE_LIMIT = timedelta(hours=3)
@@ -130,6 +131,18 @@ def photo_reminder(user, prefs, local, today, sent):
     return [(message, today)] if message else []
 
 
+def fact_of_the_day(user, prefs, local, today, sent):
+    """«Факт»: Tuesday and Friday at 13:00, with its own switch."""
+
+    from tgbot.facts import KIND, WEEKDAYS, fact_message
+
+    if (not prefs.facts or local.weekday() not in WEEKDAYS
+            or (KIND, today) in sent or not is_due(local, FACT_AT)):
+        return []
+    message = fact_message(user, today)
+    return [(message, today)] if message else []
+
+
 def streak_milestone(user, today, sent):
     """7, 14 or 30 days in the norm: the congratulations, before the
     evening report, once."""
@@ -187,6 +200,7 @@ def due_messages(user, prefs, now, refresh=True):
     due.extend(due_reminders(user, local, today, sent, is_due, parse_time))
     due.extend(morning_lesson(user, local, today, sent))
     due.extend(photo_reminder(user, prefs, local, today, sent))
+    due.extend(fact_of_the_day(user, prefs, local, today, sent))
 
     due.extend(weekly_report(user, prefs, local, today, sent,
                              refresh and has_project))
