@@ -16,7 +16,9 @@ from rest_framework.views import APIView
 
 from api.permissions import IsAdmin, IsAdminOrCoach
 from course.progress import local_today
-from programs.access import full_access_until, has_paid, is_free, is_once
+from programs.access import (
+    full_access_until, has_paid, is_free, is_once, visible_from,
+)
 from programs.models import (
     ProgramDay, ProgramEnrollment, ProgramInfo, ProgramPrice,
     ProgramSchedule, TrainingProgram, WorkoutLog,
@@ -636,6 +638,9 @@ def enrollment_data(enrollment, today, done):
         'email': enrollment.user.email,
         'started_on': enrollment.started_on,
         'paid_until': enrollment.paid_until,
+        'access_from': enrollment.access_from,
+        # The earliest date the client sees.
+        'visible_from': visible_from(enrollment),
         'paid': has_paid(enrollment, today),
         # Price 0 ₽: open in full, no access to give or take.
         'free': is_free(enrollment.program),
@@ -643,10 +648,38 @@ def enrollment_data(enrollment, today, done):
     }
 
 
+def parse_access_dates(data):
+    """(access_from, paid_until) from {"access_from", "paid_until"} — ISO
+    dates, either may be absent; raises ValidationError."""
+
+    from datetime import date
+
+    from rest_framework.exceptions import ValidationError
+
+    dates = {}
+    for key in ('access_from', 'paid_until'):
+        value = data.get(key)
+        if value in (None, ''):
+            dates[key] = None
+            continue
+        try:
+            dates[key] = date.fromisoformat(str(value))
+        except ValueError:
+            raise ValidationError({key: ['Дата в формате ГГГГ-ММ-ДД.']})
+    if (dates['access_from'] and dates['paid_until']
+            and dates['access_from'] > dates['paid_until']):
+        raise ValidationError(
+            {'paid_until': ['«Доступ до» не раньше, чем «доступ с».']})
+    return dates['access_from'], dates['paid_until']
+
+
 class AdminAccessView(APIView):
     """POST /api/admin/programs/<slug>/clients/<id>/access/ — the client
     paid: a one-off program opens to its end, a subscription runs 30 more
-    days. DELETE — take the paid access back (only the free week stays)."""
+    days. With {"access_from", "paid_until"} — access by dates: the days
+    from `access_from` (earlier ones too, those before the client joined)
+    up to `paid_until` inclusive. DELETE — take the access back (only the
+    free week stays)."""
 
     permission_classes = (IsAuthenticated, CanManageProgram)
 
@@ -659,14 +692,20 @@ class AdminAccessView(APIView):
     def post(self, request, slug, pk):
         enrollment = self.row(slug, pk)
         today = local_today(request.user)
-        enrollment.paid_until = full_access_until(enrollment, today)
-        enrollment.save(update_fields=['paid_until'])
+        if 'access_from' in request.data or 'paid_until' in request.data:
+            access_from, paid_until = parse_access_dates(request.data)
+            enrollment.access_from = access_from
+            enrollment.paid_until = paid_until
+        else:
+            enrollment.paid_until = full_access_until(enrollment, today)
+        enrollment.save(update_fields=['paid_until', 'access_from'])
         return Response(self.data(enrollment, today))
 
     def delete(self, request, slug, pk):
         enrollment = self.row(slug, pk)
         enrollment.paid_until = None
-        enrollment.save(update_fields=['paid_until'])
+        enrollment.access_from = None
+        enrollment.save(update_fields=['paid_until', 'access_from'])
         return Response(self.data(enrollment, local_today(request.user)))
 
     @staticmethod

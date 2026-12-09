@@ -7,7 +7,9 @@ from datetime import timedelta
 
 from django.db.models import Max
 
-from programs.access import has_paid, is_calendar, is_free, trial_end
+from programs.access import (
+    has_paid, is_calendar, is_free, is_once, trial_end, visible_from,
+)
 from programs.models import (
     CoachDuties, ProgramAuthor, ProgramReview, TrainingProgram, WorkoutLog,
 )
@@ -145,6 +147,10 @@ def participants(programs, today):
                 'email': e.user.email,
                 'started_on': e.started_on,
                 'paid_until': e.paid_until,
+                'access_from': e.access_from,
+                'visible_from': visible_from(e),
+                # A bought one-off program stays open: no «доступ до».
+                'once': is_once(program),
                 'status': status_of(e, today),
                 'done': done.get(e.user_id, 0),
                 'last_done_on': last.get(e.user_id),

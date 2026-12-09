@@ -11,6 +11,11 @@ One-off programs («once», a plan of a fixed length bought once) run from
 the client's own day 1 — the date they picked — and once bought stay open
 to the end and after.
 
+The staff can open access by dates: from an earlier date (the client then
+sees the days that passed before they joined — a calendar stream) and, for a
+subscription, up to a set date inclusive (`paid_until`; a bought one-off
+program stays open for good).
+
 A free program — its price set to 0 ₽ — is open to everyone in full: no
 free week, no paywall, no payment reminders. Days still open on their
 dates."""
@@ -88,10 +93,21 @@ def trial_end(enrollment):
     return trial_start(enrollment) + timedelta(days=TRIAL_DAYS - 1)
 
 
-def first_day(enrollment):
-    """The earliest day the client sees (the one they joined on)."""
+def visible_from(enrollment):
+    """The earliest date the client sees: the day they joined, or an
+    earlier one the staff opened access from (not before day 1)."""
 
-    return day_number(enrollment, trial_start(enrollment))
+    start = trial_start(enrollment)
+    if enrollment.access_from and enrollment.access_from < start:
+        return max(enrollment.access_from, origin(enrollment))
+    return start
+
+
+def first_day(enrollment):
+    """The earliest day the client sees (the one they joined on, or the
+    one access was opened from)."""
+
+    return day_number(enrollment, visible_from(enrollment))
 
 
 def trial_left(enrollment, today):

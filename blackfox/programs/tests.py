@@ -379,6 +379,48 @@ class CalendarProgramTests(APITestCase):
             self.assertEqual(data['today']['state'], 'paywall')
             self.assertEqual(data['trial_left'], 0)
 
+    def test_access_by_dates_shows_the_days_before_joining(self):
+        with on(10):
+            self.client.post('/api/programs/hyrox/start/')
+        enrollment = ProgramEnrollment.objects.get(user=self.anna)
+        boss = make('boss')
+        boss.role = User.Roles.ADMIN
+        boss.save()
+        self.client.force_authenticate(boss)
+        url = (f'/api/admin/programs/hyrox/clients/{enrollment.pk}/'
+               'access/')
+        self.assertEqual(self.client.post(url, {
+            'access_from': '2026-11-20', 'paid_until': '2026-11-10',
+        }, format='json').status_code, 400)
+        row = self.client.post(url, {
+            'access_from': '2026-10-01',  # before day 1: from day 1
+            'paid_until': str(START + timedelta(days=24)),  # day 25
+        }, format='json').json()
+        self.assertEqual(row['visible_from'], str(START))
+        self.client.force_authenticate(self.anna)
+        with on(10):
+            data = self.client.get('/api/programs/hyrox/').json()
+            self.assertEqual([d['day'] for d in data['days']],
+                             [1, 3, 10, 12, 20])
+            self.assertEqual(self.client.get(
+                '/api/programs/hyrox/days/3/').status_code, 200)
+        with on(20):
+            self.assertEqual(self.client.get(
+                '/api/programs/hyrox/').json()['today']['state'], 'open')
+        with on(26):  # access ran out: the paid days close again
+            self.assertEqual(self.client.get(
+                '/api/programs/hyrox/days/20/').json()['state'], 'paywall')
+            self.assertEqual(self.client.get(
+                '/api/programs/hyrox/days/3/').status_code, 200)
+        self.client.force_authenticate(boss)
+        self.client.delete(url)
+        enrollment.refresh_from_db()
+        self.assertIsNone(enrollment.access_from)
+        self.client.force_authenticate(self.anna)
+        with on(10):
+            self.assertEqual(self.client.get(
+                '/api/programs/hyrox/days/3/').json()['state'], 'before')
+
     def test_two_clients_share_the_day(self):
         olga = make('olga')
         with on(3):

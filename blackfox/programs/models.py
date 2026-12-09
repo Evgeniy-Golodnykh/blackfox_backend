@@ -75,6 +75,10 @@ class ProgramEnrollment(models.Model):
     paid_until = models.DateField(
         null=True, blank=True, verbose_name='оплачено до',
         help_text='Включительно. Пусто — только бесплатная неделя.')
+    access_from = models.DateField(
+        null=True, blank=True, verbose_name='доступ с',
+        help_text='С этой даты клиенту видны дни программы, и прошедшие '
+                  'до его старта. Пусто — с его старта.')
 
     class Meta:
         verbose_name = 'Участник программы'
