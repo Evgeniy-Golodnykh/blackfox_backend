@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 
 from api.permissions import IsAdmin, IsAdminOrCoach
 from course.progress import local_today
-from programs.access import full_access_until, has_paid, is_once
+from programs.access import full_access_until, has_paid, is_free, is_once
 from programs.models import (
     ProgramDay, ProgramEnrollment, ProgramInfo, ProgramPrice,
     ProgramSchedule, TrainingProgram, WorkoutLog,
@@ -364,8 +364,8 @@ def parse_price(data, errors):
         price = int(price)
     except (TypeError, ValueError):
         price = -1
-    if not 0 < price <= 1_000_000:
-        errors['price'] = ['Цена — целое число рублей от 1.']
+    if not 0 <= price <= 1_000_000:
+        errors['price'] = ['Цена — целое число рублей; 0 — бесплатно.']
     return price
 
 
@@ -554,7 +554,8 @@ class AdminClientsView(APIView):
         return Response([enrollment_data(e, today, done.get(e.user_id, 0))
                          for e in clients_of(program).select_related(
                              'user', 'program', 'program__info',
-                             'program__schedule').order_by('-started_on')])
+                             'program__schedule', 'program__price')
+                         .order_by('-started_on')])
 
     def post(self, request, slug):
         """{"user": id} — add a client with paid access (a subscription —
@@ -636,6 +637,8 @@ def enrollment_data(enrollment, today, done):
         'started_on': enrollment.started_on,
         'paid_until': enrollment.paid_until,
         'paid': has_paid(enrollment, today),
+        # Price 0 ₽: open in full, no access to give or take.
+        'free': is_free(enrollment.program),
         'done': done,
     }
 

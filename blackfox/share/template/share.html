@@ -1,10 +1,11 @@
 <!doctype html>
 <!--
-  Картинки «Поделиться» (как у Strava): 20 вариантов — питание за день и за
-  неделю, вес, программа тренировок, серия дней в норме. share/render.py открывает этот файл в
+  Картинки «Поделиться» (как у Strava): 22 варианта — питание за день и за
+  неделю, вес, программа тренировок, серия дней в норме, «до и после»
+  по фото прогресса (21, 22 — целая картинка для сторис, не наклейка). share/render.py открывает этот файл в
   headless Chromium, вызывает window.renderShare(data) и снимает #sticker в
   PNG с прозрачным фоном: человек кладёт картинку на своё фото в сторис.
-  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #20.
+  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #22.
   Макеты — docs/share-cards/ в репозитории приложения.
 -->
 <html lang="ru">
@@ -111,6 +112,31 @@
   .streakTiles .off { border: 1px dashed rgba(255,255,255,.16); }
   .goals div.next { border-color: #16EC92; color: #16EC92; }
   .flame { font-size: 40px; line-height: 1; }
+
+  /* «До и после» (21, 22): a whole story picture 9:16 with the client's
+     two photos — not a sticker, so no see-through. */
+  #sticker.story { width: 440px; height: 782px; position: relative; overflow: hidden; background: #111213; }
+  .pa .ph { position: absolute; top: 0; bottom: 0; width: 50%; background-size: cover; background-position: center; }
+  .pa .ph.l { left: 0; } .pa .ph.r { right: 0; }
+  .pa .split { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #16EC92; box-shadow: 0 0 16px rgba(22,236,146,.7); }
+  .pa .m { position: absolute; top: 22px; font-family: 'Tektur'; font-weight: 600; font-size: 14px; letter-spacing: .16em; text-transform: uppercase; padding: 7px 13px; border-radius: 999px; background: rgba(0,0,0,.45); }
+  .pa .m.l { left: 16px; } .pa .m.r { right: 16px; color: #16EC92; }
+  .pa .band { position: absolute; left: 0; right: 0; bottom: 0; padding: 90px 22px 24px; background: linear-gradient(180deg, rgba(17,18,19,0), rgba(17,18,19,.92) 45%); }
+  .pa .nums { display: flex; justify-content: center; gap: 40px; }
+  .pa .n { font-family: 'Tektur'; font-weight: 600; font-size: 54px; letter-spacing: -.02em; line-height: 1; white-space: nowrap; }
+  .pa .n small { font-size: 22px; margin-left: 4px; letter-spacing: 0; }
+  .pa .k { margin-top: 8px; }
+  .pa .logoStack, .pb .logoStack { margin-top: 20px; }
+  .pb { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 36px 26px 26px;
+    background: radial-gradient(90% 55% at 50% 40%, rgba(22,236,146,.14), transparent 70%), linear-gradient(180deg, #26282B, #111213); }
+  .pb .hero { color: #16EC92; font-size: 78px; margin-top: 12px; }
+  .pb .pair { display: flex; gap: 12px; margin-top: 24px; width: 100%; flex: 1; min-height: 0; }
+  .pb .pair div { flex: 1; border-radius: 18px; background-size: cover; background-position: center; position: relative; }
+  .pb .pair span { position: absolute; left: 10px; bottom: 10px; font-family: 'Tektur'; font-weight: 600; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; padding: 6px 11px; border-radius: 999px; background: rgba(0,0,0,.5); }
+  .pb .pair div.after span { color: #16EC92; }
+  .pb .goals { margin-top: 16px; }
+  .pb .goals div { border-color: rgba(22,236,146,.35); color: #7DF7C4; background: rgba(22,236,146,.12); }
+  .pb .logoStack { margin-top: 22px; }
 </style>
 </head>
 <body>
@@ -136,6 +162,7 @@
     // never side by side.
     logoText: () => `<div class="logoStack"><div class="logo small">${LOGO}</div><div class="brand">BLACK FOX</div></div>`,
     insta: () => '<div class="at"><i></i>@blackfox_nutrition</div>',
+    none: () => '',
   };
   const line = '<div class="line"></div>';
 
@@ -423,6 +450,37 @@
       <div class="t" style="margin-top:4px">${esc(d.streakWord)} подряд в норме</div>
       <div class="goals">${[7, 14, 30].map((g) => `<div class="${d.streak >= g ? 'on' : ''}" style="${d.streak >= g ? '' : 'background:rgba(0,0,0,.35)'}">${d.streak >= g ? '✓ ' : ''}${g} дн.</div>`).join('')}</div>
       ${line}`],
+
+    // «До и после»: два фото рядом во весь экран, внизу цифры.
+    21: ['story', 'none', (d) => {
+      const nums = [d.weight != null ? [dec(d.weight), 'кг', 'Вес'] : null, d.waist != null ? [dec(d.waist).replace(',0', ''), 'см', 'Талия'] : null].filter(Boolean);
+      return `
+      <div class="pa">
+        <div class="ph l" style="background-image:url('${d.before.src}')"></div>
+        <div class="ph r" style="background-image:url('${d.after.src}')"></div>
+        <div class="split"></div>
+        <div class="m l">${esc(d.before.month)}</div><div class="m r">${esc(d.after.month)}</div>
+        <div class="band">
+          ${nums.length ? `<div class="nums">${nums.map(([v, u, k]) => `<div><div class="n">${v}<small>${u}</small></div><div class="k">${k}</div></div>`).join('')}</div>` : ''}
+          ${footers.logoText()}
+        </div>
+      </div>`;
+    }],
+    // «До и после»: главная цифра крупно, два фото в фирменном градиенте.
+    22: ['story', 'none', (d) => {
+      const head = d.weight != null ? `<div class="hero">${dec(d.weight)}<small>кг</small></div>`
+        : d.waist != null ? `<div class="hero">${dec(d.waist).replace(',0', '')}<small>см</small></div>` : '';
+      const sub = d.weight != null && d.waist != null ? `<div class="sub">и ${dec(d.waist).replace(',0', '')} см в талии</div>` : '';
+      const chips = [d.weightFrom != null ? `${dec(d.weightFrom)} → ${dec(d.weightTo)} кг` : null, d.waistFrom != null ? `${num(d.waistFrom)} → ${num(d.waistTo)} см` : null].filter(Boolean);
+      return `
+      <div class="pb">
+        <div class="t" style="color:rgba(255,255,255,.75)">До и после · ${esc(d.period)}</div>
+        ${head}${sub}
+        <div class="pair"><div style="background-image:url('${d.before.src}')"><span>${esc(d.before.short)}</span></div><div class="after" style="background-image:url('${d.after.src}')"><span>${esc(d.after.short)}</span></div></div>
+        ${chips.length ? `<div class="goals">${chips.map((c) => `<div>${c}</div>`).join('')}</div>` : ''}
+        ${footers.logoText()}
+      </div>`;
+    }],
   };
 
 
@@ -431,7 +489,7 @@
     const el = document.getElementById('sticker');
     el.className = style + (narrow ? ' narrow' : '');
     // For the bot: a photo can't be see-through, so a plain dark backdrop.
-    el.style.cssText = data.solid ? 'border-radius:0;background:#111213' : '';
+    el.style.cssText = data.solid && style !== 'story' ? 'border-radius:0;background:#111213' : '';
     el.innerHTML = body(data) + footers[footer]();
     return document.fonts.ready;
   };
@@ -450,7 +508,11 @@
       { title: 'Заминка', lines: [['item', '5:00 лёгкий велосипед'], ['item', 'Растяжка ног и спины']] }] };
     const n = Number(location.hash.slice(1)) || 1;
     const streak = { streak: 14, streakWord: 'дней', range: '20 ноября – 3 декабря' };
-    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak][n];
+    // Stand-ins for the client's two photos: a figure on a plain fill.
+    const shot = (fill) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 533"><rect width="300" height="533" fill="${fill}"/><ellipse cx="150" cy="110" rx="38" ry="46" fill="#555"/><rect x="95" y="165" width="110" height="230" rx="40" fill="#555"/></svg>`);
+    const photos = { pose: 'front', period: '3 месяца', weight: -6.4, weightFrom: 88, weightTo: 81.6, waist: -8, waistFrom: 94, waistTo: 86,
+      before: { month: 'Сентябрь', short: 'Сен', src: shot('#2B2D31') }, after: { month: 'Декабрь', short: 'Дек', src: shot('#33363B') } };
+    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak, photos, photos][n];
     document.body.className = 'demo';
     window.renderShare({ ...data, variant: n });
   }

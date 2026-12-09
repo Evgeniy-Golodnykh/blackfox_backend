@@ -37,7 +37,8 @@ GROUPS = {1: 'day', 2: 'day', 3: 'day', 11: 'day', 12: 'day',
           4: 'week', 5: 'week', 13: 'week', 14: 'week', 15: 'week',
           6: 'weight', 7: 'weight',
           8: 'program', 9: 'program', 10: 'program', 16: 'program',
-          17: 'program', 18: 'program', 19: 'streak', 20: 'streak'}
+          17: 'program', 18: 'program', 19: 'streak', 20: 'streak',
+          21: 'photos', 22: 'photos'}
 # A streak this long gets the bot's congratulations and the app's invite.
 MILESTONES = (7, 14, 30)
 # Need the workout done (a result to show).
@@ -456,6 +457,16 @@ def program_build(user, variant, params, today):
     return content_data(user, program_day, log, when)
 
 
+def period_of(params):
+    try:
+        weeks = int(params.get('weeks') or 6)
+    except ValueError:
+        raise ValueError('weeks')
+    if weeks not in PERIODS:
+        raise ValueError('weeks')
+    return weeks
+
+
 def build(user, variant, params, today):
     """The template's data for this person, or None (nothing to show).
     Raises ValueError for parameters that make no sense."""
@@ -471,20 +482,92 @@ def build(user, variant, params, today):
         monday -= timedelta(days=monday.weekday())
         data = week_data(user, monday)
     elif group == 'weight':
-        try:
-            weeks = int(params.get('weeks') or 6)
-        except ValueError:
-            raise ValueError('weeks')
-        if weeks not in PERIODS:
-            raise ValueError('weeks')
-        data = weight_data(user, weeks, today)
+        data = weight_data(user, period_of(params), today)
     elif group == 'streak':
         data = streak_data(user, parse_date(params.get('date')) or today)
+    elif group == 'photos':
+        data = photos_data(user, params)
     else:
         data = program_build(user, variant, params, today)
     if data is not None:
         data['variant'] = variant
     return data
+
+
+def photo_src(photo):
+    """The photo inside the picture's data (the template opens no
+    files): a JPEG data URI."""
+
+    import base64
+
+    with photo.image.open('rb') as file:
+        return 'data:image/jpeg;base64,' + base64.b64encode(
+            file.read()).decode()
+
+
+def months_between(first, last):
+    return (last.year - first.year) * 12 + last.month - first.month
+
+
+def photos_data(user, params):
+    """«До и после»: the pose's photos of two months and what changed
+    between them (only a drop — a gain isn't something to post). None if
+    either photo is missing. `before`/`after` — the months, `pose`."""
+
+    from checkins.models import ProgressPhoto
+    from checkins.photos import MONTHS as NAMES, SHORT, month_numbers
+
+    pose = params.get('pose') or 'front'
+    if pose not in ProgressPhoto.Pose.values:
+        raise ValueError('pose')
+    first = parse_date(params.get('before'))
+    last = parse_date(params.get('after'))
+    if first is None or last is None:
+        raise ValueError('months')
+    first, last = sorted((first.replace(day=1), last.replace(day=1)))
+    if first == last:
+        raise ValueError('months')
+    photos = {p.month: p for p in ProgressPhoto.objects.filter(
+        user=user, pose=pose, month__in=(first, last))}
+    if len(photos) < 2:
+        return None
+    a, b = month_numbers(user, first), month_numbers(user, last)
+    data = {'pose': pose, 'weight': None, 'waist': None,
+            'weightFrom': None, 'weightTo': None,
+            'waistFrom': None, 'waistTo': None}
+    if a['weight'] and b['weight'] and b['weight'] < a['weight']:
+        data.update(weight=round(b['weight'] - a['weight'], 1),
+                    weightFrom=a['weight'], weightTo=b['weight'])
+    if a['waist'] and b['waist'] and b['waist'] < a['waist']:
+        data.update(waist=round(b['waist'] - a['waist'], 1),
+                    waistFrom=a['waist'], waistTo=b['waist'])
+    n = months_between(first, last)
+    data['period'] = f'{n} {plural(n, "месяц", "месяца", "месяцев")}'
+    for key, month in (('before', first), ('after', last)):
+        data[key] = {'month': NAMES[month.month - 1],
+                     'short': SHORT[month.month - 1],
+                     'src': photo_src(photos[month])}
+    return data
+
+
+def photo_options(user):
+    """The months with photos, newest first, and the poses of each — or
+    None under two months."""
+
+    from checkins.models import ProgressPhoto
+    from checkins.photos import MONTHS as NAMES
+
+    months = {}
+    for month, pose in (ProgressPhoto.objects.filter(user=user)
+                        .values_list('month', 'pose')):
+        months.setdefault(month, set()).add(pose)
+    if len(months) < 2:
+        return None
+    return [{'month': m.isoformat(),
+             'label': f'{NAMES[m.month - 1]} {m.year}',
+             'poses': [p for p in ProgressPhoto.Pose.values
+                       if p in months[m]]}
+            for m in sorted(months, reverse=True)]
 
 
 def current_streak(user, today):
@@ -582,6 +665,7 @@ def options(user, today):
             'streak': ({'days': streak, 'date': last.isoformat(),
                         'label': f'{streak} {days_word(streak)}'}
                        if streak >= 2 else None),
+            'photos': photo_options(user),
             'reason': reason(user, today, logs, programs)}
 
 

@@ -326,6 +326,22 @@ class ImportAndPriceTests(APITestCase):
             self.url + 'import/', {'days': self.days(1)},
             format='json').status_code, 403)
 
+    def test_price_zero_makes_the_program_free(self):
+        self.assertEqual(self.client.patch(
+            self.url, {'price': 0}, format='json').json()['price'], 0)
+        self.assertEqual(self.client.patch(self.url, {'price': -5},
+                                           format='json').status_code, 400)
+        self.client.force_authenticate(make('anna'))
+        catalog = {row['program']: row for row in
+                   self.client.get('/api/programs/catalog/').json()}
+        self.assertEqual(catalog['hyrox']['price'], 0)
+        ProgramEnrollment.objects.create(user=make('ivan'),
+                                         program=self.program,
+                                         started_on=date(2026, 11, 2))
+        self.client.force_authenticate(User.objects.get(username='boss'))
+        [row] = self.client.get(self.url + 'clients/').json()
+        self.assertEqual((row['paid'], row['free']), (True, True))
+
 
 class CalendarProgramTests(APITestCase):
     """One stream for everyone: day 1 is the program's start date."""

@@ -108,3 +108,40 @@ class ReminderTests(TestCase):
         self.assertIn('trial_ends', kinds)
         kinds = [m.kind for _, m, _ in scheduler.run(now=at(TODAY, '12:15'))]
         self.assertNotIn('trial_ends', kinds)
+
+
+class FreeProgramTests(TestCase):
+    """Price 0 ₽: the whole program is open, nothing to pay or remind."""
+
+    join = ReminderTests.join
+
+    def setUp(self):
+        ReminderTests.setUp(self)
+        ProgramPrice.objects.filter(program=self.program).update(rubles=0)
+        self.program.refresh_from_db()
+
+    def test_every_day_is_open_after_the_free_week(self):
+        from programs.access import day_state, has_paid, is_free
+        from programs.staff import status_of
+
+        enrollment = self.join(20)  # day 21, never paid
+        self.assertTrue(is_free(self.program))
+        self.assertTrue(has_paid(enrollment, TODAY))
+        self.assertEqual(day_state(21, enrollment, TODAY), 'open')
+        self.assertEqual(day_state(22, enrollment, TODAY), 'later')
+        self.assertEqual(status_of(enrollment, TODAY), 'free')
+
+    def test_no_payment_reminders(self):
+        for days_ago in (5, 6, 7, 20):
+            enrollment = self.join(days_ago)
+            self.assertIsNone(reminder_kind(enrollment, TODAY))
+            enrollment.delete()
+        self.assertIsNone(access_message(self.user, TODAY))
+
+    def test_no_price_is_not_free(self):
+        from programs.access import is_free
+
+        ProgramPrice.objects.filter(program=self.program).delete()
+        self.program.refresh_from_db()
+        program = TrainingProgram.objects.get(pk=self.program.pk)
+        self.assertFalse(is_free(program))

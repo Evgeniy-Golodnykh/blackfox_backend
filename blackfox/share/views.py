@@ -24,7 +24,10 @@ from course.progress import local_today
 from .data import build, options
 from .render import render
 
-PARAMS = ('date', 'weeks', 'log', 'program', 'day')
+PARAMS = ('date', 'weeks', 'log', 'program', 'day', 'before', 'after',
+          'pose')
+# Whole pictures with the client's photos, not stickers.
+STORY_VARIANTS = (21, 22)
 LINK_SALT = 'share-file'
 LINK_SECONDS = 30 * 60
 
@@ -125,10 +128,12 @@ class SendView(APIView):
         png, error = picture(request.user, variant, params)
         if error:
             return error
-        sent = send_document(
-            account.telegram_id, png, f'blackfox-{variant}.png',
-            'Ваша картинка для сторис. Сохраните её и наложите на своё '
-            'фото — отметьте @blackfox_nutrition 🦊')
+        caption = ('Ваша картинка «До и после» для сторис — отметьте '
+                   '@blackfox_nutrition 🦊' if variant in STORY_VARIANTS else
+                   'Ваша картинка для сторис. Сохраните её и наложите на '
+                   'своё фото — отметьте @blackfox_nutrition 🦊')
+        sent = send_document(account.telegram_id, png,
+                             f'blackfox-{variant}.png', caption)
         if sent != SENT:
             return Response({'detail': 'Бот не смог отправить картинку. '
                              'Попробуйте ещё раз.'},

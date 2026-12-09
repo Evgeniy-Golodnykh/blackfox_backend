@@ -10,8 +10,8 @@ from rest_framework.views import APIView
 from course.progress import local_today
 from programs.access import (
     TRIAL_DAYS, current_day, day_date, day_state, ends_on, first_day,
-    has_paid, info_of, is_calendar, is_once, origin, trial_end, trial_left,
-    weeks_of,
+    has_paid, info_of, is_calendar, is_free, is_once, origin, trial_end,
+    trial_left, weeks_of,
 )
 from programs.models import (
     ProgramDay, ProgramEnrollment, TrainingProgram, WorkoutLog,
@@ -77,6 +77,8 @@ def overview(enrollment, today):
         'trial_left': trial_left(enrollment, today),
         'paid': has_paid(enrollment, today),
         'paid_until': enrollment.paid_until,
+        # Price 0 ₽: open in full, nothing to pay (`paid` is true too).
+        'free': is_free(program),
         'total_days': days[-1].day if days else 0,
         # None — a rest day (or nothing written yet, or not started yet).
         'today': (None if today_row is None else {

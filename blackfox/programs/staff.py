@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from django.db.models import Max
 
-from programs.access import has_paid, is_calendar, trial_end
+from programs.access import has_paid, is_calendar, is_free, trial_end
 from programs.models import (
     CoachDuties, ProgramAuthor, ProgramReview, TrainingProgram, WorkoutLog,
 )
@@ -62,9 +62,12 @@ def person(user):
 
 
 def status_of(enrollment, today):
-    """trial — the free week is on; paid — access paid (bought); expired —
+    """free — the program is free (0 ₽); trial — the free week is on; paid —
+    access paid (bought); expired —
     the paid time ran out; ended — the free week is over, never paid."""
 
+    if is_free(enrollment.program):
+        return 'free'
     if has_paid(enrollment, today):
         return 'paid'
     if today <= trial_end(enrollment):
@@ -84,7 +87,7 @@ def program_stats(program, today):
     enrollments = list(clients_of(program).select_related(
         'program', 'program__schedule', 'program__info'))
     last = last_done(program)
-    counts = {'total': len(enrollments), 'trial': 0, 'paid': 0,
+    counts = {'total': len(enrollments), 'free': 0, 'trial': 0, 'paid': 0,
               'expired': 0, 'ended': 0}
     trial_ending = 0
     for e in enrollments:

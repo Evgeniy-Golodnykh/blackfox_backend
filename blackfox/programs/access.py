@@ -9,7 +9,11 @@ access.
 
 One-off programs («once», a plan of a fixed length bought once) run from
 the client's own day 1 — the date they picked — and once bought stay open
-to the end and after."""
+to the end and after.
+
+A free program — its price set to 0 ₽ — is open to everyone in full: no
+free week, no paywall, no payment reminders. Days still open on their
+dates."""
 
 from datetime import timedelta
 
@@ -104,7 +108,22 @@ def ends_on(enrollment):
     return day_date(enrollment, weeks * 7) if weeks else None
 
 
+def is_free(program):
+    """Price 0 ₽: the whole program is free (no price — «Цена скоро»)."""
+
+    from programs.models import ProgramPrice
+
+    try:
+        return program.price.rubles == 0
+    except ProgramPrice.DoesNotExist:
+        return False
+
+
 def has_paid(enrollment, today):
+    """Access beyond the free week: paid for, or the program is free."""
+
+    if is_free(enrollment.program):
+        return True
     if not enrollment.paid_until:
         return False
     if is_once(enrollment.program):

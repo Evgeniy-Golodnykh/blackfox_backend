@@ -19,7 +19,7 @@ from datetime import timedelta
 from django.db.models import Max
 
 from programs.access import (
-    current_day, has_paid, info_of, is_once, trial_end, trial_left,
+    current_day, has_paid, info_of, is_free, is_once, trial_end, trial_left,
 )
 from programs.models import ProgramDay, ProgramEnrollment, ProgramPrice
 
@@ -61,6 +61,8 @@ def reminder_kind(enrollment, today):
 
     if current_day(enrollment, today) < 1 or is_over(enrollment, today):
         return None
+    if is_free(enrollment.program):
+        return None  # nothing to pay for
     once = is_once(enrollment.program)
     paid = has_paid(enrollment, today)
     if not paid and trial_left(enrollment, today) == 2:
