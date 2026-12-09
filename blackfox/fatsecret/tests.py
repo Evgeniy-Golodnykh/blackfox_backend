@@ -43,9 +43,9 @@ class RecheckTests(TestCase):
                 calories_actual=1000)
 
     def pull(self, **kwargs):
-        with mock.patch('fatsecret.tools.fatsecret.get_session'), \
-                mock.patch('fatsecret.tools.get_fatsecret_data',
-                           side_effect=fake_fatsecret(1800)):
+        fake = mock.patch('fatsecret.tools.get_fatsecret_data',
+                          side_effect=fake_fatsecret(1800))
+        with mock.patch('fatsecret.tools.fatsecret.get_session'), fake:
             FoodDiary.objects.bulk_create(
                 get_fooddiary_objects(self.user, **kwargs))
 
