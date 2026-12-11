@@ -16,7 +16,7 @@ from django.db.models import Count, Q
 from recap.bot import note, ready_message
 from tgbot.models import TelegramAccount
 from tgbot.scheduler import send
-from tgbot.telegram_api import send_message
+from tgbot.telegram_api import send_message, send_photo
 
 User = get_user_model()
 # What the preview shows when no client has a recap yet.
@@ -61,7 +61,8 @@ class Command(BaseCommand):
         else:
             accounts = accounts.filter(Q(user__role=User.Roles.ADMIN)
                                        | Q(user__is_superuser=True))
-        if not accounts:
+        chat_id = settings.TELEGRAM_NOTIFY_CHAT_ID
+        if not accounts and not chat_id:
             raise CommandError('нет админов с привязанным Telegram')
 
         day, client, message = self.message(options['client'], days)
@@ -74,6 +75,11 @@ class Command(BaseCommand):
             send_message(account.telegram_id, intro)
             result = send(account, message, renderer=True)
             self.stdout.write(f'{account.user.username}: {result}')
+        if not accounts:
+            # No admin has the bot: the admin chat. A group can't open the
+            # app in Telegram, so its button is a plain link to it.
+            send_message(chat_id, intro)
+            self.stdout.write(f'admin chat: {to_chat(chat_id, message)}')
 
     def message(self, username, days):
         if username:
@@ -89,3 +95,18 @@ class Command(BaseCommand):
                     return day, client, message
         # No one has enough in the diary yet: the year's with sample numbers.
         return days[0], None, note('year', date(days[0].year, 1, 1), SAMPLE)
+
+
+def to_chat(chat_id, message):
+    """The note to a chat with no linked user: the picture, the text and
+    the button as a link."""
+
+    from share.render import render
+
+    text, path = message.button
+    url = f"{settings.APP_BASE_URL.rstrip('/')}{path}"
+    markup = {'inline_keyboard': [[{'text': text, 'url': url}]]}
+    png = render({**message.share, 'solid': True})
+    if png:
+        return send_photo(chat_id, png, message.caption, markup=markup)
+    return send_message(chat_id, message.text, markup=markup)

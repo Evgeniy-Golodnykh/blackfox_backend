@@ -53,3 +53,19 @@ class PreviewTests(TestCase):
         message = send.call_args[0][1]
         self.assertIn('итоги за 2026 год готовы', message.text)
         self.assertEqual(message.share['variant'], 23)
+
+    @mock.patch('recap.management.commands.recap_preview.send_photo',
+                return_value='sent')
+    @mock.patch('recap.management.commands.recap_preview.send_message')
+    def test_the_admin_chat_when_no_admin_has_the_bot(self, note, photo):
+        out = StringIO()
+        chat = self.settings(TELEGRAM_NOTIFY_CHAT_ID='-100',
+                             APP_BASE_URL='https://app.example')
+        drawn = mock.patch('share.render.render', return_value=b'png')
+        with chat, drawn:
+            call_command('recap_preview', '--day', '2026-10-01', stdout=out)
+        self.assertIn('admin chat: sent', out.getvalue())
+        self.assertEqual(note.call_args[0][0], '-100')
+        markup = photo.call_args[1]['markup']
+        self.assertEqual(markup['inline_keyboard'][0][0]['url'],
+                         'https://app.example/recap/year/2026-01-01')
