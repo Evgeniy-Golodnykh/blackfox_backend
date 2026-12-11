@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'programs',
     'supplements',
     'questionnaire',
+    'recap',
     'share',
     'tgbot',
     'users',
