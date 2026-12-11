@@ -1,0 +1,55 @@
+name: server check
+
+# How full the server is: cores, memory, disk, Docker, the database and
+# photo backups, each container's use right now. Changes nothing. The
+# report goes to the admin chat in Telegram. Start it with a tag:
+#   git tag server-check-1 && git push origin server-check-1
+
+on:
+  push:
+    tags:
+      - 'server-check-*'
+
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - name: measure and send to Telegram over ssh
+      uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          REPORT=$(mktemp)
+          {
+            echo "Ядер: $(nproc)"
+            uptime
+            echo
+            echo "== Память, МБ =="
+            free -m
+            echo
+            echo "== Диск =="
+            df -h / /var/lib/docker 2>/dev/null | awk '!seen[$0]++'
+            echo
+            echo "== Docker =="
+            sudo docker system df
+            echo
+            echo "== Контейнеры сейчас =="
+            sudo docker stats --no-stream --format '{{.Name}}: CPU {{.CPUPerc}}, память {{.MemUsage}}'
+            echo
+            echo "== Бэкапы и фото =="
+            du -sh "$HOME/db_backups" "$HOME/photo_backups" 2>/dev/null
+            sudo docker compose exec -T backend du -sh /app/media 2>/dev/null
+            echo
+            echo "== Самое крупное на диске =="
+            sudo du -xh --max-depth=1 / 2>/dev/null | sort -rh | head -8
+          } > "$REPORT" 2>&1
+          cat "$REPORT"
+          sudo docker compose exec -T backend python manage.py admin_note --title 'Проверка сервера' < "$REPORT"
+          rm -f "$REPORT"
