@@ -1,0 +1,30 @@
+name: recap preview
+
+# Sends the bot's «Ваши итоги за … готовы» once to the admins with
+# Telegram linked, to see it before the clients do. Logs nothing, so the
+# real note still goes on its day. Start it with a tag:
+#   git tag recap-preview-1 && git push origin recap-preview-1
+
+on:
+  push:
+    tags:
+      - 'recap-preview-*'
+
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+    - name: send the preview over ssh
+      uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -e
+          sudo docker compose exec -T backend python manage.py recap_preview

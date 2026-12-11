@@ -532,8 +532,28 @@
     // For the bot: a photo can't be see-through, so a plain dark backdrop.
     el.style.cssText = data.solid && style !== 'story' ? 'border-radius:0;background:#111213' : '';
     el.innerHTML = body(data) + footers[footer]();
-    return document.fonts.ready;
+    return document.fonts.ready.then(() => { if (style === 'story') fitStory(el); });
   };
+
+  // A story is a fixed 9:16 frame: when its text doesn't fit (a long
+  // number, many lines), the text block is made smaller step by step
+  // instead of being cut off at the edge.
+  function fitStory(el) {
+    const frame = el.getBoundingClientRect();
+    const blocks = el.querySelectorAll('.pb, .pa .band');
+    const spills = (block) => [...block.querySelectorAll('*')].some((node) => {
+      const r = node.getBoundingClientRect();
+      // Text keeps 12px off the frame's sides; photos may touch it.
+      const m = node.childElementCount ? 0 : 12;
+      return r.width && (r.left < frame.left + m - 0.5 || r.right > frame.right - m + 0.5
+        || r.top < frame.top - 0.5 || r.bottom > frame.bottom + 0.5);
+    }) || block.scrollHeight > block.clientHeight + 1 || block.scrollWidth > block.clientWidth + 1;
+    blocks.forEach((block) => {
+      for (let zoom = 1; zoom > 0.55 && spills(block); zoom -= 0.05) {
+        block.style.zoom = (zoom - 0.05).toFixed(2);
+      }
+    });
+  }
 
   // Пример для просмотра в браузере: share.html#1 … #10.
   if (!window.__SHARE_EXTERNAL__) {

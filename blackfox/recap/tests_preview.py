@@ -1,0 +1,31 @@
+from io import StringIO
+from unittest import mock
+
+from django.core.management import call_command
+from django.test import TestCase
+
+from recap.tests_bot import ReadyMessageTests
+from tgbot.models import NotificationLog, TelegramAccount
+
+
+class PreviewTests(TestCase):
+
+    setUp = ReadyMessageTests.setUp
+
+    @mock.patch('recap.management.commands.recap_preview.send',
+                return_value='sent')
+    @mock.patch('recap.management.commands.recap_preview.send_message')
+    def test_sends_to_admins_and_logs_nothing(self, note, send):
+        users = type(self.user).objects
+        admin = users.create_superuser(
+            'boss', 'boss@example.com', 'Str0ng-pass-1',
+            gender=self.user.Gender.MALE)
+        TelegramAccount.objects.create(user=admin, telegram_id=42)
+        out = StringIO()
+        with mock.patch('recap.stats.peers_streaks', return_value=[]):
+            call_command('recap_preview', '--day', '2026-12-01', stdout=out)
+        self.assertIn('boss: sent', out.getvalue())
+        self.assertEqual(note.call_args[0][0], 42)
+        message = send.call_args[0][1]
+        self.assertIn('итоги за ноябрь готовы', message.text)
+        self.assertFalse(NotificationLog.objects.exists())
