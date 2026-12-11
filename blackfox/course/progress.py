@@ -11,9 +11,8 @@ from course.models import Enrollment, Lesson, LessonRead
 AUTO_START_DAYS = 3
 
 
-def local_today(user):
-    """Today in the client's time zone (from the bot settings), so the
-    app and the morning message agree on which lesson is open."""
+def zone_of(user):
+    """The client's time zone (from the bot settings)."""
 
     import pytz
 
@@ -21,11 +20,17 @@ def local_today(user):
 
     prefs = NotificationSettings.objects.filter(user=user).first()
     try:
-        zone = pytz.timezone(getattr(prefs, 'timezone', None)
+        return pytz.timezone(getattr(prefs, 'timezone', None)
                              or 'Europe/Moscow')
     except pytz.UnknownTimeZoneError:
-        zone = pytz.timezone('Europe/Moscow')
-    return timezone.now().astimezone(zone).date()
+        return pytz.timezone('Europe/Moscow')
+
+
+def local_today(user):
+    """Today in the client's time zone, so the app and the morning
+    message agree on which lesson is open."""
+
+    return timezone.now().astimezone(zone_of(user)).date()
 
 
 def current_day(enrollment, today):

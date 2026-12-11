@@ -30,6 +30,8 @@ EVENING_REMINDER_AT = dtime(20, 0)
 WEEKLY_AT = dtime(10, 0)
 # «Первые 14 дней»: the day's lesson, after the morning check-in.
 LESSON_AT = dtime(9, 0)
+# «Получилось?» about the day's lesson action.
+LESSON_CHECK_AT = dtime(20, 30)
 WORKOUT_AT = dtime(8, 0)
 # A program's access running out (programs/reminders.py).
 ACCESS_AT = dtime(12, 0)
@@ -94,6 +96,18 @@ def morning_lesson(user, local, today, sent):
         return []
     from course.bot import lesson_message
     message = lesson_message(user, today)
+    return [(message, today)] if message else []
+
+
+def lesson_check(user, local, today, sent):
+    """The course: «Получилось?» about the action of the lesson read
+    today, once, after 20:30 local."""
+
+    from course.bot import CHECK_KIND, check_message
+
+    if (CHECK_KIND, today) in sent or not is_due(local, LESSON_CHECK_AT):
+        return []
+    message = check_message(user, today)
     return [(message, today)] if message else []
 
 
@@ -216,6 +230,7 @@ def due_messages(user, prefs, now, refresh=True):
     from supplements.bot import due_reminders
     due.extend(due_reminders(user, local, today, sent, is_due, parse_time))
     due.extend(morning_lesson(user, local, today, sent))
+    due.extend(lesson_check(user, local, today, sent))
     due.extend(photo_reminder(user, prefs, local, today, sent))
     due.extend(fact_of_the_day(user, prefs, local, today, sent))
     due.extend(recap_ready(user, prefs, local, today, sent))

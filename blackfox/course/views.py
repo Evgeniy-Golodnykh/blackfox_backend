@@ -3,7 +3,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from course.models import Enrollment, Lesson, LessonRead
+from course.models import ActionCheck, Enrollment, Lesson, LessonRead
 from course.progress import (
     current_day, enrollment_for, is_open, local_today, overview,
     read_days_of,
@@ -65,6 +65,8 @@ class LessonView(APIView):
             return Response({'detail': locked_message},
                             status=status.HTTP_403_FORBIDDEN)
         LessonRead.objects.get_or_create(user=request.user, lesson=lesson)
+        check = ActionCheck.objects.filter(user=request.user,
+                                           lesson=lesson).first()
         total = Lesson.objects.filter(is_published=True).count()
         following = Lesson.objects.filter(
             is_published=True, day__gt=lesson.day).order_by('day').first()
@@ -75,8 +77,50 @@ class LessonView(APIView):
             'summary': lesson.summary,
             'body': lesson.body,
             'action': lesson.action,
+            'check_action': lesson.check_action,
+            # «Получилось?»: True / False once answered, else None.
+            'action_done': check.done if check else None,
+            'quiz': quiz_of(lesson),
             'sources': [line.strip() for line in lesson.sources.splitlines()
                         if line.strip()],
             # Open now that this one is read.
             'next_day': following.day if following else None,
         })
+
+
+def quiz_of(lesson):
+    """The lesson's question, or None when it has none (or a broken one
+    from the admin)."""
+
+    quiz = lesson.quiz or {}
+    options = quiz.get('options')
+    answer = quiz.get('answer')
+    if (not quiz.get('question') or not isinstance(options, list)
+            or len(options) < 2 or not isinstance(answer, int)
+            or not 0 <= answer < len(options)):
+        return None
+    return {'question': quiz['question'], 'options': options,
+            'answer': answer, 'explain': quiz.get('explain', '')}
+
+
+class ActionCheckView(APIView):
+    """POST /api/course/lessons/<day>/action/ {"done": true|false} —
+    «получилось?» about the lesson's action. Only for a lesson read."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request, day):
+        lesson = Lesson.objects.filter(day=day, is_published=True).first()
+        if lesson is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        if not LessonRead.objects.filter(user=request.user,
+                                         lesson=lesson).exists():
+            return Response({'detail': locked_message},
+                            status=status.HTTP_403_FORBIDDEN)
+        done = request.data.get('done')
+        if not isinstance(done, bool):
+            return Response({'done': 'true или false.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        ActionCheck.objects.update_or_create(
+            user=request.user, lesson=lesson, defaults={'done': done})
+        return Response({'day': lesson.day, 'action_done': done})

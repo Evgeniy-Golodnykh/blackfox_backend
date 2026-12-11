@@ -27,9 +27,9 @@ def make(name, role=User.Roles.USER, joined_days_ago=0):
 
 class LessonsLoadedTests(APITestCase):
 
-    def test_fourteen_lessons_with_sources(self):
-        # The data migration loads them (test DB runs migrations).
-        self.assertEqual(Lesson.objects.count(), 14)
+    def test_forty_lessons_with_sources(self):
+        # The data migrations load them (test DB runs migrations).
+        self.assertEqual(Lesson.objects.count(), 40)
         self.assertEqual(len(LESSONS), 14)
         for lesson in Lesson.objects.all():
             self.assertTrue(lesson.title and lesson.body and lesson.action)
@@ -50,7 +50,7 @@ class CourseApiTests(APITestCase):
         data = self.get(self.anna).json()
         self.assertTrue(data['enrolled'])
         self.assertEqual(data['day'], 1)
-        self.assertEqual(data['total'], 14)
+        self.assertEqual(data['total'], 40)
         self.assertTrue(data['lessons'][0]['unlocked'])
         self.assertFalse(data['lessons'][1]['unlocked'])
 
@@ -95,7 +95,7 @@ class CourseApiTests(APITestCase):
         self.get(self.anna, '/api/course/')
         self.get(self.anna, '/api/course/lessons/1/')
         rows = self.get(fox, '/api/coach/clients/').json()
-        self.assertEqual(rows[0]['course'], {'read': 1, 'total': 14})
+        self.assertEqual(rows[0]['course'], {'read': 1, 'total': 40})
 
     def test_coaches_are_not_enrolled(self):
         fox = make('fox', User.Roles.COACH)
@@ -139,7 +139,7 @@ class BotLessonTests(APITestCase):
 
     def test_nothing_after_the_course_or_when_off(self):
         self.assertIsNone(lesson_message(self.anna,
-                                         date.today() + timedelta(days=30)))
+                                         date.today() + timedelta(days=60)))
         Enrollment.objects.filter(user=self.anna).update(bot_lessons=False)
         self.assertIsNone(lesson_message(self.anna, date.today()))
 

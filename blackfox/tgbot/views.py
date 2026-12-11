@@ -251,8 +251,9 @@ class TelegramWebhookView(APIView):
         return Response({})
 
     def callback(self, query):
-        """A tap on an inline button: «Включить отчёты», or «Принял всё»
-        / «Пропустить» under a supplement reminder."""
+        """A tap on an inline button: «Включить отчёты», «Принял всё»
+        / «Пропустить» under a supplement reminder, or «Получилось» /
+        «Не сегодня» about a lesson's action."""
 
         sender = query.get('from') or {}
         answer = {'method': 'answerCallbackQuery',
@@ -270,10 +271,9 @@ class TelegramWebhookView(APIView):
                     edit_message(account.telegram_id, message['message_id'],
                                  text, markup)
             return Response(answer)
-        if account is not None and data.startswith('supp:'):
-            from supplements.bot import handle
-
-            done = handle(account.user, data)
+        handler = button_handler(data) if account is not None else None
+        if handler is not None:
+            done = handler(account.user, data)
             if done is not None:
                 answer['text'], text = done
                 message = query.get('message') or {}
@@ -458,3 +458,16 @@ class DayTipsView(APIView):
         if request.user.role != User.Roles.USER:
             return Response([])
         return Response(day_tips(request.user, dj_timezone.localdate()))
+
+
+def button_handler(data):
+    """The handler of a «done / skip» button by its prefix: a supplement
+    reminder (supp:…) or a lesson's action (lesson:…); None for others."""
+
+    if data.startswith('supp:'):
+        from supplements.bot import handle
+        return handle
+    if data.startswith('lesson:'):
+        from course.bot import handle
+        return handle
+    return None

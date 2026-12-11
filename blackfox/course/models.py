@@ -3,8 +3,9 @@ from django.db import models
 
 
 class Lesson(models.Model):
-    """One day of «Первые 14 дней». Edited in the admin; the starting texts
-    come from course/lessons_first14.py."""
+    """One day of the course: «Первые 14 дней», then «Дальше» (15–40).
+    Edited in the admin; the starting texts come from
+    course/lessons_first14.py and course/lessons_15_40.py."""
 
     day = models.PositiveSmallIntegerField(unique=True, verbose_name='день')
     title = models.CharField(max_length=120, verbose_name='заголовок')
@@ -16,6 +17,15 @@ class Lesson(models.Model):
         help_text='Абзацы — через пустую строку; строка с «• » — пункт '
                   'списка.')
     action = models.CharField(max_length=300, verbose_name='действие дня')
+    check_action = models.BooleanField(
+        default=True, verbose_name='спрашивать вечером',
+        help_text='Вечером бот спрашивает, получилось ли действие дня. '
+                  'Выключите, если действие — «ничего не делать».')
+    quiz = models.JSONField(
+        blank=True, default=dict, verbose_name='вопрос',
+        help_text='{"question": "…", "options": ["…", "…"], "answer": '
+                  'номер верного с 0, "explain": "…"}. Пусто — без '
+                  'вопроса.')
     sources = models.TextField(blank=True, default='',
                                verbose_name='источники',
                                help_text='По одному на строку.')
@@ -68,3 +78,29 @@ class LessonRead(models.Model):
 
     def __str__(self):
         return f'{self.user}: день {self.lesson.day}'
+
+
+class ActionCheck(models.Model):
+    """«Получилось?» about a lesson's action: answered in the app or with
+    the bot's evening buttons."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,
+                             on_delete=models.CASCADE,
+                             related_name='lesson_actions',
+                             verbose_name='клиент')
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE,
+                               related_name='action_checks',
+                               verbose_name='урок')
+    done = models.BooleanField(verbose_name='получилось')
+    answered_at = models.DateTimeField(auto_now=True,
+                                       verbose_name='ответ')
+
+    class Meta:
+        verbose_name = 'Действие дня'
+        verbose_name_plural = 'Действия дня'
+        constraints = [models.UniqueConstraint(
+            fields=['user', 'lesson'], name='unique_action_check')]
+
+    def __str__(self):
+        return (f'{self.user}: день {self.lesson.day} — '
+                f'{"да" if self.done else "нет"}')
