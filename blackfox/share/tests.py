@@ -225,7 +225,30 @@ class DataTests(TestCase):
             '• b\n' * 12) + '## Заминка\n• c'
         shown = summary_lines(long)
         self.assertEqual([s['title'] for s in shown], ['Основная часть'])
-        self.assertEqual(len(shown[0]['lines']), 10)
+        self.assertEqual(len(shown[0]['lines']), 12)
+
+    def test_workout_summary_keeps_every_part(self):
+        text = (
+            '## Разминка\n2 сета:\n- a\n- b\n'
+            '## Рывок\nА. 2:30х5 сетов:\n' + '- рывок\n' * 9
+            + '*1й-3й сеты: 60-65%\n\n'
+            '## Меткон\n4:00х5 сетов:\n- 18/12 кал байк\n- 15 подносов\n'
+            '*цель:\n- байк до 1 мин\n\n'
+            '*упрощенная версия:\n4:00х5 сетов:\n- 15/10 кал байк\n\n'
+            'Опциональная работа:\n\n3 сета:\n- 10 подтягиваний\n'
+            '## Кондиция\n18 сетов: 0:45 работа/0:30 отдых\n\n'
+            'А: максимум кал на гребле\nБ: максимум берпи\n')
+        shown = summary_lines(text)
+        self.assertEqual([s['title'] for s in shown],
+                         ['Рывок', 'Меткон', 'Кондиция'])
+        self.assertEqual(shown[1]['lines'], [
+            ['head', '4:00х5 сетов'], ['item', '18/12 кал байк'],
+            ['item', '15 подносов']])
+        self.assertEqual(shown[2]['lines'][0],
+                         ['head', '18 сетов · 0:45 работа/0:30 отдых'])
+        self.assertEqual(shown[2]['lines'][1],
+                         ['item', 'А: максимум кал на гребле'])
+        self.assertTrue(shown[0]['lines'][-1][1].endswith(' …'))
 
 
 @mock.patch('share.views.local_today', lambda user: TODAY)

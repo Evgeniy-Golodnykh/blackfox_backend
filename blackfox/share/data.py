@@ -312,53 +312,114 @@ def program_week_data(user, program_day):
     }
 
 
+# A round's header: «3 сета:», «А. 2:30х5 сетов:», «18 сетов: 0:45/0:30»
+# (the words after the colon kept).
+ROUND = re.compile(r'^(.{0,40}?\b(?:сет|раунд|блок|круг)\w*)\s*:\s*(.*)$',
+                   re.I)
+# A station of an interval: «А: максимум кал на гребле».
+STATION = re.compile(r'^[А-ЯA-Z]\s*[:.)]\s+\S')
+SKIPPED = re.compile(r'^[-–—=]{3,}$|^\+$|^https?://')
+
+
+def classify(line):
+    """(what, text) of a line of a workout: 'section', 'blank', 'note',
+    'opens' (a note opening a block: «*упрощённая версия:»), 'optional',
+    'item', 'head' or None (left out)."""
+
+    if line.startswith('#'):
+        return 'section', line.lstrip('#').strip()
+    if not line:
+        return 'blank', ''
+    if SKIPPED.match(line):
+        return None, ''
+    if line.startswith('*'):
+        return ('opens' if line.endswith(':') else 'note'), ''
+    if re.match(r'^опционал', line, re.I):
+        return 'optional', ''
+    if re.match(r'^[•\-–]\s*', line):
+        return 'item', re.sub(r'^[•\-–]\s*', '', line).rstrip('*').strip()
+    head = ROUND.match(line)
+    if head and head.group(2):
+        return 'head', f'{head.group(1)} · {head.group(2).rstrip("*").strip()}'
+    if head or line.endswith(':'):
+        return 'head', line.rstrip(':').rstrip('*').strip()
+    if STATION.match(line):
+        return 'item', line.rstrip('*').strip()
+    return None, ''
+
+
 def workout_sections(text):
-    """The workout text (programs' «## раздел», «3 раунда:», «• пункт») as
-    sections of round headers and exercises; notes and links left out."""
+    """The workout text (programs' «## раздел», «3 раунда:», «- пункт») as
+    sections of round headers and exercises. Left out: links, the
+    coach's notes («*…») with what a note opens («*упрощённая версия:»
+    up to the next empty line) and the optional part of a section."""
 
     sections = []
+    skip = None  # 'block' up to an empty line, 'section' up to the next
     for raw in text.replace('\r\n', '\n').split('\n'):
-        line = raw.strip()
-        if not line or re.match(r'^[-–—=]{3,}$|^\+$|^https?://', line):
-            continue
-        if line.startswith('#'):
-            sections.append({'title': line.lstrip('#').strip(), 'lines': []})
-            continue
-        if not sections:
-            sections.append({'title': '', 'lines': []})
-        if re.match(r'^[•*\-–]\s*', line):
-            sections[-1]['lines'].append(
-                ['item', re.sub(r'^[•*\-–]\s*', '', line)])
-        elif line.endswith(':'):
-            sections[-1]['lines'].append(['head', line[:-1]])
-    return [s for s in sections if s['lines']]
+        what, value = classify(' '.join(raw.split()))
+        if what == 'section':
+            sections.append({'title': value, 'lines': []})
+            skip = None
+        elif what == 'blank':
+            skip = None if skip == 'block' else skip
+        elif skip is None and what in ('opens', 'optional'):
+            skip = 'block' if what == 'opens' else 'section'
+        elif skip is None and what in ('item', 'head'):
+            if not sections:
+                sections.append({'title': '', 'lines': []})
+            sections[-1]['lines'].append([what, value])
+    return [s for s in sections if any(k == 'item' for k, _ in s['lines'])]
 
 
-def summary_lines(text, limit=11):
-    """The workout cut to what fits a picture. Warm-up and cool-down give
-    way first when it's long."""
+SIDE = re.compile(r'разминк|заминк|растяжк|мобильн', re.I)
+
+
+def share_room(sections, limit):
+    """How many lines of each section fit: each first up to its first
+    exercise (round headers with it), then one more each in turn."""
+
+    taken = [next((i + 1 for i, (kind, _) in enumerate(s['lines'])
+                   if kind == 'item'), 1) for s in sections]
+    left = limit - sum(bool(s['title']) for s in sections) - sum(taken)
+    while left > 0:
+        growing = [i for i, s in enumerate(sections)
+                   if taken[i] < len(s['lines'])]
+        if not growing:
+            break
+        for i in growing[:left]:
+            taken[i] += 1
+        left -= len(growing[:left])
+    return taken
+
+
+def summary_lines(text, limit=18):
+    """The workout cut to what fits a picture: every part shown, each cut
+    to its share of the room, line by line in turn — a long first part
+    doesn't push the metcon out. Warm-up and cool-down go when it's
+    long; a part cut short ends in «…»."""
 
     sections = workout_sections(text)
 
     def size(parts):
         return sum(len(s['lines']) + bool(s['title']) for s in parts)
 
-    side = re.compile(r'разминк|заминк|растяжк', re.I)
     if size(sections) > limit:
-        main = [s for s in sections if not side.search(s['title'])]
+        main = [s for s in sections if not SIDE.search(s['title'])]
         sections = main or sections
-    shown, left = [], limit
-    for section in sections:
-        room = left - bool(section['title'])
-        if room <= 0:
-            break
-        lines = section['lines'][:room]
-        if lines and lines[-1][0] == 'head':
-            lines = lines[:-1]
+    # Room for at least a title and two lines each.
+    sections = sections[:max(1, limit // 3)]
+    taken = share_room(sections, limit)
+    shown = []
+    for section, count in zip(sections, taken):
+        lines = [list(line) for line in section['lines'][:count]]
+        while lines and lines[-1][0] == 'head':
+            lines.pop()
         if not lines:
-            break
+            continue
+        if count < len(section['lines']):
+            lines[-1][1] += ' …'
         shown.append({'title': section['title'], 'lines': lines})
-        left = room - len(lines)
     return shown
 
 
