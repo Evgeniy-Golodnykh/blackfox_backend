@@ -38,3 +38,18 @@ class PreviewTests(TestCase):
         message = send.call_args[0][1]
         self.assertIn('итоги за ноябрь готовы', message.text)
         self.assertFalse(NotificationLog.objects.exists())
+
+    @mock.patch('recap.management.commands.recap_preview.send',
+                return_value='sent')
+    @mock.patch('recap.management.commands.recap_preview.send_message')
+    def test_sample_numbers_when_no_one_has_a_recap(self, note, send):
+        admin = type(self.user).objects.create_user(
+            'boss', 'boss@example.com', 'Str0ng-pass-1',
+            gender=self.user.Gender.MALE, role=self.user.Roles.ADMIN)
+        TelegramAccount.objects.create(user=admin, telegram_id=42)
+        call_command('recap_preview', '--day', '2026-10-01',
+                     stdout=StringIO())
+        self.assertIn('примерные', note.call_args[0][1])
+        message = send.call_args[0][1]
+        self.assertIn('итоги за 2026 год готовы', message.text)
+        self.assertEqual(message.share['variant'], 23)

@@ -48,7 +48,6 @@ def ready_message(user, today, announced):
     in the diary, or None. `announced`: details already logged."""
 
     from share.data import recap_data
-    from tgbot.digest import Message
 
     if user.role != user.Roles.USER:
         return None
@@ -61,26 +60,33 @@ def ready_message(user, today, announced):
         data = recap_data(user, kind, start, today)
         if data is None:
             continue
-        data['variant'] = 23
-        head = f'🏁 Ваши итоги за {phrase(kind, start)} готовы'
-        lines = [f'{data["logged"]} {data["loggedWord"]} в дневнике, '
-                 f'{data["normPct"]}% — в норме.']
-        if data['streak'] > 1:
-            lines.append(f'Лучшая серия — {data["streak"]} '
-                         f'{data["streakWord"]} подряд.')
-        if data['weight']:
-            change = f'{abs(data["weight"]):.1f}'.replace('.', ',')
-            lines.append(f'Вес: {"минус" if data["weight"] < 0 else "плюс"} '
-                         f'{change} кг.')
-        lines.append('Посмотрите историю и поделитесь картинкой.')
-        text = head + '\n\n' + '\n'.join(lines)
-        return Message(
-            kind=KIND,
-            text=text,
-            caption=text,
-            button=('Смотреть итоги',
-                    f'/recap/{kind}/{start.isoformat()}'),
-            detail=detail,
-            share=data,
-        )
+        return note(kind, start, data)
     return None
+
+
+def note(kind, start, data):
+    """The note itself, from the recap's numbers (share.data.recap_data)."""
+
+    from tgbot.digest import Message
+
+    data = {**data, 'variant': 23}
+    head = f'🏁 Ваши итоги за {phrase(kind, start)} готовы'
+    lines = [f'{data["logged"]} {data["loggedWord"]} в дневнике, '
+             f'{data["normPct"]}% — в норме.']
+    if data['streak'] > 1:
+        lines.append(f'Лучшая серия — {data["streak"]} '
+                     f'{data["streakWord"]} подряд.')
+    if data['weight']:
+        change = f'{abs(data["weight"]):.1f}'.replace('.', ',')
+        lines.append(f'Вес: {"минус" if data["weight"] < 0 else "плюс"} '
+                     f'{change} кг.')
+    lines.append('Посмотрите историю и поделитесь картинкой.')
+    text = head + '\n\n' + '\n'.join(lines)
+    return Message(
+        kind=KIND,
+        text=text,
+        caption=text,
+        button=('Смотреть итоги', f'/recap/{kind}/{start.isoformat()}'),
+        detail=f'{kind}:{start.isoformat()}',
+        share=data,
+    )

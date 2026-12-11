@@ -13,12 +13,19 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Count, Q
 
-from recap.bot import ready_message
+from recap.bot import note, ready_message
 from tgbot.models import TelegramAccount
 from tgbot.scheduler import send
 from tgbot.telegram_api import send_message
 
 User = get_user_model()
+# What the preview shows when no client has a recap yet.
+SAMPLE = {
+    'kind': 'year', 'start': '2026-01-01', 'head': 'Итоги года',
+    'title': '2026 год', 'weight': -9.8, 'weightFrom': 92.4,
+    'weightTo': 82.6, 'normPct': 71, 'logged': 214, 'loggedWord': 'дней',
+    'streak': 19, 'streakWord': 'дней',
+}
 
 
 class Command(BaseCommand):
@@ -58,10 +65,13 @@ class Command(BaseCommand):
             raise CommandError('нет админов с привязанным Telegram')
 
         day, client, message = self.message(options['client'], days)
-        note = (f'Пробное сообщение: так бот напишет клиентам {day:%d.%m}. '
-                f'Цифры — клиента {client.username}.')
+        whose = (f'Цифры — клиента {client.username}.' if client else
+                 'Цифры примерные: ни у кого пока нет нужных дней в '
+                 'дневнике.')
+        intro = (f'Пробное сообщение: так бот напишет клиентам '
+                 f'{day:%d.%m}. {whose}')
         for account in accounts:
-            send_message(account.telegram_id, note)
+            send_message(account.telegram_id, intro)
             result = send(account, message, renderer=True)
             self.stdout.write(f'{account.user.username}: {result}')
 
@@ -77,6 +87,5 @@ class Command(BaseCommand):
                 message = ready_message(client, day, set())
                 if message is not None:
                     return day, client, message
-        raise CommandError(
-            f'на {", ".join(f"{d:%d.%m}" for d in days)} ни у кого нет '
-            'итогов (нужно 10+ дней в дневнике за месяц, 30+ за год)')
+        # No one has enough in the diary yet: the year's with sample numbers.
+        return days[0], None, note('year', date(days[0].year, 1, 1), SAMPLE)
