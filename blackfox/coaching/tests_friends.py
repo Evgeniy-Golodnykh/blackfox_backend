@@ -143,7 +143,7 @@ class BotFriendLinkTests(TestCase):
         anna = make_user('anna', first_name='Анна')
         code = code_for(anna)
         body = self.start(f'/start friend_{code}')
-        self.assertTrue(body['text'].startswith('Анна зовёт вас в BLACK FOX'))
+        self.assertTrue(body['text'].startswith('Анна зовёт вас в BFN'))
         url = body['reply_markup']['inline_keyboard'][0][0]['web_app']['url']
         self.assertEqual(url, f'https://app.example.test/i/{code}')
         self.assertIn('Ссылка-приглашение недействительна',

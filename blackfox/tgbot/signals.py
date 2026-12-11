@@ -8,12 +8,12 @@ from training.models import Project
 
 @receiver(post_save, sender=Project, dispatch_uid='tgbot_plan_ready')
 def offer_reports_when_plan_is_ready(sender, instance, created, **kwargs):
-    """The coach just created the plan: if the client's Telegram is linked
-    and reports are still off, offer to switch them on."""
+    """The coach just created the plan: tell the client in Telegram (and
+    offer the reports if they're off)."""
 
     if not created:
         return
     user = instance.user
     linked = TelegramAccount.objects.filter(user=user, can_write=True)
-    if linked.exists() and not onboarding.reports_on(user):
+    if linked.exists():
         onboarding.send_later(user, onboarding.plan_ready)

@@ -54,7 +54,7 @@ def mark_sent(questionnaire, via, by=None):
 def invite_text(questionnaire):
     name = str((questionnaire.answers or {}).get('full_name') or '').strip()
     hello = f'Здравствуйте, {name}!' if name else 'Здравствуйте!'
-    return (f'{hello} Это Black Fox Nutrition. Чтобы тренер составил ваш '
+    return (f'{hello} Это BFN. Чтобы тренер составил ваш '
             'план, зарегистрируйтесь — анкета подтянется сама. Если '
             'аккаунт уже есть, просто войдите. Ссылка действует 30 дней.')
 

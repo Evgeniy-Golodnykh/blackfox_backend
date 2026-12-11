@@ -346,7 +346,8 @@ class TelegramWebhookView(APIView):
             if not account.can_write:
                 account.can_write = True
                 account.save(update_fields=['can_write'])
-            if onboarding.has_project(user):
+            # A client: reports back on, with or without a plan.
+            if user.role == User.Roles.USER:
                 onboarding.set_reports(user, True)
                 return reply_with(chat['id'], onboarding.reports_enabled())
             return reply_with(chat['id'], onboarding.linked(user))
@@ -376,7 +377,7 @@ class TelegramWebhookView(APIView):
         name = inviter.first_name or 'Ваш друг'
         return reply(
             chat_id,
-            f'{name} зовёт вас в BLACK FOX 🦊\n\nПитание по плану от '
+            f'{name} зовёт вас в BFN 🦊\n\nПитание по плану от '
             'тренера, дневник и отчёты здесь, в Telegram. Начните с анкеты '
             '— 3 минуты.',
             path=f'/i/{code_for(inviter)}', button='Открыть приглашение',
@@ -425,7 +426,7 @@ class TelegramWebhookView(APIView):
             )
         return reply(
             chat_id,
-            f'Готово: вы у тренера {coach_name}. Он составит план — я '
+            f'Готово: вы у тренера {coach_name}. Тренер составит план — я '
             'напишу, когда он будет готов.',
         )
 

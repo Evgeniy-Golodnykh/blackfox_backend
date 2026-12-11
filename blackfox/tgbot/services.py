@@ -1,7 +1,7 @@
 from django.db import IntegrityError, transaction
 
 from tgbot.models import TelegramAccount
-from tgbot.onboarding import start_switched_off
+from tgbot.onboarding import start_settings
 
 
 class TelegramTakenError(Exception):
@@ -37,7 +37,7 @@ def link_telegram(user, telegram_id, username=''):
         except IntegrityError:  # linked elsewhere at the same moment
             raise TelegramTakenError
         if first_time:
-            start_switched_off(user)
+            start_settings(user)
     # Applications they sent from the bot before having (or linking) an
     # account become theirs.
     from questionnaire.invites import link_by_telegram

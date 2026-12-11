@@ -1,9 +1,10 @@
 """What the bot says when someone arrives, links, asks for /help, and when
 their coach creates the plan. Texts in one place, so they're easy to edit.
 
-Reports start switched off for someone who links Telegram for the first
-time: there's nothing to report until the coach has made a plan. Once
-there is one, the bot offers a one-tap «Включить отчёты».
+A client's reports start switched on when Telegram is linked the first
+time: the evening report works without a plan (food logged in the app or
+FatSecret is enough). A coach's start switched off — they get their own
+messages, not a client's.
 """
 
 import logging
@@ -19,10 +20,12 @@ ENABLE_REPORTS = 'enable_reports'
 
 WHAT_I_SEND = (
     'Что я присылаю:\n'
-    '• 21:00 — отчёт за день картинкой: калории, БЖУ, серия\n'
+    '• утром — чек-ин за 10 секунд и урок курса питания\n'
+    '• 20:00 — напоминание, если что-то забыто\n'
+    '• 20:30 — получилось ли действие из урока\n'
+    '• 21:00 — отчёт за день: калории, БЖУ, серия\n'
     '• понедельник, 10:00 — итоги недели и вес\n'
-    '• утром — напоминание о чек-ине\n'
-    '• 20:00 — мягкое напоминание, если что-то забыто\n'
+    '• по расписанию — тренировка дня и приём добавок, если они есть\n'
     'Время и что присылать — в настройках приложения. Выключить всё — /stop.'
 )
 
@@ -49,10 +52,6 @@ def has_project(user):
     return Project.objects.filter(user=user).exists()
 
 
-def has_fatsecret(user):
-    return bool(user.fatsecret_token and user.fatsecret_secret)
-
-
 def reports_on(user):
     prefs = NotificationSettings.objects.filter(user=user).first()
     return prefs is not None and any(
@@ -60,12 +59,14 @@ def reports_on(user):
     )
 
 
-def start_switched_off(user):
-    """First link: reports off until there's a plan (kept if already set)."""
+def start_settings(user):
+    """First link: a client's reports on, a coach's off (kept if already
+    set)."""
 
+    enabled = user.role == user.Roles.USER
     NotificationSettings.objects.get_or_create(
         user=user,
-        defaults={flag: False for flag in NotificationSettings.FLAGS},
+        defaults={flag: enabled for flag in NotificationSettings.FLAGS},
     )
 
 
@@ -82,23 +83,21 @@ def welcome():
     """/start from someone whose Telegram isn't linked to an account."""
 
     return (
-        'Привет! Я бот Black Fox Nutrition 🦊\n\n'
-        'Помогаю держать питание в норме: каждый вечер присылаю отчёт за '
-        'день, по понедельникам — итоги недели, и мягко напоминаю, если '
-        'что-то забыто.\n\n'
-        'Уже клиент — войдите в приложение, и Telegram подключится сам.\n'
-        'Ещё нет — заполните короткую анкету, и мы подберём тренера.',
-        keyboard([web_app('Войти', '/login')],
-                 [web_app('Заполнить анкету', '/questionnaire')]),
+        'Привет! Я бот BFN 🦊\n\n'
+        'Помогаю держать питание в норме: вечером присылаю отчёт за день, '
+        'по понедельникам — итоги недели, по утрам — короткий урок.\n\n'
+        'Уже есть аккаунт — войдите, и Telegram подключится сам.\n'
+        'Ещё нет — начните с анкеты, это 3 минуты.',
+        keyboard([web_app('Заполнить анкету', '/questionnaire')],
+                 [web_app('Войти', '/login')]),
     )
 
 
-FIRST_WEEK_CLIENT = (
-    '3 шага на первую неделю:\n'
-    '1. Вносите еду в FatSecret каждый день — вечером пришлю отчёт.\n'
-    '2. Утром — чек-ин за 10 секунд, вес — 2–3 раза в неделю натощак.\n'
-    '3. Загляните в «Тренировки» и «БАД и добавки» — там программы и '
-    'напоминания о приёме.'
+FIRST_STEPS_CLIENT = (
+    'С чего начать:\n'
+    '1. Вносите еду — в приложении или в FatSecret. Вечером пришлю отчёт.\n'
+    '2. Утром — чек-ин за 10 секунд.\n'
+    '3. Начните «Курс питания» — урок в день, 5 минут.'
 )
 FIRST_WEEK_COACH = (
     '3 шага на первую неделю:\n'
@@ -134,33 +133,27 @@ def linked_staff(user, name):
 
 
 def linked(user):
-    """Right after linking (from the bot or the app)."""
+    """Right after linking (from the bot or the app): short — what to do
+    first. The full schedule is in /help."""
 
     name = (user.first_name or '').strip() or user.username
     if user.role != user.Roles.USER:
         return linked_staff(user, name)
-    lines = [f'Готово, {name}! Telegram подключён к BFN.', '',
-             FIRST_WEEK_CLIENT, '', WHAT_I_SEND, '']
-    rows = []
-    if reports_on(user):
-        lines.append('Отчёты включены.')
-    elif has_project(user):
-        lines.append('План от тренера уже есть — включить отчёты?')
-        rows.append([enable_button()])
-    else:
-        lines.append('Пока отчёты выключены: они появятся, когда тренер '
-                     'составит ваш план. Я напишу, когда он будет готов.')
-    if not has_fatsecret(user):
-        lines += ['', 'Для отчётов нужен дневник FatSecret — подключите его '
-                      'в настройках приложения.']
-        rows.append([web_app('Подключить FatSecret', '/settings')])
-    rows.append([web_app('Открыть BFN', '/stats')])
+    lines = [f'Готово, {name}! Telegram подключён к BFN 🦊', '',
+             FIRST_STEPS_CLIENT, '',
+             'Тренер посмотрит вашу анкету и напишет вам.']
+    rows = [[web_app('Открыть BFN', '/stats')],
+            [web_app('Начать курс', '/learn')]]
+    if not reports_on(user):
+        lines += ['', 'Отчёты сейчас выключены — включить?']
+        rows.insert(0, [enable_button()])
+    lines += ['', 'Что и когда я присылаю — /help.']
     return '\n'.join(lines), keyboard(*rows)
 
 
 def help_text(user=None):
     lines = [
-        'Я бот Black Fox Nutrition.', '', WHAT_I_SEND, '',
+        'Я бот BFN.', '', WHAT_I_SEND, '',
         'Команды:',
         '/start — подключиться или снова включить отчёты',
         '/stop — выключить все отчёты и напоминания',
@@ -172,8 +165,14 @@ def help_text(user=None):
 
 
 def plan_ready(user):
-    """The coach created the plan; reports are still off."""
+    """The coach created the plan."""
 
+    if reports_on(user):
+        return (
+            'Тренер составил ваш план 🎯\n\n'
+            'Цифры на «Сегодня» и вечерний отчёт теперь по нему.',
+            keyboard([web_app('Открыть план', '/stats')]),
+        )
     return (
         'Тренер составил ваш план 🎯\n\n'
         'Включить отчёты и напоминания в Telegram? Вечером пришлю, как '
@@ -184,8 +183,8 @@ def plan_ready(user):
 
 def reports_enabled():
     return (
-        'Отчёты включены ✅ Первый придёт сегодня в 21:00, если в FatSecret '
-        'будет еда за день. Время и что присылать — в настройках приложения.',
+        'Отчёты включены ✅ Первый придёт сегодня в 21:00, если за день '
+        'будет внесена еда. Время и что присылать — в настройках приложения.',
         keyboard([web_app('Настройки', '/settings')]),
     )
 

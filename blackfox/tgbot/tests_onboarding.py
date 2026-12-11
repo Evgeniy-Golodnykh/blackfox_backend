@@ -74,16 +74,16 @@ class OnboardingTests(APITestCase):
 
     def test_welcome_for_strangers(self):
         body = self.say('/start')
-        self.assertIn('Black Fox Nutrition', body['text'])
+        self.assertIn('Я бот BFN', body['text'])
         urls = [b['web_app']['url'] for b in buttons(body)]
-        self.assertTrue(urls[0].endswith('/login'))
-        self.assertTrue(urls[1].endswith('/questionnaire'))
+        self.assertTrue(urls[0].endswith('/questionnaire'))
+        self.assertTrue(urls[1].endswith('/login'))
         self.assertIn('/help', self.say('что ты умеешь?')['text'])
 
     @mock.patch('tgbot.onboarding.threading.Thread')
-    def test_first_link_switches_reports_off_and_says_hello(self, thread):
+    def test_first_link_switches_reports_on_and_says_hello(self, thread):
         self.assertEqual(self.link_from_app(), 204)
-        self.assertEqual(flags(self.user), [False] * 5)
+        self.assertEqual(flags(self.user), [True] * 5)
         thread.assert_called_once()
         # A second login inside Telegram doesn't greet again.
         thread.reset_mock()
@@ -94,10 +94,11 @@ class OnboardingTests(APITestCase):
         TelegramAccount.objects.create(user=self.user, telegram_id=TG_ID)
         NotificationSettings.objects.create(
             user=self.user, **{f: False for f in NotificationSettings.FLAGS})
-        body = self.say('/start')
-        self.assertIn('когда тренер составит ваш план', body['text'])
-        self.assertNotIn('enable_reports', str(body))
-        self.assertEqual(flags(self.user), [False] * 5)
+        text, markup = onboarding.linked(self.user)
+        self.assertIn('Тренер посмотрит вашу анкету', text)
+        self.assertIn('Курс питания', text)
+        self.assertIn('/learn', str(markup))
+        self.assertLess(len(text.splitlines()), 14)
 
     @mock.patch('tgbot.views.send_message')
     def test_enable_button(self, send):
@@ -107,7 +108,7 @@ class OnboardingTests(APITestCase):
             user=self.user, **{f: False for f in NotificationSettings.FLAGS})
         from tgbot.onboarding import linked
         text, markup = linked(self.user)
-        self.assertIn('включить отчёты?', text)
+        self.assertIn('Отчёты сейчас выключены — включить?', text)
         self.assertIn('enable_reports', str(markup))
 
         answer = self.tap_enable()
@@ -143,15 +144,19 @@ class OnboardingTests(APITestCase):
         thread.assert_called_once()
 
     @mock.patch('tgbot.onboarding.threading.Thread')
-    def test_no_plan_message_when_reports_are_on_or_not_linked(self, thread):
+    def test_plan_message_only_when_linked(self, thread):
         with self.captureOnCommitCallbacks(execute=True):
             make_project(self.user)  # not linked
+        thread.assert_not_called()
         other = make_user('olga')
         TelegramAccount.objects.create(user=other, telegram_id=TG_ID)
         NotificationSettings.objects.create(user=other)  # defaults: on
         with self.captureOnCommitCallbacks(execute=True):
             make_project(other)
-        thread.assert_not_called()
+        thread.assert_called_once()
+        text, markup = onboarding.plan_ready(other)
+        self.assertIn('теперь по нему', text)
+        self.assertNotIn('enable_reports', str(markup))
 
 
 class FirstWeekTests(TestCase):
@@ -162,7 +167,7 @@ class FirstWeekTests(TestCase):
 
         client = make_user('anna')
         text, _ = onboarding.linked(client)
-        self.assertIn('FatSecret каждый день', text)
+        self.assertIn('в приложении или в FatSecret', text)
         coach = make_user('fox')
         coach.role = coach.Roles.COACH
         coach.save()

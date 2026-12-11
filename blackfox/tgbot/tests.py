@@ -271,7 +271,7 @@ class WebhookTests(APITestCase):
     def test_plain_start_when_not_linked_points_to_login(self):
         body = self.start().json()
         self.assertIn('войдите', body['text'])
-        button = body['reply_markup']['inline_keyboard'][0][0]
+        button = body['reply_markup']['inline_keyboard'][1][0]
         self.assertTrue(button['web_app']['url'].endswith('/login'))
 
     def test_block_and_unblock(self):
@@ -373,10 +373,10 @@ class BotCommandTests(APITestCase):
     def test_stop_and_start(self):
         self.assertIn('выключены', self.command('/stop').json()['text'])
         self.assertEqual(self.flags(), [False] * 5)
-        # No plan yet: /start explains instead of switching reports on.
-        self.assertIn('тренер составит',
+        # No plan yet: a client's /start still switches reports back on.
+        self.assertIn('Отчёты включены',
                       self.command('/start').json()['text'])
-        self.assertEqual(self.flags(), [False] * 5)
+        self.assertEqual(self.flags(), [True] * 5)
 
     def test_blocking_switches_everything_off(self):
         self.client.post(WEBHOOK_URL, {'update_id': 2, 'my_chat_member': {
@@ -388,5 +388,5 @@ class BotCommandTests(APITestCase):
 
     def test_stop_when_not_linked(self):
         TelegramAccount.objects.all().delete()
-        self.assertIn('Black Fox Nutrition',
+        self.assertIn('Я бот BFN',
                       self.command('/stop').json()['text'])
