@@ -8,9 +8,10 @@ the clients get it. Logs nothing, so the real note still goes on its day.
 
 from datetime import date
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
-from django.db.models import Count
+from django.db.models import Count, Q
 
 from recap.bot import ready_message
 from tgbot.models import TelegramAccount
@@ -33,6 +34,16 @@ class Command(BaseCommand):
                                           '(default: 15 December)')
 
     def handle(self, *args, **options):
+        try:
+            self.preview(options)
+        except CommandError as err:
+            # The run's log isn't always at hand: say why in the admin chat.
+            chat_id = settings.TELEGRAM_NOTIFY_CHAT_ID
+            if chat_id:
+                send_message(chat_id, f'Пробное «Итоги готовы» не ушло: {err}')
+            raise
+
+    def preview(self, options):
         today = date.today()
         day = (date.fromisoformat(options['day']) if options['day']
                else date(today.year, 12, 15))
@@ -40,9 +51,10 @@ class Command(BaseCommand):
         if options['to']:
             accounts = accounts.filter(user__username__in=options['to'])
         else:
-            accounts = accounts.filter(user__is_superuser=True)
+            accounts = accounts.filter(Q(user__role=User.Roles.ADMIN)
+                                       | Q(user__is_superuser=True))
         if not accounts:
-            raise CommandError('no one to send to: no Telegram linked')
+            raise CommandError('нет админов с привязанным Telegram')
 
         client, message = self.message(options['client'], day)
         note = (f'Пробное сообщение: так бот напишет клиентам {day:%d.%m}. '
@@ -63,5 +75,5 @@ class Command(BaseCommand):
             message = ready_message(client, day, set())
             if message is not None:
                 return client, message
-        raise CommandError(f'no recap opens on {day} for '
-                           f'{username or "the top clients"}')
+        raise CommandError(f'на {day:%d.%m} ни у кого нет итогов '
+                           f'(нужно 30+ дней в дневнике за период)')

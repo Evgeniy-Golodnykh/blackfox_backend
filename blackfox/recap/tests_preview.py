@@ -16,10 +16,9 @@ class PreviewTests(TestCase):
                 return_value='sent')
     @mock.patch('recap.management.commands.recap_preview.send_message')
     def test_sends_to_admins_and_logs_nothing(self, note, send):
-        users = type(self.user).objects
-        admin = users.create_superuser(
+        admin = type(self.user).objects.create_user(
             'boss', 'boss@example.com', 'Str0ng-pass-1',
-            gender=self.user.Gender.MALE)
+            gender=self.user.Gender.MALE, role=self.user.Roles.ADMIN)
         TelegramAccount.objects.create(user=admin, telegram_id=42)
         out = StringIO()
         with mock.patch('recap.stats.peers_streaks', return_value=[]):
