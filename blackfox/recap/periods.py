@@ -64,3 +64,23 @@ def latest(today):
             start = add_months(start, -n)
         found.append((kind, start))
     return found
+
+
+def opened_on(kind, start):
+    """The day the period's recap opens: the day after it ends, the year
+    on 15 December."""
+
+    if kind == 'year':
+        return date(start.year, *YEAR_OPENS)
+    _, end = period_of(kind, start)
+    return end + timedelta(days=1)
+
+
+def phrase(kind, start):
+    """«ноябрь», «4 квартал», «2 полугодие», «2026 год» — after «за»."""
+
+    if kind == 'month':
+        return MONTHS[start.month - 1]
+    if kind == 'year':
+        return f'{start.year} год'
+    return title(kind, start).rsplit(' ', 1)[0]

@@ -8,6 +8,8 @@ window.renderShare). Twenty variants in five groups:
                  also a day of it — by default the latest one done; 16
                  and 18 also a day not done yet)
     19–20        the streak of days in the norm (date: its last day)
+    21–22        «До и после» (two months of progress photos)
+    23–24        a recap, «Итоги» (kind, start: its period)
 
 The program pictures leave out calories burned: they are about the
 training, not the energy.
@@ -38,7 +40,7 @@ GROUPS = {1: 'day', 2: 'day', 3: 'day', 11: 'day', 12: 'day',
           6: 'weight', 7: 'weight',
           8: 'program', 9: 'program', 10: 'program', 16: 'program',
           17: 'program', 18: 'program', 19: 'streak', 20: 'streak',
-          21: 'photos', 22: 'photos'}
+          21: 'photos', 22: 'photos', 23: 'recap', 24: 'recap'}
 # A streak this long gets the bot's congratulations and the app's invite.
 MILESTONES = (7, 14, 30)
 # Need the workout done (a result to show).
@@ -487,6 +489,8 @@ def build(user, variant, params, today):
         data = streak_data(user, parse_date(params.get('date')) or today)
     elif group == 'photos':
         data = photos_data(user, params)
+    elif group == 'recap':
+        data = recap_data(user, *recap_period(user, params, today), today)
     else:
         data = program_build(user, variant, params, today)
     if data is not None:
@@ -666,6 +670,7 @@ def options(user, today):
                         'label': f'{streak} {days_word(streak)}'}
                        if streak >= 2 else None),
             'photos': photo_options(user),
+            'recaps': recap_ready(user, today),
             'reason': reason(user, today, logs, programs)}
 
 
@@ -679,6 +684,9 @@ def reason(user, today, logs, programs):
     # A milestone comes first: it happens once.
     if streak in MILESTONES:
         return streak_reason(streak, last)
+    fresh = fresh_recap(user, today)
+    if fresh:
+        return fresh
     for item in programs:
         enrollment = ProgramEnrollment.objects.select_related(
             'program', 'user').get(user=user, program__slug=item['program'])
@@ -715,3 +723,84 @@ def streak_reason(streak, last):
     return {'key': f'streak-{last.isoformat()}',
             'title': f'🔥 {streak} {days_word(streak)} подряд в норме',
             'variant': 19, 'params': {'date': last.isoformat()}}
+
+
+# ----- 23–24: a recap («Итоги») ----------------------------------------------
+
+RECAP_HEADS = {'month': 'Итоги месяца', 'quarter': 'Итоги квартала',
+               'half': 'Итоги полугодия', 'year': 'Итоги года'}
+# A recap is the occasion to share for a week after it opens.
+RECAP_FRESH_DAYS = 7
+
+
+def recap_period(user, params, today):
+    """(kind, start) asked for, else the newest ready one. ValueError
+    for a period that isn't one or isn't open yet."""
+
+    from recap.periods import is_open, period_of
+
+    kind = params.get('kind')
+    start = parse_date(params.get('start'))
+    if not kind and not start:
+        found = recap_ready(user, today)
+        if not found:
+            return 'month', None
+        kind, start = found[0]['kind'], date.fromisoformat(found[0]['start'])
+    if (start is None or period_of(kind, start) is None
+            or not is_open(kind, start, today)):
+        raise ValueError('start')
+    return kind, start
+
+
+def recap_ready(user, today):
+    from recap.stats import ready
+
+    return ready(user, today)
+
+
+def recap_data(user, kind, start, today):
+    """The recap's picture: the weight change, the best streak and the
+    share of days in the norm. None if there's no recap."""
+
+    from recap.stats import recap
+
+    if start is None:
+        return None
+    found = recap(user, kind, start, today)
+    if found is None:
+        return None
+    days = found['days']
+    weight = found['weight']
+    streak = found['streak']['best'] if found['streak'] else 0
+    return {
+        'kind': kind,
+        'start': start.isoformat(),
+        'head': RECAP_HEADS[kind],
+        'title': found['title'],
+        'weight': weight['change'] if weight else None,
+        'weightFrom': weight['start'] if weight else None,
+        'weightTo': weight['end'] if weight else None,
+        'normPct': round(100 * days['norm'] / days['logged']),
+        'logged': days['logged'],
+        'loggedWord': days_word(days['logged']),
+        'streak': streak,
+        'streakWord': days_word(streak),
+    }
+
+
+def fresh_recap(user, today):
+    """The «покажите это» block for a recap opened in the last week."""
+
+    from recap.periods import opened_on, phrase
+
+    for item in reversed(recap_ready(user, today)):
+        start = date.fromisoformat(item['start'])
+        age = (today - opened_on(item['kind'], start)).days
+        if 0 <= age < RECAP_FRESH_DAYS:
+            return {'key': f'recap-{item["kind"]}-{item["start"]}',
+                    'title': f'Итоги за {phrase(item["kind"], start)} готовы '
+                             '— покажите их 🏁',
+                    'variant': 23,
+                    'params': {'kind': item['kind'],
+                               'start': item['start']}}
+    return None

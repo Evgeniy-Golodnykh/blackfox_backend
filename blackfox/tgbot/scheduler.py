@@ -36,6 +36,8 @@ ACCESS_AT = dtime(12, 0)
 # «Фото прогресса»: the 1st of the month (checkins/photos.py).
 PHOTO_AT = dtime(11, 0)
 FACT_AT = dtime(13, 0)
+# «Итоги готовы» (recap/bot.py): the day a month's, quarter's… recap opens.
+RECAP_AT = dtime(15, 0)
 # A slot missed by more than this (server down) is skipped, not sent at
 # night.
 LATE_LIMIT = timedelta(hours=3)
@@ -143,6 +145,21 @@ def fact_of_the_day(user, prefs, local, today, sent):
     return [(message, today)] if message else []
 
 
+def recap_ready(user, prefs, local, today, sent):
+    """«Итоги готовы»: at 15:00 the day a recap opens (or a day or two
+    late), with the «Итоги недели» switch; once per recap."""
+
+    from recap.bot import KIND, ready_message
+
+    if (not prefs.weekly_report or (KIND, today) in sent
+            or not is_due(local, RECAP_AT)):
+        return []
+    announced = set(NotificationLog.objects.filter(
+        user=user, kind=KIND).values_list('detail', flat=True))
+    message = ready_message(user, today, announced)
+    return [(message, today)] if message else []
+
+
 def streak_milestone(user, today, sent):
     """7, 14 or 30 days in the norm: the congratulations, before the
     evening report, once."""
@@ -201,6 +218,7 @@ def due_messages(user, prefs, now, refresh=True):
     due.extend(morning_lesson(user, local, today, sent))
     due.extend(photo_reminder(user, prefs, local, today, sent))
     due.extend(fact_of_the_day(user, prefs, local, today, sent))
+    due.extend(recap_ready(user, prefs, local, today, sent))
 
     due.extend(weekly_report(user, prefs, local, today, sent,
                              refresh and has_project))

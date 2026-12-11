@@ -8,8 +8,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from coaching.access import can_view
-from recap.periods import is_open, latest, period_of, title
-from recap.stats import MIN_LOGGED, logged_days, recap
+from recap.periods import is_open, period_of
+from recap.stats import ready, recap
 
 User = get_user_model()
 
@@ -39,15 +39,7 @@ class RecapsView(APIView):
         if user is None:
             return Response({'detail': not_your_client_message},
                             status=status.HTTP_403_FORBIDDEN)
-        today = timezone.localdate()
-        ready = []
-        for kind, start in latest(today):
-            _, end = period_of(kind, start)
-            days = logged_days(user, start, min(end, today))
-            if len(days) >= MIN_LOGGED[kind]:
-                ready.append({'kind': kind, 'start': start.isoformat(),
-                              'title': title(kind, start)})
-        return Response(ready)
+        return Response(ready(user, timezone.localdate()))
 
 
 class RecapView(APIView):

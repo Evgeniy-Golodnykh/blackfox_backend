@@ -210,3 +210,19 @@ def recap(user, kind, start, today):
         },
         'workouts': workouts_part(user, start, until),
     }
+
+
+def ready(user, today):
+    """The recaps ready to watch: the newest month, quarter, half-year
+    and year with enough in the diary, shortest first —
+    [{'kind', 'start', 'title'}]."""
+
+    from recap.periods import latest
+
+    found = []
+    for kind, start in latest(today):
+        _, end = period_of(kind, start)
+        if len(logged_days(user, start, min(end, today))) >= MIN_LOGGED[kind]:
+            found.append({'kind': kind, 'start': start.isoformat(),
+                          'title': title(kind, start)})
+    return found

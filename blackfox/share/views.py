@@ -25,9 +25,9 @@ from .data import build, options
 from .render import render
 
 PARAMS = ('date', 'weeks', 'log', 'program', 'day', 'before', 'after',
-          'pose')
+          'pose', 'kind', 'start')
 # Whole pictures with the client's photos, not stickers.
-STORY_VARIANTS = (21, 22)
+STORY_VARIANTS = (21, 22, 24)
 LINK_SALT = 'share-file'
 LINK_SECONDS = 30 * 60
 

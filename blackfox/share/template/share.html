@@ -137,6 +137,11 @@
   .pb .goals { margin-top: 16px; }
   .pb .goals div { border-color: rgba(22,236,146,.35); color: #7DF7C4; background: rgba(22,236,146,.12); }
   .pb .logoStack { margin-top: 22px; }
+  /* «Итоги» (23, 24). */
+  .rc { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 30px; width: 100%; }
+  .rc .n { font-family: 'Tektur'; font-weight: 600; font-size: 58px; line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
+  .rc .n small { font-size: 24px; margin-left: 4px; letter-spacing: 0; }
+  .rc .k { margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -481,7 +486,41 @@
         ${footers.logoText()}
       </div>`;
     }],
+
+    // Итоги периода: главная цифра, серия, дни в норме.
+    23: ['dark', 'logoText', (d) => `
+      <div class="t">${esc(d.head)}</div>
+      <div class="sub" style="margin-top:4px">${esc(d.title)}</div>
+      ${recapHero(d)}
+      ${cells([
+        d.streak > 1 ? [`${d.streak}<small>дн.</small>`, 'лучшая серия'] : null,
+        d.weight != null ? [`${d.normPct}<small>%</small>`, 'дней в норме'] : null,
+        [`${num(d.logged)}<small>дн.</small>`, 'в дневнике'],
+      ])}`],
+    // Итоги во весь экран сторис.
+    24: ['story', 'none', (d) => `
+      <div class="pb">
+        <div class="t" style="color:rgba(255,255,255,.75)">${esc(d.head)}</div>
+        <div class="sub" style="margin-top:4px">${esc(d.title)}</div>
+        ${recapHero(d)}
+        <div class="rc">${[
+          d.streak > 1 ? [`${d.streak}<small>${esc(d.streakWord)}</small>`, 'лучшая серия в норме'] : null,
+          d.weight != null ? [`${d.normPct}<small>%</small>`, 'дней в норме'] : null,
+          [`${num(d.logged)}<small>${esc(d.loggedWord)}</small>`, 'в дневнике питания'],
+        ].filter(Boolean).map(([v, k]) => `<div><div class="n">${v}</div><div class="k">${k}</div></div>`).join('')}</div>
+        ${footers.logoText()}
+      </div>`],
   };
+
+  // The recap's big number: the weight change, else the days in the norm.
+  function recapHero(d) {
+    if (d.weight != null) {
+      return `<div class="hero" style="color:${G}">${d.weight ? signed(d.weight, dec) : '0'}<small style="color:#fff">кг</small></div>
+        <div class="sub">${dec(d.weightFrom)} → ${dec(d.weightTo)} кг</div>`;
+    }
+    return `<div class="hero" style="color:${G}">${d.normPct}<small style="color:#fff">%</small></div>
+      <div class="sub">дней в норме</div>`;
+  }
 
 
   window.renderShare = function (data) {
@@ -512,7 +551,8 @@
     const shot = (fill) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 533"><rect width="300" height="533" fill="${fill}"/><ellipse cx="150" cy="110" rx="38" ry="46" fill="#555"/><rect x="95" y="165" width="110" height="230" rx="40" fill="#555"/></svg>`);
     const photos = { pose: 'front', period: '3 месяца', weight: -6.4, weightFrom: 88, weightTo: 81.6, waist: -8, waistFrom: 94, waistTo: 86,
       before: { month: 'Сентябрь', short: 'Сен', src: shot('#2B2D31') }, after: { month: 'Декабрь', short: 'Дек', src: shot('#33363B') } };
-    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak, photos, photos][n];
+    const recap = { kind: 'month', head: 'Итоги месяца', title: 'Ноябрь 2026', weight: -3.4, weightFrom: 86.1, weightTo: 82.7, normPct: 73, logged: 28, loggedWord: 'дней', streak: 12, streakWord: 'дней' };
+    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak, photos, photos, recap, recap][n];
     document.body.className = 'demo';
     window.renderShare({ ...data, variant: n });
   }
