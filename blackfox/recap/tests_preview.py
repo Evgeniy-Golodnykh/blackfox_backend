@@ -1,3 +1,4 @@
+from datetime import date
 from io import StringIO
 from unittest import mock
 
@@ -6,6 +7,13 @@ from django.test import TestCase
 
 from recap.tests_bot import ReadyMessageTests
 from tgbot.models import NotificationLog, TelegramAccount
+
+
+class Today(date):
+    # 11 December: no year's recap for anna, so last month's.
+    @classmethod
+    def today(cls):
+        return date(2026, 12, 11)
 
 
 class PreviewTests(TestCase):
@@ -22,7 +30,9 @@ class PreviewTests(TestCase):
         TelegramAccount.objects.create(user=admin, telegram_id=42)
         out = StringIO()
         with mock.patch('recap.stats.peers_streaks', return_value=[]):
-            call_command('recap_preview', '--day', '2026-12-01', stdout=out)
+            with mock.patch('recap.management.commands.recap_preview.date',
+                            Today):
+                call_command('recap_preview', stdout=out)
         self.assertIn('boss: sent', out.getvalue())
         self.assertEqual(note.call_args[0][0], 42)
         message = send.call_args[0][1]

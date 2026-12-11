@@ -2,7 +2,7 @@
 admins: to see the text, the picture and the button in Telegram before
 the clients get it. Logs nothing, so the real note still goes on its day.
 
-    python manage.py recap_preview                 # the year's, to admins
+    python manage.py recap_preview  # the year's, else last month's
     python manage.py recap_preview --to anna --client boris --day 2027-01-01
 """
 
@@ -45,8 +45,9 @@ class Command(BaseCommand):
 
     def preview(self, options):
         today = date.today()
-        day = (date.fromisoformat(options['day']) if options['day']
-               else date(today.year, 12, 15))
+        # The year's note, else last month's (opened on the 1st).
+        days = ([date.fromisoformat(options['day'])] if options['day']
+                else [date(today.year, 12, 15), today.replace(day=1)])
         accounts = TelegramAccount.objects.select_related('user')
         if options['to']:
             accounts = accounts.filter(user__username__in=options['to'])
@@ -56,7 +57,7 @@ class Command(BaseCommand):
         if not accounts:
             raise CommandError('нет админов с привязанным Telegram')
 
-        client, message = self.message(options['client'], day)
+        day, client, message = self.message(options['client'], days)
         note = (f'Пробное сообщение: так бот напишет клиентам {day:%d.%m}. '
                 f'Цифры — клиента {client.username}.')
         for account in accounts:
@@ -64,16 +65,18 @@ class Command(BaseCommand):
             result = send(account, message, renderer=True)
             self.stdout.write(f'{account.user.username}: {result}')
 
-    def message(self, username, day):
+    def message(self, username, days):
         if username:
             clients = User.objects.filter(username=username)
         else:
             clients = (User.objects.filter(role=User.Roles.USER)
-                       .annotate(days=Count('food_diary'))
-                       .order_by('-days')[:20])
-        for client in clients:
-            message = ready_message(client, day, set())
-            if message is not None:
-                return client, message
-        raise CommandError(f'на {day:%d.%m} ни у кого нет итогов '
-                           f'(нужно 30+ дней в дневнике за период)')
+                       .annotate(diary=Count('food_diary'))
+                       .order_by('-diary')[:20])
+        for day in days:
+            for client in clients:
+                message = ready_message(client, day, set())
+                if message is not None:
+                    return day, client, message
+        raise CommandError(
+            f'на {", ".join(f"{d:%d.%m}" for d in days)} ни у кого нет '
+            'итогов (нужно 10+ дней в дневнике за месяц, 30+ за год)')
