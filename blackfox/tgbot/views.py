@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.utils import timezone as dj_timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -18,6 +19,7 @@ from tgbot import morning, onboarding
 from tgbot.models import NotificationSettings, TelegramAccount
 from tgbot.scheduler import send_now
 from tgbot.serializers import NotificationSettingsSerializer
+from tgbot.tips import day_tips
 from tgbot.telegram_api import SENT, edit_message, send_message
 from tgbot.services import TelegramTakenError, link_telegram
 from users.serializers import CustomUserSerializer
@@ -445,3 +447,14 @@ class TelegramWebhookView(APIView):
             return reply(chat_id, linked_elsewhere_message, path='/settings',
                          button='Открыть настройки')
         return reply_with(chat_id, onboarding.linked(user))
+
+
+class DayTipsView(APIView):
+    """GET /api/tips/ — the client's «Советы дня» for today."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        if request.user.role != User.Roles.USER:
+            return Response([])
+        return Response(day_tips(request.user, dj_timezone.localdate()))

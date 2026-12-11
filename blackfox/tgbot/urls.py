@@ -3,7 +3,7 @@ from django.urls import path
 from tgbot.feedback import FeedbackView
 
 from tgbot.views import (
-    MyNotificationsView, MyTelegramView, TelegramLinkCodeView,
+    DayTipsView, MyNotificationsView, MyTelegramView, TelegramLinkCodeView,
     TelegramLoginView, TelegramTestMessageView, TelegramWebhookView,
 )
 
@@ -21,4 +21,5 @@ urlpatterns = [
     path('telegram/webhook/', TelegramWebhookView.as_view(),
          name='telegram-webhook'),
     path('feedback/', FeedbackView.as_view(), name='feedback'),
+    path('tips/', DayTipsView.as_view(), name='tips'),
 ]
