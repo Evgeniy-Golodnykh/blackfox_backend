@@ -26,6 +26,11 @@ class Article(models.Model):
         blank=True,
         null=True,
     )
+    is_hidden = models.BooleanField(
+        default=False, verbose_name='скрыта',
+        help_text='Не показывать клиентам в «Статьи и видео» — например, '
+                  'тема уже есть в курсе. По прямой ссылке статья '
+                  'по-прежнему открывается.')
 
     class Meta:
         ordering = ['title']

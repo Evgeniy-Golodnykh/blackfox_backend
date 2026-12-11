@@ -56,6 +56,19 @@ class ArticleApiTests(APITestCase):
         self.assertTrue(rows['Внутри']['has_body'])
         self.assertNotIn('body', rows['Внутри'])
 
+    def test_hidden_articles_are_left_out_for_clients_only(self):
+        Article.objects.filter(pk=self.outside.pk).update(is_hidden=True)
+        self.client.force_authenticate(self.anna)
+        titles = [r['title'] for r in
+                  self.client.get('/api/articles/').json()]
+        self.assertEqual(titles, ['Внутри'])
+        detail = self.client.get(f'/api/articles/{self.outside.pk}/')
+        self.assertEqual(detail.status_code, 200)
+        self.client.force_authenticate(self.admin)
+        rows = {r['title']: r for r in
+                self.client.get('/api/articles/').json()}
+        self.assertTrue(rows['Снаружи']['is_hidden'])
+
     def test_detail_has_the_text(self):
         self.client.force_authenticate(self.anna)
         data = self.client.get(f'/api/articles/{self.inside.id}/').json()

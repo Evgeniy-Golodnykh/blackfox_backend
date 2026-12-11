@@ -12,7 +12,8 @@ class ArticleContentInline(admin.StackedInline):
 
 @admin.register(Article)
 class ArticleAdmin(admin.ModelAdmin):
-    list_display = ('title', 'section', 'has_body')
+    list_display = ('title', 'section', 'has_body', 'is_hidden')
+    list_editable = ('is_hidden',)
     search_fields = ('title', 'section')
     inlines = (ArticleContentInline,)
 

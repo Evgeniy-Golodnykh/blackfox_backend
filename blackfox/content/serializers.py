@@ -33,7 +33,7 @@ class ArticleSerializer(serializers.ModelSerializer):
     class Meta:
         model = Article
         fields = ('id', 'title', 'link', 'section', 'image', 'has_body',
-                  'body')
+                  'body', 'is_hidden')
 
     def get_has_body(self, obj):
         content = getattr(obj, 'content', None)
