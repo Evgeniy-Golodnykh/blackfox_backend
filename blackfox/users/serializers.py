@@ -36,6 +36,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
 
     image = serializers.ImageField(read_only=True)
     coach = serializers.SerializerMethodField(read_only=True)
+    coach_telegram = serializers.SerializerMethodField(read_only=True)
     fatsecret_account = serializers.SerializerMethodField(read_only=True)
     coach_profile = CoachProfileSerializer(read_only=True)
     duties = serializers.SerializerMethodField(read_only=True)
@@ -52,6 +53,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'gender',
             'role',
             'coach',
+            'coach_telegram',
             'fatsecret_account',
             'coach_profile',
             'duties',
@@ -70,6 +72,15 @@ class CustomUserSerializer(serializers.ModelSerializer):
 
         coach = coach_of(obj)
         return coach.username if coach else None
+
+    def get_coach_telegram(self, obj):
+        """The coach's Telegram username, for «Написать тренеру»."""
+
+        from coaching.access import coach_of
+        from coaching.contact import telegram_handles
+
+        coach = coach_of(obj)
+        return telegram_handles([coach.pk]).get(coach.pk) if coach else None
 
     def get_fatsecret_account(self, obj):
         return bool(obj.fatsecret_token)
@@ -93,6 +104,11 @@ class CustomUserCreateSerializer(
     role = serializers.CharField(write_only=True, required=True)
     # The «Согласен на обработку персональных данных» box (152-FZ).
     consent = serializers.BooleanField(write_only=True, required=True)
+    # The application this device sent before signing up: linked right
+    # away, so it isn't lost if the first login happens elsewhere (the
+    # e-mail link opened on the phone, the app opened from Telegram).
+    claim_token = serializers.CharField(write_only=True, required=False,
+                                        allow_blank=True, max_length=128)
 
     class Meta:
         model = User
@@ -106,6 +122,7 @@ class CustomUserCreateSerializer(
             'gender',
             'role',
             'consent',
+            'claim_token',
         )
 
     def validate_consent(self, value):
@@ -121,11 +138,15 @@ class CustomUserCreateSerializer(
     def create(self, validated_data):
         validated_data.pop('confirm_password')
         validated_data.pop('consent')
+        claim_token = validated_data.pop('claim_token', '')
         password = validated_data.pop('password')
         user = User(**validated_data, is_active=False,
                     pd_consent_at=timezone.now())
         user.set_password(password)
         user.save()
+        if claim_token and user.role == User.Roles.USER:
+            from questionnaire.claims import claim
+            claim(user, claim_token)
         return user
 
     def to_representation(self, instance):

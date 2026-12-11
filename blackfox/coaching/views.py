@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from api.permissions import IsAdmin, IsAdminOrCoach
 from coaching.access import can_view, coached_ids
+from coaching.contact import contacts_of
 from coaching.models import CoachClient, CoachInvite, new_code
 from coaching.serializers import PublicCoachSerializer
 from coaching.services import (
@@ -132,6 +133,7 @@ class MyClientsView(APIView):
             user_id__in=ids).order_by('created_at').values_list(
             'user_id', 'id'))
         users = User.objects.filter(pk__in=ids)
+        contacts = contacts_of(list(ids))
         rows = [{
             'id': u.pk,
             'username': u.username,
@@ -146,6 +148,7 @@ class MyClientsView(APIView):
             'joined_at': joined[u.pk].isoformat() if u.pk in joined else None,
             'questionnaire': questionnaires.get(u.pk),
             'course': course_progress(u),
+            'contact': contacts[u.pk],
         } for u in users]
         rows.sort(key=lambda r: (r['status'] != 'waiting',
                                  r['joined_at'] or ''), reverse=False)

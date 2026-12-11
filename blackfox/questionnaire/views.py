@@ -1,4 +1,3 @@
-from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -8,7 +7,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from django.contrib.auth import get_user_model
 
 from api.permissions import IsAdmin
-from questionnaire import flow
+from questionnaire import claims, flow
 from questionnaire.models import Questionnaire
 from questionnaire.serializers import (
     ClaimSerializer, MyQuestionnaireSerializer, QuestionnaireCreateSerializer,
@@ -16,7 +15,6 @@ from questionnaire.serializers import (
 )
 from questionnaire import invites
 from questionnaire.models import ApplicationInvite
-from questionnaire.tokens import hash_claim_token
 
 invalid_claim_token_message = 'Ссылка на анкету недействительна.'
 not_a_client_message = 'Привязать анкету может только клиент.'
@@ -142,27 +140,13 @@ class QuestionnaireViewSet(
             )
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        token_hash = hash_claim_token(serializer.validated_data['claim_token'])
-        questionnaire = Questionnaire.objects.filter(
-            claim_token_hash=token_hash,
-            user__isnull=True,
-            claim_token_expires_at__gt=timezone.now(),
-        ).first()
-        # Conditional update: two claims at once can't both win.
-        claimed = questionnaire is not None and Questionnaire.objects.filter(
-            pk=questionnaire.pk, user__isnull=True,
-        ).update(
-            user=request.user,
-            claim_token_hash='',
-            claim_token_expires_at=None,
-        )
-        if not claimed:
+        questionnaire = claims.claim(
+            request.user, serializer.validated_data['claim_token'])
+        if questionnaire is None:
             return Response(
                 {'detail': invalid_claim_token_message},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        questionnaire.refresh_from_db()
-        flow.follow_assigned_coach(questionnaire)
         return Response({'id': questionnaire.pk})
 
     @action(detail=True, methods=['post'])
