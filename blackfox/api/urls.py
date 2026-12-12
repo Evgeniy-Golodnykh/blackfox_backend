@@ -10,6 +10,7 @@ from rest_framework_simplejwt.views import (
 )
 
 from activity.views import ActivityView
+from api.client_errors import ClientErrorView
 from checkins.views import (
     CheckinsView, ProgressPhotoImageView, ProgressPhotosView,
     ProgressPhotoView,
@@ -49,6 +50,7 @@ urlpatterns = [
     path('progress-photos/<int:pk>/image/', ProgressPhotoImageView.as_view(),
          name='progress-photo-image'),
     path('activity/', ActivityView.as_view(), name='activity'),
+    path('client-errors/', ClientErrorView.as_view(), name='client-errors'),
     path('admin/analytics/', AnalyticsView.as_view(), name='admin-analytics'),
     path('admin/users/<str:username>/', AdminUserView.as_view(),
          name='admin-user'),

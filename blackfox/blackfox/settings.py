@@ -218,6 +218,7 @@ REST_FRAMEWORK = {
         'telegram_test': '10/hour',
         'feedback': '20/hour',
         'share_send': '30/hour',
+        'client_errors': '60/hour',
     },
 }
 
@@ -325,13 +326,15 @@ LOGGING = {
     },
     'handlers': {
         'console': {'class': 'logging.StreamHandler', 'formatter': 'plain'},
+        # ERRORs (500s, failed cron jobs) also to the admins' Telegram.
+        'telegram': {'()': 'api.alerts.TelegramErrorHandler'},
     },
-    'root': {'handlers': ['console'], 'level': 'INFO'},
+    'root': {'handlers': ['console', 'telegram'], 'level': 'INFO'},
     'loggers': {
         'django': {'handlers': ['console'], 'level': 'WARNING',
                    'propagate': False},
         # 500s with tracebacks; not every 404 from scanners.
-        'django.request': {'handlers': ['console'], 'level': 'ERROR',
-                           'propagate': False},
+        'django.request': {'handlers': ['console', 'telegram'],
+                           'level': 'ERROR', 'propagate': False},
     },
 }
