@@ -56,6 +56,12 @@ class User(AbstractUser):
         blank=True,
         null=True,
     )
+    # The account works right away; the e-mail is confirmed later by the
+    # link in the letter. Blocking is is_active, not this.
+    email_confirmed = models.BooleanField(
+        default=False,
+        verbose_name='почта подтверждена',
+    )
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username']

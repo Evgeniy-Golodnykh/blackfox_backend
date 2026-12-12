@@ -54,6 +54,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'role',
             'coach',
             'coach_telegram',
+            'email_confirmed',
             'fatsecret_account',
             'coach_profile',
             'duties',
@@ -140,7 +141,8 @@ class CustomUserCreateSerializer(
         validated_data.pop('consent')
         claim_token = validated_data.pop('claim_token', '')
         password = validated_data.pop('password')
-        user = User(**validated_data, is_active=False,
+        # In right away; the e-mail is confirmed later by the letter's link.
+        user = User(**validated_data, is_active=True, email_confirmed=False,
                     pd_consent_at=timezone.now())
         user.set_password(password)
         user.save()
@@ -176,8 +178,11 @@ class CustomUserUpdateSerializer(
         email_field = get_user_email_field_name(User)
         instance.email_changed = False
         coach_profile_data = validated_data.pop('coach_profile', None)
-        if email_field in validated_data:
-            instance.is_active = False
+        if (email_field in validated_data
+                and validated_data[email_field] != getattr(instance,
+                                                           email_field)):
+            # Still logged in; the new address waits for its link.
+            instance.email_confirmed = False
             instance.email_changed = True
         if coach_profile_data and instance.is_coach:
             coach_profile, _ = CoachProfile.objects.update_or_create(

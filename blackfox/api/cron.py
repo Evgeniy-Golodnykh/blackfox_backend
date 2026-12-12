@@ -80,8 +80,11 @@ def delete_inactive_projects():
 def delete_inactive_users():
     """A function for Cron to delete inactive users."""
 
+    # Only sign-ups that never opened the link (from before accounts
+    # worked right away). A blocked account is inactive too — it stays.
     inactive_users = User.objects.filter(
         is_active=False,
+        email_confirmed=False,
         date_joined__date__lt=dt.date.today() - dt.timedelta(days=2)
     )
     for user in inactive_users:
