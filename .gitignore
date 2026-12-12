@@ -136,3 +136,6 @@ dmypy.json
 nginx.conf
 docker-compose.yml
 autoupdate_certs.sh
+
+# Uploaded files (photos of clients) never go to the repository.
+blackfox/media/

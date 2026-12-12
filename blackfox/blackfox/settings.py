@@ -298,11 +298,12 @@ AI_BETA_USERS = os.getenv('AI_BETA_USERS', '')
 # OpenAI (AI_PROVIDER=openai): the key, the model and, if needed, a
 # compatible gateway in front of api.openai.com.
 AI_API_KEY = os.getenv('AI_API_KEY') or os.getenv('OPENAI_API_KEY') or ''
-AI_MODEL = os.getenv('AI_MODEL') or 'gpt-5-mini'
+AI_MODEL = os.getenv('AI_MODEL') or 'gpt-6-luna'
 AI_BASE_URL = os.getenv('AI_BASE_URL', '')
-# How long the model thinks before answering: 'minimal' keeps answers
-# quick and about half the price; 'none' — not sent (models without it).
-AI_REASONING = os.getenv('AI_REASONING') or 'minimal'
+# How long the model thinks before answering: 'low' keeps answers quick
+# and cheap; 'none' — not sent. A model that refuses the value is asked
+# again without it (aicoach/providers.py).
+AI_REASONING = os.getenv('AI_REASONING') or 'low'
 AI_MAX_TOKENS = int(os.getenv('AI_MAX_TOKENS') or '2000')
 # Messages a day by tariff: no coach and no paid program / a paid program /
 # a live coach.
@@ -310,8 +311,8 @@ AI_LIMITS = os.getenv('AI_LIMITS') or 'free:5,program:15,coach:30'
 # The month's spend cap in dollars (0 — none) and the model's prices per
 # million tokens in and out, to count it.
 AI_MONTHLY_BUDGET_USD = float(os.getenv('AI_MONTHLY_BUDGET_USD') or '50')
-AI_PRICE_IN = float(os.getenv('AI_PRICE_IN') or '0.25')
-AI_PRICE_OUT = float(os.getenv('AI_PRICE_OUT') or '2.00')
+AI_PRICE_IN = float(os.getenv('AI_PRICE_IN') or '0.10')
+AI_PRICE_OUT = float(os.getenv('AI_PRICE_OUT') or '0.50')
 
 TELEGRAM_BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '')
 
