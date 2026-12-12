@@ -65,14 +65,14 @@ class CustomUserSerializer(serializers.ModelSerializer):
         )
 
     def get_ai_coach(self, obj):
-        """Whether Блэк, the AI coach, is on for this client."""
+        """Whether Фокс, the AI coach, is on for this client."""
 
         from aicoach.coach import enabled_for
 
         return enabled_for(obj)
 
     def get_ai_tools(self, obj):
-        """Блэк's help for the admin and coaches: «Оформить с Блэком»."""
+        """Фокс's help for the admin and coaches: «Оформить с Фоксом»."""
 
         from aicoach.providers import name
 

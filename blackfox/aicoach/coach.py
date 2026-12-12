@@ -1,4 +1,4 @@
-"""Блэк's work: the day's opener, answers, the day's plan, what he
+"""Фокс's work: the day's opener, answers, the day's plan, what he
 remembers and the questions he hands to the live coach.
 
 The AI service answers in JSON (see SYSTEM); anything else is taken as
@@ -26,7 +26,7 @@ MEMORY_LIMIT = 30
 CHIPS = 3
 CHIP_LENGTH = 40
 
-SYSTEM = """Ты — Блэк, AI-коуч по питанию в приложении BFN (Black Fox
+SYSTEM = """Ты — Фокс, AI-коуч по питанию в приложении BFN (Black Fox
 Nutrition). Говоришь по-русски, на «вы», тепло и коротко: 2–5
 предложений, без воды и без канцелярита. Опирайся только на цифры
 клиента ниже; не выдумывай данные. Числа и главное выделяй **жирным**.
@@ -260,7 +260,7 @@ def coach_message(user, data, brief, opener=False):
 
 
 def ensure_opener(user):
-    """Блэк writes first once a day, when the client opens him."""
+    """Фокс writes first once a day, when the client opens him."""
 
     if AiMessage.objects.filter(user=user, opener=True,
                                 created_at__gte=day_start(user)).exists():
@@ -317,7 +317,7 @@ def plan(user):
 
 
 def insight(user):
-    """«Блэк заметил»: the week's most important point — by rules, no AI."""
+    """«Фокс заметил»: the week's most important point — by rules, no AI."""
 
     from tgbot.situations import situations
 
@@ -343,7 +343,7 @@ def insight(user):
         'plateau': 'Почему стоит вес?',
         'sleep': 'Как наладить сон?',
     }
-    return {'topic': topic, 'title': titles.get(topic, 'Блэк заметил'),
+    return {'topic': topic, 'title': titles.get(topic, 'Фокс заметил'),
             'text': reason, 'ask': asks.get(topic, 'Что с этим делать?')}
 
 
@@ -361,7 +361,7 @@ def send_to_coach(user, message, text):
 
     def build(_coach):
         return (
-            f'Вопрос от клиента {short_name(user)} через Блэка:\n\n'
+            f'Вопрос от клиента {short_name(user)} через Фокса:\n\n'
             f'«{text}»',
             onboarding.keyboard([onboarding.web_app(
                 'Открыть клиента', f'/clients/{user.username}')]),

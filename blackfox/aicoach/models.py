@@ -1,4 +1,4 @@
-"""Блэк, the AI coach: the conversation, what he remembers about the
+"""Фокс, the AI coach: the conversation, what he remembers about the
 client, the day's plan and the questions he hands to the live coach.
 
 Only the client and the admins see the conversation; the coach gets what
@@ -13,7 +13,7 @@ class AiMessage(models.Model):
 
     class Role(models.TextChoices):
         USER = 'user', 'клиент'
-        COACH = 'coach', 'Блэк'
+        COACH = 'coach', 'Фокс'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL,
                              on_delete=models.CASCADE,
@@ -22,13 +22,13 @@ class AiMessage(models.Model):
     role = models.CharField(max_length=5, choices=Role.choices,
                             verbose_name='кто')
     text = models.TextField(max_length=4000, verbose_name='текст')
-    # Suggested replies under Блэк's message.
+    # Suggested replies under Фокс's message.
     chips = models.JSONField(default=list, blank=True,
                              verbose_name='кнопки-ответы')
     # A short text for the live coach, offered to the client to send.
     handoff = models.TextField(blank=True, default='', max_length=600,
                                verbose_name='предложено передать тренеру')
-    # Блэк wrote first (the day's opener), not in answer to the client.
+    # Фокс wrote first (the day's opener), not in answer to the client.
     opener = models.BooleanField(default=False, verbose_name='первым')
     feedback = models.SmallIntegerField(null=True, blank=True,
                                         verbose_name='оценка (1 / −1)')
@@ -36,15 +36,15 @@ class AiMessage(models.Model):
 
     class Meta:
         ordering = ('created_at', 'id')
-        verbose_name = 'сообщение Блэка'
-        verbose_name_plural = 'Блэк: сообщения'
+        verbose_name = 'сообщение Фокса'
+        verbose_name_plural = 'Фокс: сообщения'
 
     def __str__(self):
         return f'{self.user} · {self.role} · {self.text[:40]}'
 
 
 class AiMemory(models.Model):
-    """A fact Блэк keeps in mind; the client sees and can delete each."""
+    """A fact Фокс keeps in mind; the client sees and can delete each."""
 
     class Source(models.TextChoices):
         QUESTIONNAIRE = 'questionnaire', 'из анкеты'
@@ -61,15 +61,15 @@ class AiMemory(models.Model):
 
     class Meta:
         ordering = ('created_at', 'id')
-        verbose_name = 'факт Блэка'
-        verbose_name_plural = 'Блэк: память'
+        verbose_name = 'факт Фокса'
+        verbose_name_plural = 'Фокс: память'
 
     def __str__(self):
         return self.text
 
 
 class AiPrefs(models.Model):
-    """What Блэк may look at."""
+    """What Фокс may look at."""
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL,
                                 on_delete=models.CASCADE,
@@ -82,8 +82,8 @@ class AiPrefs(models.Model):
                                             verbose_name='анкета')
 
     class Meta:
-        verbose_name = 'настройки Блэка'
-        verbose_name_plural = 'Блэк: настройки'
+        verbose_name = 'настройки Фокса'
+        verbose_name_plural = 'Фокс: настройки'
 
 
 class AiPlan(models.Model):
@@ -98,13 +98,13 @@ class AiPlan(models.Model):
 
     class Meta:
         verbose_name = 'план на день'
-        verbose_name_plural = 'Блэк: планы на день'
+        verbose_name_plural = 'Фокс: планы на день'
         constraints = [models.UniqueConstraint(
             fields=('user', 'date'), name='one_ai_plan_a_day')]
 
 
 class AiHandoff(models.Model):
-    """A question the client sent to the live coach through Блэк."""
+    """A question the client sent to the live coach through Фокс."""
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL,
                              on_delete=models.CASCADE,
@@ -124,8 +124,8 @@ class AiHandoff(models.Model):
 
     class Meta:
         ordering = ('-created_at',)
-        verbose_name = 'вопрос тренеру через Блэка'
-        verbose_name_plural = 'Блэк: вопросы тренеру'
+        verbose_name = 'вопрос тренеру через Фокса'
+        verbose_name_plural = 'Фокс: вопросы тренеру'
 
 
 class AiUsage(models.Model):

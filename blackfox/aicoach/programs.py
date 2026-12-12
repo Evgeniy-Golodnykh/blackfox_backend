@@ -1,4 +1,4 @@
-"""«Оформить с Блэком»: a coach's program, written any way (a table
+"""«Оформить с Фоксом»: a coach's program, written any way (a table
 pasted from a document, notes, a message), turned into the import
 template (the same files the app offers to download). The coach sees
 the parsed preview and saves as usual — nothing is saved here.
@@ -20,7 +20,7 @@ DAILY = 60  # parts a coach may send a day
 MAX_TOKENS = 6000
 TIMEOUT = 50
 
-PROGRAM = """PROGRAM. Ты — Блэк, помощник тренера BFN. Тренер прислал
+PROGRAM = """PROGRAM. Ты — Фокс, помощник тренера BFN. Тренер прислал
 тренировочную программу в произвольном виде. Перепиши её строго в
 формате шаблона ниже, чтобы её можно было загрузить в приложение.
 

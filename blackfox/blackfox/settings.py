@@ -290,12 +290,12 @@ SPECTACULAR_SETTINGS = {
 # New questionnaire notification in Telegram (questionnaire/notifications.py).
 # Skipped while not set. Secrets: environment only, never in the repo.
 
-# Блэк, the AI coach (aicoach/providers.py): off while AI_PROVIDER is
+# Фокс, the AI coach (aicoach/providers.py): off while AI_PROVIDER is
 # empty; AI_BETA_USERS — usernames or e-mails, comma-separated, who see him
 # first (empty — every client).
 AI_PROVIDER = os.getenv('AI_PROVIDER', '')
 AI_BETA_USERS = os.getenv('AI_BETA_USERS', '')
-# Блэк on workouts too (the client's program today); off — food, the
+# Фокс on workouts too (the client's program today); off — food, the
 # diaries and weight only.
 AI_TRAINING = os.getenv('AI_TRAINING', '').strip().lower() in (
     '1', 'true', 'yes')

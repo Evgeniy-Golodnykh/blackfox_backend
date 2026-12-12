@@ -1,6 +1,6 @@
-"""The AI service behind Блэк, chosen by settings.AI_PROVIDER.
+"""The AI service behind Фокс, chosen by settings.AI_PROVIDER.
 
-  ''      — off: Блэк is hidden in the app (the default);
+  ''      — off: Фокс is hidden in the app (the default);
   'fake'  — a stand-in that answers from the brief by rules, for local
             work and tests; never for real clients;
   'openai'— OpenAI (ChatGPT), with AI_API_KEY; AI_MODEL picks the model
@@ -37,7 +37,7 @@ def get():
             raise ProviderError('Нет ключа AI_API_KEY.')
         return OpenAIProvider()
     if not provider:
-        raise ProviderError('Блэк выключен.')
+        raise ProviderError('Фокс выключен.')
     raise ProviderError(f'Неизвестный сервис ИИ: {provider}.')
 
 
@@ -49,7 +49,7 @@ def _figures(text, label):
 
 
 class FakeProvider:
-    """Answers like Блэк would, from the brief's figures — so the app can
+    """Answers like Фокс would, from the brief's figures — so the app can
     be built and checked without a key. Clearly a stand-in: every reply
     is made by rules, not by a model."""
 
@@ -175,7 +175,7 @@ class OpenAIProvider:
             code = (error or {}).get('code') or (error or {}).get('type')
             # The admins see why (to the Telegram alerts); never the body,
             # which may echo the request back.
-            logger.error('Блэк: OpenAI отказал — %s %s%s. %s',
+            logger.error('Фокс: OpenAI отказал — %s %s%s. %s',
                          response.status_code, code or '',
                          f" ({error['param']})"
                          if (error or {}).get('param') else '',
@@ -200,7 +200,7 @@ class OpenAIProvider:
                 timeout=timeout or self.TIMEOUT,
                 headers={'Authorization': f'Bearer {settings.AI_API_KEY}'})
         except requests.RequestException as error:
-            logger.error('Блэк: OpenAI недоступен — %s',
+            logger.error('Фокс: OpenAI недоступен — %s',
                          type(error).__name__)
             raise ProviderError('Сервис ИИ недоступен.') from error
 

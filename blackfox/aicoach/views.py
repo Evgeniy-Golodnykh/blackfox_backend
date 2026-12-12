@@ -1,4 +1,4 @@
-"""Блэк in the app: /api/ai/…, for clients only."""
+"""Фокс in the app: /api/ai/…, for clients only."""
 
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -11,11 +11,11 @@ from aicoach.models import AiMemory, AiMessage
 from aicoach.providers import ProviderError
 from programs.admin_api import CanManageProgram
 
-off_message = 'Блэк сейчас недоступен.'
+off_message = 'Фокс сейчас недоступен.'
 limit_message = ('Сообщения на сегодня закончились — продолжим завтра. '
                  'План на день и подсказки работают.')
 empty_message = 'Напишите сообщение.'
-busy_message = 'Блэк задумался и не ответил. Попробуйте ещё раз.'
+busy_message = 'Фокс задумался и не ответил. Попробуйте ещё раз.'
 no_handoff_message = 'Это сообщение тренеру не передать.'
 no_coach_message = 'У вас пока нет тренера.'
 empty_program_message = 'Вставьте программу.'
@@ -31,7 +31,7 @@ def unavailable():
 
 
 class BlackView(APIView):
-    """GET: the conversation (Блэк writes first once a day), messages
+    """GET: the conversation (Фокс writes first once a day), messages
     left today and the week's insight."""
 
     permission_classes = (IsAuthenticated,)
@@ -95,7 +95,7 @@ class FeedbackView(APIView):
 
 
 class HandoffView(APIView):
-    """The client sends Блэк's suggested text (maybe edited) to the coach."""
+    """The client sends Фокс's suggested text (maybe edited) to the coach."""
 
     permission_classes = (IsAuthenticated,)
 
@@ -139,7 +139,7 @@ def memory_data(user):
 
 
 class MemoryView(APIView):
-    """GET: the facts and what Блэк may look at; PATCH: the switches."""
+    """GET: the facts and what Фокс may look at; PATCH: the switches."""
 
     permission_classes = (IsAuthenticated,)
 
@@ -166,7 +166,7 @@ class MemoryFactView(APIView):
 class ProgramFormatView(APIView):
     """POST /api/admin/programs/<slug>/import/format/ {"text"} → {"text"}:
     one part of a coach's program in the import template («Оформить с
-    Блэком»). Nothing is saved; the app shows the preview."""
+    Фоксом»). Nothing is saved; the app shows the preview."""
 
     permission_classes = (IsAuthenticated, CanManageProgram)
 

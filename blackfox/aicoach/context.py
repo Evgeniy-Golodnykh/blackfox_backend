@@ -1,10 +1,10 @@
-"""What Блэк knows about the client, as a short Russian brief.
+"""What Фокс knows about the client, as a short Russian brief.
 
 Only numbers and plain facts go out to the AI service: the diary and the
 weight as daily figures, the check-in scores, today's workout, the goal
 and habits from the questionnaire. The health answers (diagnoses,
 medication, eating disorders) never leave the server — when any is
-marked, the brief only asks Блэк to be careful (`careful`)."""
+marked, the brief only asks Фокс to be careful (`careful`)."""
 
 from datetime import timedelta
 
@@ -147,7 +147,7 @@ def checkin_lines(user, today):
 
 
 def training():
-    """Блэк looks at workouts only when AI_TRAINING is on."""
+    """Фокс looks at workouts only when AI_TRAINING is on."""
 
     from django.conf import settings
 
