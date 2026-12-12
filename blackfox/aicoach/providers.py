@@ -3,16 +3,21 @@
   ''      — off: Блэк is hidden in the app (the default);
   'fake'  — a stand-in that answers from the brief by rules, for local
             work and tests; never for real clients;
-  others  — a real service, added when its key is set.
+  'openai'— OpenAI (ChatGPT), with AI_API_KEY; AI_MODEL picks the model
+            and AI_BASE_URL a compatible gateway in front of it.
 
 Every provider has `complete(system, messages, brief) → str`: the
 system prompt, the conversation as [{'role': 'user'|'assistant',
 'content': str}], and the brief (context.build) for the stand-in."""
 
 import json
+import logging
 import re
 
+import requests
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 
 class ProviderError(Exception):
@@ -27,6 +32,10 @@ def get():
     provider = name()
     if provider == 'fake':
         return FakeProvider()
+    if provider == 'openai':
+        if not getattr(settings, 'AI_API_KEY', ''):
+            raise ProviderError('Нет ключа AI_API_KEY.')
+        return OpenAIProvider()
     if not provider:
         raise ProviderError('Блэк выключен.')
     raise ProviderError(f'Неизвестный сервис ИИ: {provider}.')
@@ -105,3 +114,58 @@ class FakeProvider:
             'question': 'Как спалось?',
             'chips': ['Выспался(ась)', 'Плохо спал(а)', 'Что на завтрак?'],
         }
+
+
+class OpenAIProvider:
+    """OpenAI's Chat Completions, answering in JSON. Only the system
+    prompt (with the brief) and the conversation go out — never the
+    client's e-mail, phone or questionnaire health answers. `usage` holds
+    the last call's tokens, to count the month's spend."""
+
+    TIMEOUT = 45
+
+    def __init__(self):
+        self.usage = None
+
+    def complete(self, system, messages, brief=None):
+        base = (getattr(settings, 'AI_BASE_URL', '')
+                or 'https://api.openai.com/v1').rstrip('/')
+        body = {
+            'model': settings.AI_MODEL,
+            'messages': [{'role': 'system', 'content': system}] + [
+                {'role': m['role'], 'content': m['content']}
+                for m in messages],
+            'response_format': {'type': 'json_object'},
+            'max_completion_tokens': settings.AI_MAX_TOKENS,
+        }
+        if getattr(settings, 'AI_REASONING', ''):
+            body['reasoning_effort'] = settings.AI_REASONING
+        try:
+            response = requests.post(
+                f'{base}/chat/completions', json=body, timeout=self.TIMEOUT,
+                headers={'Authorization': f'Bearer {settings.AI_API_KEY}'})
+        except requests.RequestException as error:
+            logger.warning('Блэк: OpenAI unreachable: %s',
+                           type(error).__name__)
+            raise ProviderError('Сервис ИИ недоступен.') from error
+        if response.status_code != 200:
+            # The status and the error's code only: the body may echo the
+            # request back.
+            try:
+                code = response.json().get('error', {}).get('code')
+            except ValueError:
+                code = None
+            logger.warning('Блэк: OpenAI answered %s (%s)',
+                           response.status_code, code)
+            raise ProviderError('Сервис ИИ не ответил.')
+        try:
+            data = response.json()
+            text = data['choices'][0]['message']['content'] or ''
+        except (ValueError, KeyError, IndexError, TypeError) as error:
+            raise ProviderError('Непонятный ответ сервиса ИИ.') from error
+        usage = data.get('usage') or {}
+        self.usage = (int(usage.get('prompt_tokens') or 0),
+                      int(usage.get('completion_tokens') or 0))
+        if not text.strip():
+            raise ProviderError('Пустой ответ сервиса ИИ.')
+        return text

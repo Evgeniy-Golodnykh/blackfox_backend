@@ -7,7 +7,8 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from aicoach import coach, context
-from aicoach.models import AiHandoff, AiMemory, AiMessage, AiPlan
+from aicoach.models import AiHandoff, AiMemory, AiMessage, AiPlan, AiUsage
+from aicoach.providers import OpenAIProvider, ProviderError
 from coaching.models import CoachClient
 from questionnaire.models import Questionnaire
 from training.models import FoodDiary, Project
@@ -28,7 +29,8 @@ def diary(user, day, protein=68):
         fiber_actual=20, fiber_target=25, sugar_actual=30, sugar_target=50)
 
 
-@override_settings(AI_PROVIDER='fake', AI_BETA_USERS='')
+@override_settings(AI_PROVIDER='fake', AI_BETA_USERS='',
+                   AI_LIMITS='free:3,program:6,coach:10')
 class BlackTests(APITestCase):
     def setUp(self):
         cache.clear()
@@ -176,3 +178,101 @@ class BlackTests(APITestCase):
             'text'], 'ok')
         chips = ['a', 'a', 'x' * 60, 'b', 'c', 'd']
         self.assertEqual(coach.clean_chips(chips), ['a', 'b', 'c'])
+
+
+def openai_answer(text='{"text": "Привет", "chips": ["Ок"]}', status=200):
+    response = mock.Mock(status_code=status)
+    response.json.return_value = {
+        'choices': [{'message': {'content': text}}],
+        'usage': {'prompt_tokens': 1000, 'completion_tokens': 500},
+    } if status == 200 else {'error': {'code': 'rate_limit_exceeded'}}
+    return response
+
+
+@override_settings(AI_PROVIDER='openai', AI_API_KEY='sk-test',
+                   AI_MODEL='gpt-5-mini', AI_BETA_USERS='',
+                   AI_LIMITS='free:3,program:6,coach:10',
+                   AI_MONTHLY_BUDGET_USD=1, AI_PRICE_IN=0.25,
+                   AI_PRICE_OUT=2.0)
+class OpenAITests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.maria = make_user('maria', first='Мария')
+        self.client.force_authenticate(self.maria)
+
+    def test_no_key_keeps_black_quiet(self):
+        with override_settings(AI_API_KEY=''):
+            with self.assertRaises(ProviderError):
+                coach.providers.get()
+
+    @mock.patch('aicoach.providers.requests.post')
+    def test_answers_and_counts_the_spend(self, post):
+        post.return_value = openai_answer()
+        response = self.client.post('/api/ai/messages/', {'text': 'Привет'})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()['message']['text'], 'Привет')
+        body = post.call_args.kwargs['json']
+        self.assertEqual(body['model'], 'gpt-5-mini')
+        self.assertEqual(body['response_format'], {'type': 'json_object'})
+        self.assertEqual(body['messages'][0]['role'], 'system')
+        self.assertNotIn('maria@example.com', str(body))
+        usage = AiUsage.objects.get(kind='reply')
+        self.assertEqual((usage.tokens_in, usage.tokens_out), (1000, 500))
+        self.assertAlmostEqual(float(usage.cost_usd), 0.00125)
+
+    @mock.patch('aicoach.providers.requests.post')
+    def test_failed_call_is_not_counted(self, post):
+        post.return_value = openai_answer(status=429)
+        response = self.client.post('/api/ai/messages/', {'text': 'Привет'})
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(AiMessage.objects.filter(role='user').exists())
+        self.assertEqual(coach.left_today(self.maria), 3)
+
+    @mock.patch('aicoach.providers.requests.post')
+    def test_month_budget_stops_calls(self, post):
+        AiUsage.objects.create(user=self.maria, kind='reply', cost_usd=1)
+        response = self.client.post('/api/ai/messages/', {'text': 'Привет'})
+        self.assertEqual(response.status_code, 503)
+        post.assert_not_called()
+
+    def test_limits_by_tariff(self):
+        self.assertEqual(coach.tariff_of(self.maria), 'free')
+        data = self.client.get('/api/ai/')
+        self.assertEqual(coach.limit_for(self.maria), 3)
+        coach_user = make_user('anna_coach', User.Roles.COACH, 'Анна')
+        CoachClient.objects.create(coach=coach_user, client=self.maria)
+        maria = User.objects.get(pk=self.maria.pk)
+        self.assertEqual(coach.tariff_of(maria), 'coach')
+        self.assertEqual(coach.limit_for(maria), 10)
+        self.assertIsNotNone(data)
+
+    def test_paid_program_tariff(self):
+        from programs.models import (ProgramEnrollment, ProgramPrice,
+                                     TrainingProgram)
+
+        program = TrainingProgram.objects.create(title='Сила')
+        ProgramPrice.objects.create(program=program, rubles=990)
+        enrollment = ProgramEnrollment.objects.create(
+            user=self.maria, program=program,
+            started_on=coach.today_of(self.maria))
+        self.assertEqual(coach.tariff_of(self.maria), 'free')
+        enrollment.paid_until = coach.today_of(self.maria) + timedelta(days=9)
+        enrollment.save()
+        self.assertEqual(coach.tariff_of(self.maria), 'program')
+        self.assertEqual(coach.limit_for(self.maria), 6)
+
+
+class ProviderTests(APITestCase):
+    @override_settings(AI_API_KEY='sk-test', AI_MODEL='gpt-5-mini',
+                       AI_BASE_URL='https://gw.example.com/v1/',
+                       AI_REASONING='low', AI_MAX_TOKENS=900)
+    @mock.patch('aicoach.providers.requests.post')
+    def test_gateway_and_reasoning(self, post):
+        post.return_value = openai_answer('{"text": "ok"}')
+        provider = OpenAIProvider()
+        self.assertEqual(provider.complete('JSON', []), '{"text": "ok"}')
+        self.assertEqual(post.call_args.args[0],
+                         'https://gw.example.com/v1/chat/completions')
+        self.assertEqual(post.call_args.kwargs['json']['reasoning_effort'],
+                         'low')
+        self.assertEqual(provider.usage, (1000, 500))

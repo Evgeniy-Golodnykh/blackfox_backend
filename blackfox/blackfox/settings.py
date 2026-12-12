@@ -295,6 +295,21 @@ SPECTACULAR_SETTINGS = {
 # first (empty — every client).
 AI_PROVIDER = os.getenv('AI_PROVIDER', '')
 AI_BETA_USERS = os.getenv('AI_BETA_USERS', '')
+# OpenAI (AI_PROVIDER=openai): the key, the model and, if needed, a
+# compatible gateway in front of api.openai.com.
+AI_API_KEY = os.getenv('AI_API_KEY', '')
+AI_MODEL = os.getenv('AI_MODEL') or 'gpt-5-mini'
+AI_BASE_URL = os.getenv('AI_BASE_URL', '')
+AI_REASONING = os.getenv('AI_REASONING', '')
+AI_MAX_TOKENS = int(os.getenv('AI_MAX_TOKENS') or '2000')
+# Messages a day by tariff: no coach and no paid program / a paid program /
+# a live coach.
+AI_LIMITS = os.getenv('AI_LIMITS') or 'free:5,program:15,coach:30'
+# The month's spend cap in dollars (0 — none) and the model's prices per
+# million tokens in and out, to count it.
+AI_MONTHLY_BUDGET_USD = float(os.getenv('AI_MONTHLY_BUDGET_USD') or '50')
+AI_PRICE_IN = float(os.getenv('AI_PRICE_IN') or '0.25')
+AI_PRICE_OUT = float(os.getenv('AI_PRICE_OUT') or '2.00')
 
 TELEGRAM_BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '')
 

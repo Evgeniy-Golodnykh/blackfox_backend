@@ -11,8 +11,8 @@ from aicoach.models import AiMemory, AiMessage
 from aicoach.providers import ProviderError
 
 off_message = 'Блэк сейчас недоступен.'
-limit_message = (f'На сегодня {coach.DAILY_LIMIT} сообщений использованы — '
-                 'продолжим завтра. План на день и подсказки работают.')
+limit_message = ('Сообщения на сегодня закончились — продолжим завтра. '
+                 'План на день и подсказки работают.')
 empty_message = 'Напишите сообщение.'
 busy_message = 'Блэк задумался и не ответил. Попробуйте ещё раз.'
 no_handoff_message = 'Это сообщение тренеру не передать.'
@@ -41,10 +41,13 @@ class BlackView(APIView):
             pass
         rows = list(AiMessage.objects.filter(user=user).order_by(
             '-created_at', '-id')[:RECENT])[::-1]
+        tariff = coach.tariff_of(user)
+        limit = coach.limits().get(tariff, coach.DAILY_LIMIT)
         return Response({
             'messages': [coach.message_data(m) for m in rows],
-            'left': coach.left_today(user),
-            'limit': coach.DAILY_LIMIT,
+            'left': coach.left_today(user, limit),
+            'limit': limit,
+            'tariff': tariff,
             'insight': coach.insight(user),
             'has_coach': context.coach_line(user)[0] is not None,
         })

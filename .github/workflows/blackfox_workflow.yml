@@ -86,5 +86,12 @@ jobs:
             echo TELEGRAM_BOT_TOKEN=${{ secrets.TELEGRAM_BOT_TOKEN }} >> .env
             echo TELEGRAM_WEBHOOK_SECRET=${{ secrets.TELEGRAM_WEBHOOK_SECRET }} >> .env
             echo TELEGRAM_NOTIFY_CHAT_ID=${{ secrets.TELEGRAM_NOTIFY_CHAT_ID }} >> .env
+            echo AI_PROVIDER=${{ secrets.AI_PROVIDER }} >> .env
+            echo AI_API_KEY=${{ secrets.AI_API_KEY }} >> .env
+            echo AI_MODEL=${{ secrets.AI_MODEL }} >> .env
+            echo AI_BASE_URL=${{ secrets.AI_BASE_URL }} >> .env
+            echo AI_BETA_USERS=${{ secrets.AI_BETA_USERS }} >> .env
+            echo AI_LIMITS=${{ secrets.AI_LIMITS }} >> .env
+            echo AI_MONTHLY_BUDGET_USD=${{ secrets.AI_MONTHLY_BUDGET_USD }} >> .env
             sudo docker compose pull
             sudo docker compose up -d

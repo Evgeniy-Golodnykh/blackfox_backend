@@ -126,3 +126,33 @@ class AiHandoff(models.Model):
         ordering = ('-created_at',)
         verbose_name = 'вопрос тренеру через Блэка'
         verbose_name_plural = 'Блэк: вопросы тренеру'
+
+
+class AiUsage(models.Model):
+    """One call to the AI service: tokens in and out, to keep the month's
+    spend under AI_MONTHLY_BUDGET_USD."""
+
+    class Kind(models.TextChoices):
+        REPLY = 'reply', 'Ответ'
+        OPENER = 'opener', 'Первое сообщение дня'
+        PLAN = 'plan', 'План на день'
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,
+                             on_delete=models.CASCADE,
+                             related_name='ai_usage')
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    model = models.CharField(max_length=60, blank=True)
+    tokens_in = models.PositiveIntegerField(default=0)
+    tokens_out = models.PositiveIntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=10, decimal_places=6,
+                                   default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ('-created_at',)
+        verbose_name = 'Расход ИИ'
+        verbose_name_plural = 'Расход ИИ'
+
+    def __str__(self):
+        return (f'{self.user} · {self.kind} · '
+                f'{self.tokens_in}/{self.tokens_out}')

@@ -11,10 +11,16 @@ from django.db import transaction
 from django.utils import timezone
 
 from aicoach import context, providers
-from aicoach.models import AiHandoff, AiMemory, AiMessage, AiPlan
+from aicoach.models import (
+    AiHandoff, AiMemory, AiMessage, AiPlan, AiUsage)
 
 # Client messages a day.
-DAILY_LIMIT = 10
+DAILY_LIMIT = 10  # when AI_LIMITS does not name the tariff
+TARIFFS = {
+    'free': 'Бесплатно',
+    'program': 'Программа',
+    'coach': 'С тренером',
+}
 HISTORY = 20
 MEMORY_LIMIT = 30
 CHIPS = 3
@@ -95,11 +101,88 @@ def day_start(user):
     return now.replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-def left_today(user):
+def tariff_of(user):
+    """'coach' — has a live coach; 'program' — a paid program open
+    today; 'free' — neither."""
+
+    from programs.access import has_paid, is_free
+    from programs.models import ProgramEnrollment
+
+    if context.coach_line(user)[0] is not None:
+        return 'coach'
+    today = today_of(user)
+    for enrollment in ProgramEnrollment.objects.filter(
+            user=user).select_related('program'):
+        if not is_free(enrollment.program) and has_paid(enrollment, today):
+            return 'program'
+    return 'free'
+
+
+def limits():
+    """AI_LIMITS «free:5,program:15,coach:30» → {'free': 5, …}."""
+
+    from django.conf import settings
+
+    found = {}
+    for part in (getattr(settings, 'AI_LIMITS', '') or '').split(','):
+        key, _, value = part.partition(':')
+        if key.strip() and value.strip().isdigit():
+            found[key.strip()] = int(value)
+    return found
+
+
+def limit_for(user):
+    return limits().get(tariff_of(user), DAILY_LIMIT)
+
+
+def left_today(user, limit=None):
     used = AiMessage.objects.filter(
         user=user, role=AiMessage.Role.USER,
         created_at__gte=day_start(user)).count()
-    return max(DAILY_LIMIT - used, 0)
+    return max((limit_for(user) if limit is None else limit) - used, 0)
+
+
+def month_spend():
+    from django.db.models import Sum
+
+    start = timezone.now().replace(day=1, hour=0, minute=0, second=0,
+                                   microsecond=0)
+    total = AiUsage.objects.filter(created_at__gte=start).aggregate(
+        total=Sum('cost_usd'))['total']
+    return float(total or 0)
+
+
+def over_budget():
+    from django.conf import settings
+
+    budget = float(getattr(settings, 'AI_MONTHLY_BUDGET_USD', 0) or 0)
+    return budget > 0 and month_spend() >= budget
+
+
+def complete(user, kind, system, messages, brief):
+    """One call to the service, under the month's budget; its tokens and
+    cost are written down."""
+
+    if over_budget():
+        raise providers.ProviderError('Бюджет ИИ на месяц исчерпан.')
+    provider = providers.get()
+    try:
+        return provider.complete(system, messages, brief)
+    finally:
+        record(user, kind, getattr(provider, 'usage', None))
+
+
+def record(user, kind, usage):
+    from django.conf import settings
+
+    if usage:
+        tokens_in, tokens_out = usage
+        cost = (tokens_in * settings.AI_PRICE_IN
+                + tokens_out * settings.AI_PRICE_OUT) / 1_000_000
+        AiUsage.objects.create(
+            user=user, kind=kind, model=getattr(settings, 'AI_MODEL', ''),
+            tokens_in=tokens_in, tokens_out=tokens_out,
+            cost_usd=round(cost, 6))
 
 
 def parse(raw):
@@ -172,8 +255,9 @@ def ensure_opener(user):
                                 created_at__gte=day_start(user)).exists():
         return None
     brief = context.build(user, today_of(user))
-    raw = providers.get().complete(system_for(brief) + '\n\n' + OPENER,
-                                   history(user)[-6:], brief)
+    raw = complete(user, AiUsage.Kind.OPENER,
+                   system_for(brief) + '\n\n' + OPENER,
+                   history(user)[-6:], brief)
     return coach_message(user, parse(raw), brief, opener=True)
 
 
@@ -181,9 +265,15 @@ def reply(user, text):
     if left_today(user) <= 0:
         raise LimitError
     text = str(text).strip()[:1000]
-    AiMessage.objects.create(user=user, role=AiMessage.Role.USER, text=text)
+    line = AiMessage.objects.create(user=user, role=AiMessage.Role.USER,
+                                    text=text)
     brief = context.build(user, today_of(user))
-    raw = providers.get().complete(system_for(brief), history(user), brief)
+    try:
+        raw = complete(user, AiUsage.Kind.REPLY, system_for(brief),
+                       history(user), brief)
+    except providers.ProviderError:
+        line.delete()  # unanswered: neither kept nor counted
+        raise
     data = parse(raw)
     with transaction.atomic():
         remember(user, data.get('remember'))
@@ -196,7 +286,8 @@ def plan(user):
     if kept:
         return kept.data
     brief = context.build(user, today)
-    raw = providers.get().complete(system_for(brief, PLAN), [], brief)
+    raw = complete(user, AiUsage.Kind.PLAN, system_for(brief, PLAN), [],
+                   brief)
     data = parse(raw)
     data = {
         'greeting': str(data.get('greeting') or 'Доброе утро 👋')[:120],
