@@ -295,6 +295,10 @@ SPECTACULAR_SETTINGS = {
 # first (empty — every client).
 AI_PROVIDER = os.getenv('AI_PROVIDER', '')
 AI_BETA_USERS = os.getenv('AI_BETA_USERS', '')
+# Блэк on workouts too (the client's program today); off — food, the
+# diaries and weight only.
+AI_TRAINING = os.getenv('AI_TRAINING', '').strip().lower() in (
+    '1', 'true', 'yes')
 # OpenAI (AI_PROVIDER=openai): the key, the model and, if needed, a
 # compatible gateway in front of api.openai.com.
 AI_API_KEY = os.getenv('AI_API_KEY') or os.getenv('OPENAI_API_KEY') or ''

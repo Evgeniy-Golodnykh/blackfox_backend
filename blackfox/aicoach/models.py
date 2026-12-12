@@ -136,6 +136,7 @@ class AiUsage(models.Model):
         REPLY = 'reply', 'Ответ'
         OPENER = 'opener', 'Первое сообщение дня'
         PLAN = 'plan', 'План на день'
+        PROGRAM = 'program', 'Оформление программы'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL,
                              on_delete=models.CASCADE,

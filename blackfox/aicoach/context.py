@@ -146,6 +146,14 @@ def checkin_lines(user, today):
     return lines
 
 
+def training():
+    """Блэк looks at workouts only when AI_TRAINING is on."""
+
+    from django.conf import settings
+
+    return bool(getattr(settings, 'AI_TRAINING', False))
+
+
 def workout_lines(user, today):
     from programs.models import ProgramEnrollment
     from programs.views import overview
@@ -205,7 +213,7 @@ def build(user, today):
     if prefs.use_diary:
         lines += diary_lines(user, today) + weight_lines(user, today)
         lines += checkin_lines(user, today) + standout_lines(user, today)
-    if prefs.use_programs:
+    if prefs.use_programs and training():
         lines += workout_lines(user, today)
     lines += memory_lines(user)
     return {'text': '\n'.join(lines), 'coach': coach, 'name': name,

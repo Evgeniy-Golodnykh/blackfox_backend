@@ -41,6 +41,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
     coach_profile = CoachProfileSerializer(read_only=True)
     duties = serializers.SerializerMethodField(read_only=True)
     ai_coach = serializers.SerializerMethodField(read_only=True)
+    ai_tools = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = User
@@ -60,6 +61,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'coach_profile',
             'duties',
             'ai_coach',
+            'ai_tools',
         )
 
     def get_ai_coach(self, obj):
@@ -68,6 +70,13 @@ class CustomUserSerializer(serializers.ModelSerializer):
         from aicoach.coach import enabled_for
 
         return enabled_for(obj)
+
+    def get_ai_tools(self, obj):
+        """Блэк's help for the admin and coaches: «Оформить с Блэком»."""
+
+        from aicoach.providers import name
+
+        return bool(name()) and obj.role in ('admin', 'coach')
 
     def get_duties(self, obj):
         """Coaches and admins: whether they lead nutrition and/or

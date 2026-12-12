@@ -314,3 +314,95 @@ class ProviderErrorTests(APITestCase):
                 OpenAIProvider().complete('JSON', [])
         self.assertIn('insufficient_quota', logs.output[0])
         self.assertIn('Billing', logs.output[0])
+
+
+@override_settings(AI_PROVIDER='fake', AI_BETA_USERS='')
+class TrainingTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.maria = make_user('maria', first='Мария')
+
+    def test_no_workouts_by_default(self):
+        brief = context.build(self.maria, coach.today_of(self.maria))
+        system = coach.system_for(brief)
+        self.assertIn('Тренировки не', system)
+        self.assertIn('"workout": null', coach.system_for(brief, coach.PLAN))
+        with mock.patch('aicoach.context.workout_lines') as lines:
+            context.build(self.maria, coach.today_of(self.maria))
+            lines.assert_not_called()
+
+    @override_settings(AI_TRAINING=True)
+    def test_workouts_when_on(self):
+        brief = context.build(self.maria, coach.today_of(self.maria))
+        self.assertNotIn('Тренировки не', coach.system_for(brief))
+
+
+@override_settings(AI_PROVIDER='fake')
+class ProgramFormatTests(APITestCase):
+    def setUp(self):
+        from programs.models import ProgramAuthor, TrainingProgram
+
+        cache.clear()
+        self.program = TrainingProgram.objects.create(title='Сила',
+                                                      slug='sila')
+        self.coach = make_user('anna_coach', User.Roles.COACH, 'Анна')
+        ProgramAuthor.objects.create(program=self.program, user=self.coach)
+        self.url = '/api/admin/programs/sila/import/format/'
+
+    def test_coach_of_the_program_gets_the_template(self):
+        self.client.force_authenticate(self.coach)
+        self.assertTrue(self.client.get('/api/users/me/').json()['ai_tools'])
+        response = self.client.post(self.url, {
+            'text': 'Присед 5х5\n- Жим лёжа 3х8'})
+        self.assertEqual(response.status_code, 200)
+        text = response.json()['text']
+        self.assertTrue(text.startswith('# День 1'))
+        self.assertIn('• Присед 5х5', text)
+        self.assertIn('• Жим лёжа 3х8', text)
+
+    def test_only_its_staff(self):
+        other = make_user('boris_coach', User.Roles.COACH)
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.post(self.url, {'text': 'x'})
+                         .status_code, 403)
+        self.client.force_authenticate(make_user('maria'))
+        self.assertEqual(self.client.post(self.url, {'text': 'x'})
+                         .status_code, 403)
+
+    def test_empty_long_and_off(self):
+        self.client.force_authenticate(self.coach)
+        self.assertEqual(self.client.post(self.url, {'text': ' '})
+                         .status_code, 400)
+        self.assertEqual(self.client.post(self.url, {'text': 'x' * 7000})
+                         .status_code, 400)
+        with override_settings(AI_PROVIDER=''):
+            self.assertEqual(self.client.post(self.url, {'text': 'x'})
+                             .status_code, 404)
+
+    def test_template_by_program_mode(self):
+        from aicoach import programs
+        from programs.models import ProgramSchedule
+
+        self.assertIn('# День N', programs.system_for(self.program))
+        ProgramSchedule.objects.create(program=self.program,
+                                       starts_on=date(2026, 12, 1))
+        self.program.refresh_from_db()
+        system = programs.system_for(self.program)
+        self.assertIn('01.12.2026', system)
+        self.assertIn('ШАБЛОН ПРОГРАММЫ BLACK FOX', system)
+
+    @override_settings(AI_PROVIDER='openai', AI_API_KEY='sk-test')
+    @mock.patch('aicoach.providers.requests.post')
+    def test_daily_limit_and_spend(self, post):
+        from aicoach import programs
+
+        post.return_value = openai_answer('{"text": "# День 1 · Сила"}')
+        self.client.force_authenticate(self.coach)
+        response = self.client.post(self.url, {'text': 'Присед'})
+        self.assertEqual(response.json()['text'], '# День 1 · Сила')
+        self.assertEqual(post.call_args.kwargs['json'][
+            'max_completion_tokens'], programs.MAX_TOKENS)
+        self.assertEqual(AiUsage.objects.get().kind, 'program')
+        with mock.patch.object(programs, 'DAILY', 1):
+            self.assertEqual(self.client.post(self.url, {'text': 'x'})
+                             .status_code, 429)

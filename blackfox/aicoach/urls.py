@@ -2,11 +2,13 @@ from django.urls import path
 
 from aicoach.views import (
     BlackView, FeedbackView, HandoffView, MemoryFactView, MemoryView,
-    MessagesView, PlanView,
+    MessagesView, PlanView, ProgramFormatView,
 )
 
 urlpatterns = [
     path('ai/', BlackView.as_view(), name='ai'),
+    path('admin/programs/<slug:slug>/import/format/',
+         ProgramFormatView.as_view(), name='admin-program-format'),
     path('ai/messages/', MessagesView.as_view(), name='ai-messages'),
     path('ai/messages/<int:pk>/feedback/', FeedbackView.as_view(),
          name='ai-feedback'),

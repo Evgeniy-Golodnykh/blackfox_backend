@@ -6,9 +6,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from aicoach import coach, context
+from aicoach import coach, context, programs, providers
 from aicoach.models import AiMemory, AiMessage
 from aicoach.providers import ProviderError
+from programs.admin_api import CanManageProgram
 
 off_message = 'Блэк сейчас недоступен.'
 limit_message = ('Сообщения на сегодня закончились — продолжим завтра. '
@@ -17,6 +18,10 @@ empty_message = 'Напишите сообщение.'
 busy_message = 'Блэк задумался и не ответил. Попробуйте ещё раз.'
 no_handoff_message = 'Это сообщение тренеру не передать.'
 no_coach_message = 'У вас пока нет тренера.'
+empty_program_message = 'Вставьте программу.'
+long_program_message = 'Слишком длинная часть — пришлите по неделе.'
+program_limit_message = ('На сегодня оформлений достаточно — продолжим '
+                         'завтра.')
 RECENT = 30
 
 
@@ -156,3 +161,34 @@ class MemoryFactView(APIView):
     def delete(self, request, pk):
         get_object_or_404(AiMemory, pk=pk, user=request.user).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ProgramFormatView(APIView):
+    """POST /api/admin/programs/<slug>/import/format/ {"text"} → {"text"}:
+    one part of a coach's program in the import template («Оформить с
+    Блэком»). Nothing is saved; the app shows the preview."""
+
+    permission_classes = (IsAuthenticated, CanManageProgram)
+
+    def post(self, request, slug):
+        from programs.models import TrainingProgram
+
+        if not providers.name():
+            return unavailable()
+        program = get_object_or_404(TrainingProgram, slug=slug)
+        text = str(request.data.get('text') or '').strip()
+        if not text:
+            return Response({'detail': empty_program_message},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if len(text) > programs.LIMIT:
+            return Response({'detail': long_program_message},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            formatted = programs.format_part(request.user, program, text)
+        except programs.LimitError:
+            return Response({'detail': program_limit_message},
+                            status=status.HTTP_429_TOO_MANY_REQUESTS)
+        except ProviderError:
+            return Response({'detail': busy_message},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response({'text': formatted})

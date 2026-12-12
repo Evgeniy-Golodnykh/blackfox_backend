@@ -53,7 +53,11 @@ class FakeProvider:
     be built and checked without a key. Clearly a stand-in: every reply
     is made by rules, not by a model."""
 
-    def complete(self, system, messages, brief=None):
+    def complete(self, system, messages, brief=None, max_tokens=None,
+                 timeout=None):
+        if 'PROGRAM' in system:
+            return json.dumps({'text': self.program(messages[-1]['content'])},
+                              ensure_ascii=False)
         text = (brief or {}).get('text', '')
         name = (brief or {}).get('name') or ''
         last = messages[-1]['content'].lower() if messages else ''
@@ -94,6 +98,15 @@ class FakeProvider:
             'chips': ['Что на ужин?', 'Как идёт неделя?'],
             'remember': [], 'handoff': None,
         }, ensure_ascii=False)
+
+    @staticmethod
+    def program(raw):
+        """Every non-empty line as an exercise of one day — enough to
+        show the flow without a model."""
+
+        lines = [line.strip(' -•*\t') for line in raw.splitlines()]
+        body = '\n'.join(f'• {line}' for line in lines if line)
+        return f'# День 1 · Тренировка\n## Основная часть\n{body}'
 
     def opener(self, name, protein, text):
         hello = f'Привет, {name} 👋' if name else 'Привет 👋'
@@ -136,7 +149,8 @@ class OpenAIProvider:
     def __init__(self):
         self.usage = None
 
-    def complete(self, system, messages, brief=None):
+    def complete(self, system, messages, brief=None, max_tokens=None,
+                 timeout=None):
         base = (getattr(settings, 'AI_BASE_URL', '')
                 or 'https://api.openai.com/v1').rstrip('/')
         body = {
@@ -145,17 +159,17 @@ class OpenAIProvider:
                 {'role': m['role'], 'content': m['content']}
                 for m in messages],
             'response_format': {'type': 'json_object'},
-            'max_completion_tokens': settings.AI_MAX_TOKENS,
+            'max_completion_tokens': max_tokens or settings.AI_MAX_TOKENS,
         }
         reasoning = getattr(settings, 'AI_REASONING', '')
         if reasoning and reasoning != 'none':
             body['reasoning_effort'] = reasoning
-        response = self.post(base, body)
+        response = self.post(base, body, timeout)
         error = self.error_of(response)
         if error and error.get('param') == 'reasoning_effort':
             # A model without this setting: ask again without it.
             body.pop('reasoning_effort', None)
-            response = self.post(base, body)
+            response = self.post(base, body, timeout)
             error = self.error_of(response)
         if response.status_code != 200:
             code = (error or {}).get('code') or (error or {}).get('type')
@@ -179,10 +193,11 @@ class OpenAIProvider:
             raise ProviderError('Пустой ответ сервиса ИИ.')
         return text
 
-    def post(self, base, body):
+    def post(self, base, body, timeout=None):
         try:
             return requests.post(
-                f'{base}/chat/completions', json=body, timeout=self.TIMEOUT,
+                f'{base}/chat/completions', json=body,
+                timeout=timeout or self.TIMEOUT,
                 headers={'Authorization': f'Bearer {settings.AI_API_KEY}'})
         except requests.RequestException as error:
             logger.error('Блэк: OpenAI недоступен — %s',

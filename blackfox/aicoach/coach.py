@@ -42,7 +42,7 @@ Nutrition). Говоришь по-русски, на «вы», тепло и к�
 советуй, мягко отправь к врачу.
 - Не советуй голодание, жёсткие ограничения, дефицит больше 20% и
 снижение веса быстрее 1% в неделю.
-{careful}
+{training}{careful}
 Ответ — строго JSON без пояснений:
 {{"text": "ответ", "chips": ["до 3 коротких ответов клиента, до 40
 знаков"], "remember": ["новые устойчивые факты о клиенте, если он их
@@ -51,6 +51,12 @@ Nutrition). Говоришь по-русски, на «вы», тепло и к�
 
 Данные клиента:
 {brief}"""
+
+NO_TRAINING = """- Ты помогаешь только с питанием, дневником и весом.
+Тренировки не разбирай и не составляй: на такие вопросы коротко
+ответь, что их ведёт
+тренер или программа, и верни разговор к питанию.
+"""
 
 CAREFUL = """- У клиента есть особенности здоровья или пищевого поведения.
 Не обсуждай дефицит, «срывы» и ограничения, не хвали за недоедание;
@@ -64,8 +70,8 @@ OPENER = """Напиши первое сообщение дня, как будт
 
 PLAN = """PLAN. Составь «План на день». Строго JSON:
 {{"greeting": "приветствие по имени", "yesterday": "1–2 предложения об
-итогах вчера с цифрами", "workout": "совет к сегодняшней тренировке или
-null", "todo": ["2–3 конкретных пункта на сегодня"], "question":
+итогах вчера с цифрами", "workout": {workout},
+"todo": ["2–3 конкретных пункта на сегодня"], "question":
 "короткий вопрос клиенту", "chips": ["до 3 ответов"]}}
 
 Данные клиента:
@@ -159,7 +165,7 @@ def over_budget():
     return budget > 0 and month_spend() >= budget
 
 
-def complete(user, kind, system, messages, brief):
+def complete(user, kind, system, messages, brief, **options):
     """One call to the service, under the month's budget; its tokens and
     cost are written down."""
 
@@ -167,7 +173,7 @@ def complete(user, kind, system, messages, brief):
         raise providers.ProviderError('Бюджет ИИ на месяц исчерпан.')
     provider = providers.get()
     try:
-        return provider.complete(system, messages, brief)
+        return provider.complete(system, messages, brief, **options)
     finally:
         record(user, kind, getattr(provider, 'usage', None))
 
@@ -210,8 +216,13 @@ def clean_chips(chips):
 
 
 def system_for(brief, template=SYSTEM):
-    return template.format(brief=brief['text'],
-                           careful=CAREFUL if brief['careful'] else '')
+    on = context.training()
+    return template.format(
+        brief=brief['text'],
+        careful=CAREFUL if brief['careful'] else '',
+        training='' if on else NO_TRAINING,
+        workout=('"совет к сегодняшней тренировке или null"' if on
+                 else 'null'))
 
 
 def history(user):
@@ -293,7 +304,8 @@ def plan(user):
         'greeting': str(data.get('greeting') or 'Доброе утро 👋')[:120],
         'yesterday': str(data.get('yesterday') or data.get('text') or '')[
             :600],
-        'workout': str(data['workout'])[:300] if data.get('workout') else None,
+        'workout': str(data['workout'])[:300]
+        if data.get('workout') and context.training() else None,
         'todo': [str(t)[:200] for t in data.get('todo') or []][:3]
         if isinstance(data.get('todo'), list) else [],
         'question': str(data.get('question') or '')[:120],
