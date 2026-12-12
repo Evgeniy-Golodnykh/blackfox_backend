@@ -22,14 +22,11 @@ _local = threading.local()
 
 
 def admin_chats():
-    from django.db.models import Q
-    from tgbot.models import TelegramAccount
-    from users.models import User
+    """The owner's chat, where new applications and feedback already go
+    (TELEGRAM_NOTIFY_CHAT_ID)."""
 
-    return list(TelegramAccount.objects.filter(
-        Q(user__role=User.Roles.ADMIN) | Q(user__is_superuser=True),
-        user__is_active=True,
-    ).values_list('telegram_id', flat=True))
+    chat = settings.TELEGRAM_NOTIFY_CHAT_ID
+    return [chat] if chat else []
 
 
 def first_time(key):
@@ -58,7 +55,7 @@ def send(text):
             send_message(chat, text[:LIMIT])
     finally:
         _local.sending = False
-        close_old_connections()
+        close_old_connections()  # in case a send ever touches the db
 
 
 def alert(key, text):

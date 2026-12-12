@@ -29,7 +29,7 @@ class Inline:
         self.target(*self.args)
 
 
-@override_settings(TELEGRAM_BOT_TOKEN='t')
+@override_settings(TELEGRAM_BOT_TOKEN='t', TELEGRAM_NOTIFY_CHAT_ID='777')
 @mock.patch('api.alerts.threading.Thread', Inline)
 @mock.patch('tgbot.telegram_api.send_message')
 class AlertTests(APITestCase):
@@ -39,11 +39,11 @@ class AlertTests(APITestCase):
         make_user('coach', User.Roles.COACH, telegram_id=2)
         make_user('anna', User.Roles.USER, telegram_id=3)
 
-    def test_only_admins_and_once_in_ten_minutes(self, send):
+    def test_to_the_owners_chat_once_in_ten_minutes(self, send):
         alerts.alert('k', 'Ошибка')
         alerts.alert('k', 'Ошибка')
         alerts.alert('k', 'Ошибка')
-        self.assertEqual([c.args[0] for c in send.call_args_list], [1])
+        self.assertEqual([c.args[0] for c in send.call_args_list], ['777'])
 
     def test_repeats_are_counted_in_the_next_one(self, send):
         alerts.alert('k', 'Ошибка')
