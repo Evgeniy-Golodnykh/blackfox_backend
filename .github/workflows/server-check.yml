@@ -47,6 +47,15 @@ jobs:
             du -sh "$HOME/db_backups" "$HOME/photo_backups" 2>/dev/null
             sudo docker compose exec -T backend du -sh /app/media 2>/dev/null
             echo
+            echo "== OpenAI =="
+            echo "Страна сервера: $(curl -s --max-time 10 https://ipinfo.io/country)"
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 https://api.openai.com/v1/models)
+            case "$CODE" in
+              401) echo "api.openai.com: доступен ($CODE — без ключа, так и должно быть)" ;;
+              403) echo "api.openai.com: ЗАКРЫТ для этой страны ($CODE) — нужен шлюз (AI_BASE_URL)" ;;
+              *) echo "api.openai.com: не отвечает ($CODE)" ;;
+            esac
+            echo
             echo "== Самое крупное на диске =="
             sudo du -xh --max-depth=1 / 2>/dev/null | sort -rh | head -8
           } > "$REPORT" 2>&1

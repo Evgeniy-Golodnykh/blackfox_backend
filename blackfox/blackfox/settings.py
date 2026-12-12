@@ -297,10 +297,12 @@ AI_PROVIDER = os.getenv('AI_PROVIDER', '')
 AI_BETA_USERS = os.getenv('AI_BETA_USERS', '')
 # OpenAI (AI_PROVIDER=openai): the key, the model and, if needed, a
 # compatible gateway in front of api.openai.com.
-AI_API_KEY = os.getenv('AI_API_KEY', '')
+AI_API_KEY = os.getenv('AI_API_KEY') or os.getenv('OPENAI_API_KEY') or ''
 AI_MODEL = os.getenv('AI_MODEL') or 'gpt-5-mini'
 AI_BASE_URL = os.getenv('AI_BASE_URL', '')
-AI_REASONING = os.getenv('AI_REASONING', '')
+# How long the model thinks before answering: 'minimal' keeps answers
+# quick and about half the price; 'none' — not sent (models without it).
+AI_REASONING = os.getenv('AI_REASONING') or 'minimal'
 AI_MAX_TOKENS = int(os.getenv('AI_MAX_TOKENS') or '2000')
 # Messages a day by tariff: no coach and no paid program / a paid program /
 # a live coach.

@@ -138,8 +138,9 @@ class OpenAIProvider:
             'response_format': {'type': 'json_object'},
             'max_completion_tokens': settings.AI_MAX_TOKENS,
         }
-        if getattr(settings, 'AI_REASONING', ''):
-            body['reasoning_effort'] = settings.AI_REASONING
+        reasoning = getattr(settings, 'AI_REASONING', '')
+        if reasoning and reasoning != 'none':
+            body['reasoning_effort'] = reasoning
         try:
             response = requests.post(
                 f'{base}/chat/completions', json=body, timeout=self.TIMEOUT,

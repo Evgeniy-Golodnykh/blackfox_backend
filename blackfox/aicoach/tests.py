@@ -235,7 +235,9 @@ class OpenAITests(APITestCase):
         self.assertEqual(response.status_code, 503)
         post.assert_not_called()
 
-    def test_limits_by_tariff(self):
+    @mock.patch('aicoach.providers.requests.post')
+    def test_limits_by_tariff(self, post):
+        post.return_value = openai_answer()
         self.assertEqual(coach.tariff_of(self.maria), 'free')
         data = self.client.get('/api/ai/')
         self.assertEqual(coach.limit_for(self.maria), 3)
@@ -276,3 +278,12 @@ class ProviderTests(APITestCase):
         self.assertEqual(post.call_args.kwargs['json']['reasoning_effort'],
                          'low')
         self.assertEqual(provider.usage, (1000, 500))
+
+
+class ReasoningTests(APITestCase):
+    @override_settings(AI_API_KEY='sk-test', AI_REASONING='none')
+    @mock.patch('aicoach.providers.requests.post')
+    def test_none_is_not_sent(self, post):
+        post.return_value = openai_answer('{"text": "ok"}')
+        OpenAIProvider().complete('JSON', [])
+        self.assertNotIn('reasoning_effort', post.call_args.kwargs['json'])
