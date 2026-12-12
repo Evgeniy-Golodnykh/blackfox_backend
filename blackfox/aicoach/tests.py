@@ -1,0 +1,178 @@
+from datetime import date, timedelta
+from unittest import mock
+
+from django.core.cache import cache
+from django.test import override_settings
+from django.utils import timezone
+from rest_framework.test import APITestCase
+
+from aicoach import coach, context
+from aicoach.models import AiHandoff, AiMemory, AiMessage, AiPlan
+from coaching.models import CoachClient
+from questionnaire.models import Questionnaire
+from training.models import FoodDiary, Project
+from users.models import User
+
+
+def make_user(name, role=User.Roles.USER, first=''):
+    return User.objects.create_user(
+        username=name, email=f'{name}@example.com', first_name=first,
+        password='Str0ng-pass-123', role=role, gender='female')
+
+
+def diary(user, day, protein=68):
+    FoodDiary.objects.create(
+        user=user, date=day, calories_actual=1690, calories_target=1800,
+        protein_actual=protein, protein_target=120, fat_actual=60,
+        fat_target=60, carbohydrate_actual=180, carbohydrate_target=190,
+        fiber_actual=20, fiber_target=25, sugar_actual=30, sugar_target=50)
+
+
+@override_settings(AI_PROVIDER='fake', AI_BETA_USERS='')
+class BlackTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.coach = make_user('anna_coach', User.Roles.COACH, 'Анна')
+        self.maria = make_user('maria', first='Мария')
+        CoachClient.objects.create(coach=self.coach, client=self.maria)
+        Project.objects.create(
+            user=self.maria, coach=self.coach, start_date=date.today(),
+            start_weight=66, target_weight=62, target_calories=1800,
+            target_carbohydrate=190, target_fat=60, target_fiber=25,
+            target_protein=120, target_sugar=50)
+        today = coach.today_of(self.maria)
+        for n in range(1, 6):
+            diary(self.maria, today - timedelta(days=n))
+        self.client.force_authenticate(self.maria)
+
+    def test_off_hides_black(self):
+        with override_settings(AI_PROVIDER=''):
+            self.assertEqual(self.client.get('/api/ai/').status_code, 404)
+            me = self.client.get('/api/users/me/').json()
+            self.assertFalse(me['ai_coach'])
+        self.assertTrue(self.client.get('/api/users/me/').json()['ai_coach'])
+
+    def test_only_clients_and_beta(self):
+        self.client.force_authenticate(self.coach)
+        self.assertEqual(self.client.get('/api/ai/').status_code, 404)
+        self.client.force_authenticate(self.maria)
+        with override_settings(AI_BETA_USERS='someone@example.com'):
+            self.assertEqual(self.client.get('/api/ai/').status_code, 404)
+        with override_settings(AI_BETA_USERS='Someone, MARIA'):
+            self.assertEqual(self.client.get('/api/ai/').status_code, 200)
+
+    def test_writes_first_once_a_day(self):
+        data = self.client.get('/api/ai/').json()
+        self.assertEqual(len(data['messages']), 1)
+        first = data['messages'][0]
+        self.assertEqual(first['role'], 'coach')
+        self.assertIn('Мария', first['text'])
+        self.assertIn('68 из 120', first['text'])
+        self.assertTrue(first['chips'])
+        self.assertEqual(data['left'], coach.DAILY_LIMIT)
+        self.assertEqual(data['insight']['topic'], 'protein')
+        self.assertTrue(data['has_coach'])
+        self.assertEqual(len(self.client.get('/api/ai/').json()['messages']),
+                         1)
+
+    def test_answers_and_counts_down(self):
+        response = self.client.post('/api/ai/messages/',
+                                    {'text': 'Чем добрать белок?'})
+        self.assertEqual(response.status_code, 201)
+        self.assertIn('52 г', response.json()['message']['text'])
+        self.assertEqual(response.json()['left'], coach.DAILY_LIMIT - 1)
+        self.assertEqual(self.client.post('/api/ai/messages/', {
+            'text': ' '}).status_code, 400)
+
+    def test_daily_limit(self):
+        for _ in range(coach.DAILY_LIMIT):
+            AiMessage.objects.create(user=self.maria, role='user', text='?')
+        response = self.client.post('/api/ai/messages/', {'text': 'Ещё'})
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.json()['left'], 0)
+
+    def test_plan_changes_go_to_the_coach(self):
+        message = self.client.post('/api/ai/messages/', {
+            'text': 'Можно поднять калории? Вечером голодная'}).json()[
+            'message']
+        self.assertTrue(message['handoff'])
+        self.assertFalse(message['handed'])
+        self.assertEqual(list(self.maria.ai_memory.values_list(
+            'text', flat=True)), ['Вечером часто голоден(на)'])
+        with mock.patch('tgbot.onboarding.send_later') as send:
+            response = self.client.post(
+                f'/api/ai/messages/{message["id"]}/handoff/',
+                {'text': 'Прошу 1900 ккал'})
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.json()['handed'])
+        handoff = AiHandoff.objects.get()
+        self.assertEqual((handoff.coach, handoff.text),
+                         (self.coach, 'Прошу 1900 ккал'))
+        text, _ = send.call_args[0][1](self.coach)
+        self.assertIn('Прошу 1900 ккал', text)
+        self.assertEqual(self.client.post(
+            f'/api/ai/messages/{message["id"]}/handoff/').status_code, 400)
+
+    def test_no_coach_no_handoff(self):
+        CoachClient.objects.all().delete()
+        Project.objects.all().delete()
+        self.client.force_authenticate(User.objects.get(pk=self.maria.pk))
+        message = self.client.post('/api/ai/messages/', {
+            'text': 'Можно поднять калории?'}).json()['message']
+        self.assertIsNone(message['handoff'])
+
+    def test_feedback(self):
+        message = self.client.get('/api/ai/').json()['messages'][0]
+        url = f'/api/ai/messages/{message["id"]}/feedback/'
+        self.assertEqual(self.client.post(url, {'value': -1},
+                                          format='json').json(),
+                         {'feedback': -1})
+        self.assertEqual(AiMessage.objects.get(pk=message['id']).feedback,
+                         -1)
+
+    def test_plan_is_made_once_a_day(self):
+        first = self.client.get('/api/ai/plan/').json()
+        self.assertIn('Мария', first['greeting'])
+        self.assertEqual(len(first['todo']), 3)
+        with mock.patch('aicoach.providers.FakeProvider.complete') as call:
+            self.assertEqual(self.client.get('/api/ai/plan/').json(), first)
+            call.assert_not_called()
+        self.assertEqual(AiPlan.objects.count(), 1)
+
+    def test_memory_and_switches(self):
+        fact = AiMemory.objects.create(user=self.maria, text='Не ест рыбу')
+        data = self.client.get('/api/ai/memory/').json()
+        self.assertEqual(data['facts'][0]['text'], 'Не ест рыбу')
+        self.assertTrue(data['prefs']['use_diary'])
+        data = self.client.patch('/api/ai/memory/', {'use_diary': False},
+                                 format='json').json()
+        self.assertFalse(data['prefs']['use_diary'])
+        self.assertNotIn('Дневник',
+                         context.build(self.maria, date.today())['text'])
+        self.assertEqual(self.client.delete(
+            f'/api/ai/memory/{fact.id}/').status_code, 204)
+        self.assertFalse(AiMemory.objects.exists())
+
+    def test_health_answers_never_leave(self):
+        answers = {
+            'goal': 'Снизить вес',
+            'health': ['Диабет / инсулинорезистентность'],
+            'health_details': 'метформин', 'eating_disorder': 'Нет',
+            'full_name': 'Мария', 'contact': '@maria'}
+        Questionnaire.objects.create(user=self.maria, version=1,
+                                     consent_at=timezone.now(),
+                                     answers=answers)
+        brief = context.build(self.maria, coach.today_of(self.maria))
+        self.assertIn('Снизить вес', brief['text'])
+        for secret in ('Диабет', 'метформин', '@maria'):
+            self.assertNotIn(secret, brief['text'])
+        self.assertTrue(brief['careful'])
+        self.assertIn('особенности здоровья', coach.system_for(brief))
+
+    def test_parse_survives_plain_text(self):
+        self.assertEqual(coach.parse('Просто текст'),
+                         {'text': 'Просто текст'})
+        self.assertEqual(coach.parse('Вот: {"text": "ok", "chips": []}')[
+            'text'], 'ok')
+        chips = ['a', 'a', 'x' * 60, 'b', 'c', 'd']
+        self.assertEqual(coach.clean_chips(chips), ['a', 'b', 'c'])

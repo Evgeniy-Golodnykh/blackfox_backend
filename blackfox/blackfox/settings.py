@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     'django_cleanup.apps.CleanupConfig',
 
     'activity',
+    'aicoach',
     'api',
     'checkins',
     'coaching',
@@ -288,6 +289,12 @@ SPECTACULAR_SETTINGS = {
 
 # New questionnaire notification in Telegram (questionnaire/notifications.py).
 # Skipped while not set. Secrets: environment only, never in the repo.
+
+# Блэк, the AI coach (aicoach/providers.py): off while AI_PROVIDER is
+# empty; AI_BETA_USERS — usernames or e-mails, comma-separated, who see him
+# first (empty — every client).
+AI_PROVIDER = os.getenv('AI_PROVIDER', '')
+AI_BETA_USERS = os.getenv('AI_BETA_USERS', '')
 
 TELEGRAM_BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '')
 

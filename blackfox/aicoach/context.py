@@ -1,0 +1,212 @@
+"""What Блэк knows about the client, as a short Russian brief.
+
+Only numbers and plain facts go out to the AI service: the diary and the
+weight as daily figures, the check-in scores, today's workout, the goal
+and habits from the questionnaire. The health answers (diagnoses,
+medication, eating disorders) never leave the server — when any is
+marked, the brief only asks Блэк to be careful (`careful`)."""
+
+from datetime import timedelta
+
+DIARY_DAYS = 14
+WEIGHT_DAYS = 30
+CHECKIN_DAYS = 7
+# Questionnaire answers safe to share, with how to name them.
+SAFE_ANSWERS = (
+    ('goal', 'цель'),
+    ('age', 'возраст'),
+    ('height', 'рост, см'),
+    ('weight_now', 'вес в анкете, кг'),
+    ('steps_per_day', 'шагов в день'),
+    ('workouts_per_week', 'тренировок в неделю'),
+    ('meals_per_day', 'приёмов пищи'),
+    ('sleep', 'сон'),
+    ('main_obstacle', 'что мешает'),
+)
+NO_HEALTH = 'Нет'
+
+
+def num(value):
+    return f'{value:.0f}'
+
+
+def kg(value):
+    return f'{value:.1f}'.replace('.', ',')
+
+
+def first_name(user):
+    return (user.first_name or '').strip() or None
+
+
+def prefs_of(user):
+    from aicoach.models import AiPrefs
+
+    return AiPrefs.objects.get_or_create(user=user)[0]
+
+
+def latest_answers(user):
+    from questionnaire.models import Questionnaire
+
+    q = Questionnaire.objects.filter(user=user).order_by(
+        '-created_at').first()
+    return (q.answers or {}) if q else {}
+
+
+def careful(answers):
+    """A health mark or an eating disorder in the questionnaire."""
+
+    health = answers.get('health') or []
+    if isinstance(health, str):
+        health = [health]
+    marked = [h for h in health if h and h != NO_HEALTH
+              and not str(h).startswith('Нет')]
+    disorder = answers.get('eating_disorder')
+    return bool(marked) or bool(disorder and disorder != NO_HEALTH)
+
+
+def coach_line(user):
+    from coaching.access import coach_of
+
+    coach = coach_of(user)
+    if coach is None:
+        return None, 'Живого тренера у клиента пока нет.'
+    name = coach.first_name or coach.username
+    return coach, f'Живой тренер клиента — {name}; план и нормы ведёт он.'
+
+
+def plan_lines(user):
+    from training.models import Project
+
+    project = Project.objects.filter(user=user).first()
+    if project is None:
+        return ['Плана с нормами пока нет.']
+    parts = []
+    if project.target_calories:
+        parts.append(f'{project.target_calories} ккал')
+    if project.target_protein:
+        parts.append(f'белок {project.target_protein} г')
+    if project.target_fat:
+        parts.append(f'жиры {project.target_fat} г')
+    if project.target_carbohydrate:
+        parts.append(f'углеводы {project.target_carbohydrate} г')
+    lines = ['Нормы на день: ' + ', '.join(parts) + '.' if parts
+             else 'Нормы в плане не заданы.']
+    if project.start_weight and project.target_weight:
+        lines.append(f'Вес на старте {kg(project.start_weight)} кг, '
+                     f'цель {kg(project.target_weight)} кг.')
+    return lines
+
+
+def diary_lines(user, today):
+    from training.models import FoodDiary
+
+    days = list(FoodDiary.objects.filter(
+        user=user, date__gte=today - timedelta(days=DIARY_DAYS),
+        date__lte=today, calories_actual__gt=0).order_by('date'))
+    if not days:
+        return ['Дневник питания за 2 недели пустой.']
+    lines = ['Дневник (ккал / белок / жиры / углеводы, факт из нормы):']
+    for d in days:
+        label = 'сегодня, ещё не закончен' if d.date == today else (
+            d.date.strftime('%d.%m'))
+        lines.append(
+            f'- {label}: {d.calories_actual or 0}/{d.calories_target or "?"} '
+            f'ккал, белок {num(d.protein_actual or 0)}/'
+            f'{d.protein_target or "?"}, жиры {num(d.fat_actual or 0)}/'
+            f'{d.fat_target or "?"}, углеводы '
+            f'{num(d.carbohydrate_actual or 0)}/'
+            f'{d.carbohydrate_target or "?"}')
+    return lines
+
+
+def weight_lines(user, today):
+    from tgbot.digest import weights_by_date
+
+    weights = weights_by_date(user, today - timedelta(days=WEIGHT_DAYS),
+                              today)
+    if not weights:
+        return ['Взвешиваний за месяц нет.']
+    items = sorted(weights.items())
+    shown = ', '.join(f'{d.strftime("%d.%m")} {kg(w)}' for d, w in items[-10:])
+    return [f'Вес, кг: {shown}.']
+
+
+def checkin_lines(user, today):
+    from checkins.models import DailyCheckin
+
+    days = list(DailyCheckin.objects.filter(
+        user=user, date__gte=today - timedelta(days=CHECKIN_DAYS),
+        date__lte=today).order_by('date'))
+    if not days:
+        return []
+    lines = ['Самочувствие (1–5: сон, бодрость, стресс, голод):']
+    lines += [f'- {c.date.strftime("%d.%m")}: сон {c.sleep}, бодрость '
+              f'{c.wellbeing}, стресс {c.stress}, голод {c.hunger}'
+              for c in days]
+    return lines
+
+
+def workout_lines(user, today):
+    from programs.models import ProgramEnrollment
+    from programs.views import overview
+
+    lines = []
+    for enrollment in ProgramEnrollment.objects.filter(
+            user=user).select_related('program'):
+        data = overview(enrollment, today)
+        if data['current_day'] < 1 or data['current_day'] > max(
+                data['total_days'], 1):
+            continue
+        day = data['today']
+        if day is None:
+            lines.append(f'Программа «{data["title"]}»: сегодня отдых.')
+        else:
+            state = 'сделана' if day['done'] else 'ещё не сделана'
+            lines.append(f'Программа «{data["title"]}»: сегодня день '
+                         f'{day["day"]} «{day["title"]}», {state}.')
+    return lines
+
+
+def standout_lines(user, today):
+    from tgbot.situations import situations
+
+    reasons = [reason for _, reason in situations(user, today)]
+    return ['Что бросается в глаза за неделю:'] + [
+        f'- {r}' for r in reasons] if reasons else []
+
+
+def answers_lines(answers):
+    parts = [f'{label}: {answers[key]}' for key, label in SAFE_ANSWERS
+             if answers.get(key) not in (None, '', [])]
+    return ['Из анкеты — ' + '; '.join(parts) + '.'] if parts else []
+
+
+def memory_lines(user):
+    facts = list(user.ai_memory.values_list('text', flat=True))
+    if not facts:
+        return []
+    return ['Что ты помнишь о клиенте:'] + [f'- {f}' for f in facts]
+
+
+def build(user, today):
+    """{'text': the brief, 'coach': the live coach or None,
+    'careful': bool, 'name': first name or None} — `text` goes to the
+    AI service as part of the system prompt."""
+
+    prefs = prefs_of(user)
+    answers = latest_answers(user) if prefs.use_questionnaire else {}
+    coach, coach_text = coach_line(user)
+    name = first_name(user)
+    lines = [f'Сегодня {today.strftime("%d.%m.%Y")}.',
+             f'Клиента зовут {name}.' if name else 'Имя клиента неизвестно.',
+             coach_text]
+    lines += answers_lines(answers)
+    lines += plan_lines(user)
+    if prefs.use_diary:
+        lines += diary_lines(user, today) + weight_lines(user, today)
+        lines += checkin_lines(user, today) + standout_lines(user, today)
+    if prefs.use_programs:
+        lines += workout_lines(user, today)
+    lines += memory_lines(user)
+    return {'text': '\n'.join(lines), 'coach': coach, 'name': name,
+            'careful': careful(latest_answers(user))}

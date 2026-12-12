@@ -54,6 +54,7 @@ urlpatterns = [
     path('admin/analytics/', AnalyticsView.as_view(), name='admin-analytics'),
     path('admin/users/<str:username>/', AdminUserView.as_view(),
          name='admin-user'),
+    path('', include('aicoach.urls')),
     path('', include('coaching.urls')),
     path('', include('course.urls')),
     path('', include('programs.urls')),

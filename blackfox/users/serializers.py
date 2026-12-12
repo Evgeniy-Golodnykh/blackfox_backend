@@ -40,6 +40,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
     fatsecret_account = serializers.SerializerMethodField(read_only=True)
     coach_profile = CoachProfileSerializer(read_only=True)
     duties = serializers.SerializerMethodField(read_only=True)
+    ai_coach = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = User
@@ -58,7 +59,15 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'fatsecret_account',
             'coach_profile',
             'duties',
+            'ai_coach',
         )
+
+    def get_ai_coach(self, obj):
+        """Whether Блэк, the AI coach, is on for this client."""
+
+        from aicoach.coach import enabled_for
+
+        return enabled_for(obj)
 
     def get_duties(self, obj):
         """Coaches and admins: whether they lead nutrition and/or

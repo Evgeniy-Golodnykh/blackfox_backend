@@ -1,0 +1,19 @@
+from django.urls import path
+
+from aicoach.views import (
+    BlackView, FeedbackView, HandoffView, MemoryFactView, MemoryView,
+    MessagesView, PlanView,
+)
+
+urlpatterns = [
+    path('ai/', BlackView.as_view(), name='ai'),
+    path('ai/messages/', MessagesView.as_view(), name='ai-messages'),
+    path('ai/messages/<int:pk>/feedback/', FeedbackView.as_view(),
+         name='ai-feedback'),
+    path('ai/messages/<int:pk>/handoff/', HandoffView.as_view(),
+         name='ai-handoff'),
+    path('ai/plan/', PlanView.as_view(), name='ai-plan'),
+    path('ai/memory/', MemoryView.as_view(), name='ai-memory'),
+    path('ai/memory/<int:pk>/', MemoryFactView.as_view(),
+         name='ai-memory-fact'),
+]

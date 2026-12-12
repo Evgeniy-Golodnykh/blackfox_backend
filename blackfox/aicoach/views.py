@@ -1,0 +1,155 @@
+"""Блэк in the app: /api/ai/…, for clients only."""
+
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from aicoach import coach, context
+from aicoach.models import AiMemory, AiMessage
+from aicoach.providers import ProviderError
+
+off_message = 'Блэк сейчас недоступен.'
+limit_message = (f'На сегодня {coach.DAILY_LIMIT} сообщений использованы — '
+                 'продолжим завтра. План на день и подсказки работают.')
+empty_message = 'Напишите сообщение.'
+busy_message = 'Блэк задумался и не ответил. Попробуйте ещё раз.'
+no_handoff_message = 'Это сообщение тренеру не передать.'
+no_coach_message = 'У вас пока нет тренера.'
+RECENT = 30
+
+
+def unavailable():
+    return Response({'detail': off_message},
+                    status=status.HTTP_404_NOT_FOUND)
+
+
+class BlackView(APIView):
+    """GET: the conversation (Блэк writes first once a day), messages
+    left today and the week's insight."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        user = request.user
+        if not coach.enabled_for(user):
+            return unavailable()
+        try:
+            coach.ensure_opener(user)
+        except ProviderError:
+            pass
+        rows = list(AiMessage.objects.filter(user=user).order_by(
+            '-created_at', '-id')[:RECENT])[::-1]
+        return Response({
+            'messages': [coach.message_data(m) for m in rows],
+            'left': coach.left_today(user),
+            'limit': coach.DAILY_LIMIT,
+            'insight': coach.insight(user),
+            'has_coach': context.coach_line(user)[0] is not None,
+        })
+
+
+class MessagesView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request):
+        user = request.user
+        if not coach.enabled_for(user):
+            return unavailable()
+        text = str(request.data.get('text') or '').strip()
+        if not text:
+            return Response({'detail': empty_message},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            message = coach.reply(user, text)
+        except coach.LimitError:
+            return Response({'detail': limit_message, 'left': 0},
+                            status=status.HTTP_429_TOO_MANY_REQUESTS)
+        except ProviderError:
+            return Response({'detail': busy_message},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response({'message': coach.message_data(message),
+                         'left': coach.left_today(user)},
+                        status=status.HTTP_201_CREATED)
+
+
+class FeedbackView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request, pk):
+        message = get_object_or_404(AiMessage, pk=pk, user=request.user,
+                                    role=AiMessage.Role.COACH)
+        value = request.data.get('value')
+        message.feedback = value if value in (1, -1) else None
+        message.save(update_fields=['feedback'])
+        return Response({'feedback': message.feedback})
+
+
+class HandoffView(APIView):
+    """The client sends Блэк's suggested text (maybe edited) to the coach."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request, pk):
+        message = get_object_or_404(AiMessage, pk=pk, user=request.user,
+                                    role=AiMessage.Role.COACH)
+        if not message.handoff or message.handoffs.exists():
+            return Response({'detail': no_handoff_message},
+                            status=status.HTTP_400_BAD_REQUEST)
+        text = str(request.data.get('text') or message.handoff).strip()
+        if coach.send_to_coach(request.user, message, text) is None:
+            return Response({'detail': no_coach_message},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(coach.message_data(message),
+                        status=status.HTTP_201_CREATED)
+
+
+class PlanView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        if not coach.enabled_for(request.user):
+            return unavailable()
+        try:
+            return Response(coach.plan(request.user))
+        except ProviderError:
+            return Response({'detail': busy_message},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+def memory_data(user):
+    prefs = context.prefs_of(user)
+    return {
+        'facts': [{'id': f.id, 'text': f.text, 'source': f.source,
+                   'created_at': f.created_at}
+                  for f in user.ai_memory.all()],
+        'prefs': {'use_diary': prefs.use_diary,
+                  'use_programs': prefs.use_programs,
+                  'use_questionnaire': prefs.use_questionnaire},
+    }
+
+
+class MemoryView(APIView):
+    """GET: the facts and what Блэк may look at; PATCH: the switches."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        return Response(memory_data(request.user))
+
+    def patch(self, request):
+        prefs = context.prefs_of(request.user)
+        for field in ('use_diary', 'use_programs', 'use_questionnaire'):
+            if isinstance(request.data.get(field), bool):
+                setattr(prefs, field, request.data[field])
+        prefs.save()
+        return Response(memory_data(request.user))
+
+
+class MemoryFactView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def delete(self, request, pk):
+        get_object_or_404(AiMemory, pk=pk, user=request.user).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

@@ -1,0 +1,276 @@
+"""Блэк's work: the day's opener, answers, the day's plan, what he
+remembers and the questions he hands to the live coach.
+
+The AI service answers in JSON (see SYSTEM); anything else is taken as
+plain text, so a sloppy answer still reads well."""
+
+import json
+import re
+
+from django.db import transaction
+from django.utils import timezone
+
+from aicoach import context, providers
+from aicoach.models import AiHandoff, AiMemory, AiMessage, AiPlan
+
+# Client messages a day.
+DAILY_LIMIT = 10
+HISTORY = 20
+MEMORY_LIMIT = 30
+CHIPS = 3
+CHIP_LENGTH = 40
+
+SYSTEM = """Ты — Блэк, AI-коуч по питанию в приложении BFN (Black Fox
+Nutrition). Говоришь по-русски, на «вы», тепло и коротко: 2–5
+предложений, без воды и без канцелярита. Опирайся только на цифры
+клиента ниже; не выдумывай данные. Числа и главное выделяй **жирным**.
+
+Правила:
+- Ты помощник живого тренера, а не замена ему. Нормы калорий и БЖУ,
+план, цель и программу меняет только тренер. Если клиент просит их
+изменить или вопрос требует решения тренера — дай безопасный совет на
+сегодня и предложи передать вопрос тренеру (поле handoff: 1–2
+предложения от лица клиента с его цифрами).
+- Если тренера нет, handoff не предлагай.
+- Вопросы о болезнях, лекарствах, симптомах, беременности — не
+советуй, мягко отправь к врачу.
+- Не советуй голодание, жёсткие ограничения, дефицит больше 20% и
+снижение веса быстрее 1% в неделю.
+{careful}
+Ответ — строго JSON без пояснений:
+{{"text": "ответ", "chips": ["до 3 коротких ответов клиента, до 40
+знаков"], "remember": ["новые устойчивые факты о клиенте, если он их
+сообщил: предпочтения, режим, ограничения; иначе пусто"], "handoff":
+"текст тренеру или null"}}
+
+Данные клиента:
+{brief}"""
+
+CAREFUL = """- У клиента есть особенности здоровья или пищевого поведения.
+Не обсуждай дефицит, «срывы» и ограничения, не хвали за недоедание;
+поддерживай регулярное питание и чаще предлагай обсудить план с
+тренером."""
+
+OPENER = """Напиши первое сообщение дня, как будто ты сам заметил
+главное: одна фраза-приветствие по имени, затем 1–2 факта из вчерашних
+цифр (что хорошо и что подтянуть) и один вопрос клиенту. chips —
+варианты ответа на этот вопрос."""
+
+PLAN = """PLAN. Составь «План на день». Строго JSON:
+{{"greeting": "приветствие по имени", "yesterday": "1–2 предложения об
+итогах вчера с цифрами", "workout": "совет к сегодняшней тренировке или
+null", "todo": ["2–3 конкретных пункта на сегодня"], "question":
+"короткий вопрос клиенту", "chips": ["до 3 ответов"]}}
+
+Данные клиента:
+{brief}
+{careful}"""
+
+
+class LimitError(Exception):
+    """The day's messages are used up."""
+
+
+def enabled_for(user):
+    from django.conf import settings
+
+    if not providers.name() or user.role != 'user':
+        return False
+    beta = [u.strip().lower() for u in getattr(
+        settings, 'AI_BETA_USERS', '').split(',') if u.strip()]
+    return (not beta or user.username.lower() in beta
+            or (user.email or '').lower() in beta)
+
+
+def today_of(user):
+    from course.progress import local_today
+
+    return local_today(user)
+
+
+def day_start(user):
+    from course.progress import zone_of
+
+    now = timezone.now().astimezone(zone_of(user))
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def left_today(user):
+    used = AiMessage.objects.filter(
+        user=user, role=AiMessage.Role.USER,
+        created_at__gte=day_start(user)).count()
+    return max(DAILY_LIMIT - used, 0)
+
+
+def parse(raw):
+    """The service's answer → dict; a plain-text answer becomes the text."""
+
+    raw = (raw or '').strip()
+    match = re.search(r'\{.*\}', raw, re.S)
+    if match:
+        try:
+            data = json.loads(match.group(0))
+            if isinstance(data, dict):
+                return data
+        except ValueError:
+            pass
+    return {'text': raw}
+
+
+def clean_chips(chips):
+    out = []
+    for chip in chips if isinstance(chips, list) else []:
+        chip = str(chip).strip()
+        if chip and len(chip) <= CHIP_LENGTH and chip not in out:
+            out.append(chip)
+    return out[:CHIPS]
+
+
+def system_for(brief, template=SYSTEM):
+    return template.format(brief=brief['text'],
+                           careful=CAREFUL if brief['careful'] else '')
+
+
+def history(user):
+    rows = list(AiMessage.objects.filter(user=user).order_by(
+        '-created_at', '-id')[:HISTORY])[::-1]
+    return [{'role': 'user' if m.role == AiMessage.Role.USER
+             else 'assistant', 'content': m.text} for m in rows]
+
+
+def remember(user, facts):
+    if not isinstance(facts, list):
+        return
+    known = {t.lower()
+             for t in user.ai_memory.values_list('text', flat=True)}
+    for fact in facts:
+        fact = str(fact).strip()[:200]
+        if not fact or fact.lower() in known:
+            continue
+        if user.ai_memory.count() >= MEMORY_LIMIT:
+            user.ai_memory.order_by('created_at').filter(
+                source=AiMemory.Source.CHAT).first().delete()
+        AiMemory.objects.create(user=user, text=fact)
+        known.add(fact.lower())
+
+
+def coach_message(user, data, brief, opener=False):
+    handoff = data.get('handoff') if brief['coach'] else None
+    return AiMessage.objects.create(
+        user=user, role=AiMessage.Role.COACH,
+        text=str(data.get('text') or '').strip()[:4000] or 'Секунду, '
+        'не расслышал. Повторите, пожалуйста?',
+        chips=clean_chips(data.get('chips')),
+        handoff=str(handoff).strip()[:600] if handoff else '',
+        opener=opener)
+
+
+def ensure_opener(user):
+    """Блэк writes first once a day, when the client opens him."""
+
+    if AiMessage.objects.filter(user=user, opener=True,
+                                created_at__gte=day_start(user)).exists():
+        return None
+    brief = context.build(user, today_of(user))
+    raw = providers.get().complete(system_for(brief) + '\n\n' + OPENER,
+                                   history(user)[-6:], brief)
+    return coach_message(user, parse(raw), brief, opener=True)
+
+
+def reply(user, text):
+    if left_today(user) <= 0:
+        raise LimitError
+    text = str(text).strip()[:1000]
+    AiMessage.objects.create(user=user, role=AiMessage.Role.USER, text=text)
+    brief = context.build(user, today_of(user))
+    raw = providers.get().complete(system_for(brief), history(user), brief)
+    data = parse(raw)
+    with transaction.atomic():
+        remember(user, data.get('remember'))
+        return coach_message(user, data, brief)
+
+
+def plan(user):
+    today = today_of(user)
+    kept = AiPlan.objects.filter(user=user, date=today).first()
+    if kept:
+        return kept.data
+    brief = context.build(user, today)
+    raw = providers.get().complete(system_for(brief, PLAN), [], brief)
+    data = parse(raw)
+    data = {
+        'greeting': str(data.get('greeting') or 'Доброе утро 👋')[:120],
+        'yesterday': str(data.get('yesterday') or data.get('text') or '')[
+            :600],
+        'workout': str(data['workout'])[:300] if data.get('workout') else None,
+        'todo': [str(t)[:200] for t in data.get('todo') or []][:3]
+        if isinstance(data.get('todo'), list) else [],
+        'question': str(data.get('question') or '')[:120],
+        'chips': clean_chips(data.get('chips')),
+    }
+    AiPlan.objects.get_or_create(user=user, date=today,
+                                 defaults={'data': data})
+    return data
+
+
+def insight(user):
+    """«Блэк заметил»: the week's most important point — by rules, no AI."""
+
+    from tgbot.situations import situations
+
+    found = situations(user, today_of(user))
+    if not found:
+        return None
+    topic, reason = found[0]
+    titles = {
+        'protein': 'Белка меньше нормы',
+        'calories': 'Калорий больше нормы',
+        'carbs': 'Много сахара',
+        'fiber': 'Мало клетчатки',
+        'weight': 'Скачок на весах',
+        'plateau': 'Вес стоит',
+        'sleep': 'Плохой сон',
+        'habits': 'Высокий стресс',
+        'counting': 'Дневник заполнен не каждый день',
+    }
+    asks = {
+        'protein': 'Чем добрать белок?',
+        'calories': 'Как уложиться в норму?',
+        'weight': 'Почему скачет вес?',
+        'plateau': 'Почему стоит вес?',
+        'sleep': 'Как наладить сон?',
+    }
+    return {'topic': topic, 'title': titles.get(topic, 'Блэк заметил'),
+            'text': reason, 'ask': asks.get(topic, 'Что с этим делать?')}
+
+
+def send_to_coach(user, message, text):
+    """The client sends the handoff (edited or not) to the live coach."""
+
+    from coaching.access import coach_of
+    from coaching.friends import short_name
+    from tgbot import onboarding
+
+    coach = coach_of(user)
+    if coach is None:
+        return None
+    text = str(text).strip()[:600]
+
+    def build(_coach):
+        return (
+            f'Вопрос от клиента {short_name(user)} через Блэка:\n\n'
+            f'«{text}»',
+            onboarding.keyboard([onboarding.web_app(
+                'Открыть клиента', f'/clients/{user.username}')]),
+        )
+
+    onboarding.send_later(coach, build)
+    return AiHandoff.objects.create(user=user, coach=coach, message=message,
+                                    text=text)
+
+
+def message_data(m):
+    return {'id': m.id, 'role': m.role, 'text': m.text, 'chips': m.chips,
+            'handoff': m.handoff or None,
+            'handed': m.handoffs.exists() if m.handoff else False,
+            'feedback': m.feedback, 'created_at': m.created_at}
