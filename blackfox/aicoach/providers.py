@@ -116,6 +116,15 @@ class FakeProvider:
         }
 
 
+HINTS = {
+    'invalid_api_key': 'Ключ не принят — проверьте секрет OPENAI_API_KEY.',
+    'insufficient_quota': 'На балансе OpenAI нет денег (Billing) или '
+                          'исчерпан месячный лимит ключа.',
+    'model_not_found': 'Модель недоступна этому ключу или проекту.',
+    'rate_limit_exceeded': 'Слишком много запросов сразу — подождать.',
+}
+
+
 class OpenAIProvider:
     """OpenAI's Chat Completions, answering in JSON. Only the system
     prompt (with the brief) and the conversation go out — never the
@@ -141,23 +150,22 @@ class OpenAIProvider:
         reasoning = getattr(settings, 'AI_REASONING', '')
         if reasoning and reasoning != 'none':
             body['reasoning_effort'] = reasoning
-        try:
-            response = requests.post(
-                f'{base}/chat/completions', json=body, timeout=self.TIMEOUT,
-                headers={'Authorization': f'Bearer {settings.AI_API_KEY}'})
-        except requests.RequestException as error:
-            logger.warning('Блэк: OpenAI unreachable: %s',
-                           type(error).__name__)
-            raise ProviderError('Сервис ИИ недоступен.') from error
+        response = self.post(base, body)
+        error = self.error_of(response)
+        if error and error.get('param') == 'reasoning_effort':
+            # A model without this setting: ask again without it.
+            body.pop('reasoning_effort', None)
+            response = self.post(base, body)
+            error = self.error_of(response)
         if response.status_code != 200:
-            # The status and the error's code only: the body may echo the
-            # request back.
-            try:
-                code = response.json().get('error', {}).get('code')
-            except ValueError:
-                code = None
-            logger.warning('Блэк: OpenAI answered %s (%s)',
-                           response.status_code, code)
+            code = (error or {}).get('code') or (error or {}).get('type')
+            # The admins see why (to the Telegram alerts); never the body,
+            # which may echo the request back.
+            logger.error('Блэк: OpenAI отказал — %s %s%s. %s',
+                         response.status_code, code or '',
+                         f" ({error['param']})"
+                         if (error or {}).get('param') else '',
+                         HINTS.get(code, ''))
             raise ProviderError('Сервис ИИ не ответил.')
         try:
             data = response.json()
@@ -170,3 +178,25 @@ class OpenAIProvider:
         if not text.strip():
             raise ProviderError('Пустой ответ сервиса ИИ.')
         return text
+
+    def post(self, base, body):
+        try:
+            return requests.post(
+                f'{base}/chat/completions', json=body, timeout=self.TIMEOUT,
+                headers={'Authorization': f'Bearer {settings.AI_API_KEY}'})
+        except requests.RequestException as error:
+            logger.error('Блэк: OpenAI недоступен — %s',
+                         type(error).__name__)
+            raise ProviderError('Сервис ИИ недоступен.') from error
+
+    @staticmethod
+    def error_of(response):
+        """OpenAI's {'code', 'type', 'param'} of a failed call, or None."""
+
+        if response.status_code == 200:
+            return None
+        try:
+            error = response.json().get('error') or {}
+        except (ValueError, AttributeError):
+            return {}
+        return {k: error.get(k) for k in ('code', 'type', 'param')}

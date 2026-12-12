@@ -287,3 +287,30 @@ class ReasoningTests(APITestCase):
         post.return_value = openai_answer('{"text": "ok"}')
         OpenAIProvider().complete('JSON', [])
         self.assertNotIn('reasoning_effort', post.call_args.kwargs['json'])
+
+
+class ProviderErrorTests(APITestCase):
+    @override_settings(AI_API_KEY='sk-test', AI_REASONING='minimal')
+    @mock.patch('aicoach.providers.requests.post')
+    def test_retries_without_reasoning(self, post):
+        refused = mock.Mock(status_code=400)
+        refused.json.return_value = {'error': {
+            'code': 'unsupported_value', 'param': 'reasoning_effort'}}
+        post.side_effect = [refused, openai_answer('{"text": "ok"}')]
+        self.assertEqual(OpenAIProvider().complete('JSON', []),
+                         '{"text": "ok"}')
+        self.assertNotIn('reasoning_effort',
+                         post.call_args_list[1].kwargs['json'])
+
+    @override_settings(AI_API_KEY='sk-test')
+    @mock.patch('aicoach.providers.requests.post')
+    def test_reason_is_logged_for_admins(self, post):
+        refused = mock.Mock(status_code=429)
+        refused.json.return_value = {'error': {
+            'code': 'insufficient_quota', 'type': 'insufficient_quota'}}
+        post.return_value = refused
+        with self.assertLogs('aicoach.providers', 'ERROR') as logs:
+            with self.assertRaises(ProviderError):
+                OpenAIProvider().complete('JSON', [])
+        self.assertIn('insufficient_quota', logs.output[0])
+        self.assertIn('Billing', logs.output[0])
