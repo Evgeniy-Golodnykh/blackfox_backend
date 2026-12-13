@@ -124,11 +124,38 @@ def ends_on(enrollment):
     return day_date(enrollment, weeks * 7) if weeks else None
 
 
+def personal_of(program):
+    """The coach's program for one client (None for the shop's)."""
+
+    from programs.models import PersonalProgram
+
+    try:
+        return program.personal
+    except PersonalProgram.DoesNotExist:
+        return None
+
+
+def last_open_day(personal, enrollment, today):
+    """The last day of a personal program the client sees: today's, or
+    the whole calendar week's (to Sunday) — up to the pause."""
+
+    until = today
+    if personal.opens == personal.Opens.WEEK:
+        until = today + timedelta(days=6 - today.weekday())
+    if (personal.status == personal.Status.PAUSED and personal.paused_on
+            and personal.paused_on <= until):
+        until = personal.paused_on - timedelta(days=1)
+    return day_number(enrollment, until)
+
+
 def is_free(program):
-    """Price 0 ₽: the whole program is free (no price — «Цена скоро»)."""
+    """Price 0 ₽: the whole program is free (no price — «Цена скоро»).
+    A personal program: nothing to pay in the app."""
 
     from programs.models import ProgramPrice
 
+    if personal_of(program) is not None:
+        return True
     try:
         return program.price.rubles == 0
     except ProgramPrice.DoesNotExist:
@@ -161,7 +188,19 @@ def full_access_until(enrollment, today):
 
 def day_state(day, enrollment, today):
     """'open', 'later' (its date hasn't come), 'before' (before the client
-    joined) or 'paywall'."""
+    joined) or 'paywall'. A personal program: 'open', 'later', 'paused'
+    (the coach stopped it) or 'closed' (the coach closed access)."""
+
+    personal = personal_of(enrollment.program)
+    if personal is not None:
+        if personal.status == personal.Status.CLOSED:
+            return 'closed'
+        if day < 1:
+            return 'before'
+        if day <= last_open_day(personal, enrollment, today):
+            return 'open'
+        return ('paused' if personal.status == personal.Status.PAUSED
+                else 'later')
 
     if day > current_day(enrollment, today):
         return 'later'

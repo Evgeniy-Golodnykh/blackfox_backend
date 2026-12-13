@@ -1,0 +1,224 @@
+from contextlib import ExitStack
+from datetime import timedelta
+from unittest import mock
+
+from rest_framework.test import APITestCase
+
+from programs.models import (
+    PersonalProgram, ProgramDay, WorkoutComment,
+)
+from programs.personal import alert_personal_gaps
+from programs.tests import START, User, make
+
+URL = '/api/coach/personal/'
+
+
+def coach(name):
+    user = make(name)
+    user.role = User.Roles.COACH
+    user.save()
+    return user
+
+
+class PersonalProgramTests(APITestCase):
+    """A coach writes a program for one client: open at once, no paying,
+    not in the shop; they talk under each workout."""
+
+    def setUp(self):
+        self.fox = coach('fox')
+        self.wolf = coach('wolf')
+        self.anna = make('anna')  # START is a Monday
+        self.today = START + timedelta(days=2)  # Wednesday, day 3
+        self.stack = ExitStack()
+        for where in ('programs.views.local_today',
+                      'programs.personal.local_today'):
+            self.stack.enter_context(
+                mock.patch(where, side_effect=lambda user: self.today))
+        self.send = self.stack.enter_context(
+            mock.patch('programs.personal.send_in_background'))
+        self.addCleanup(self.stack.close)
+
+    def as_(self, user):
+        self.client.force_authenticate(user)
+
+    def create(self, **extra):
+        self.as_(self.fox)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(URL, {
+                'email': 'ANNA@example.com', 'title': 'Сила',
+                'starts_on': START.isoformat(), **extra}, format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        return response.json()
+
+    def write_days(self, slug, *days):
+        self.as_(self.fox)
+        for day in days:
+            response = self.client.post(
+                f'/api/admin/programs/{slug}/days/',
+                {'day': day, 'title': f'День {day}', 'base': 'Присед 5×5'},
+                format='json')
+            self.assertEqual(response.status_code, 201, response.content)
+
+    def states(self, slug):
+        self.as_(self.anna)
+        data = self.client.get(f'/api/programs/{slug}/').json()
+        return {d['day']: d['state'] for d in data['days']}
+
+    def test_a_coach_makes_one_for_a_client_by_email(self):
+        data = self.create()
+        self.assertEqual(data['client']['username'], 'anna')
+        self.assertEqual(data['status'], 'active')
+        self.assertEqual(self.send.call_args.args[0], self.anna)
+        self.assertIn('Сила', self.send.call_args.args[1])
+        # Not twice, not to another coach or a stranger's e-mail.
+        self.as_(self.fox)
+        self.assertEqual(self.client.post(URL, {'email': 'anna@example.com'},
+                                          format='json').status_code, 400)
+        self.assertEqual(self.client.post(URL, {'email': 'wolf@example.com'},
+                                          format='json').status_code, 400)
+        self.assertEqual(self.client.post(URL, {'email': 'x@example.com'},
+                                          format='json').status_code, 400)
+        # By id — only someone the coach already works with.
+        self.as_(self.wolf)
+        self.assertEqual(self.client.post(URL, {'client_id': self.anna.pk},
+                                          format='json').status_code, 400)
+        # Another coach may lead her training too.
+        self.assertEqual(self.client.post(URL, {'email': 'anna@example.com'},
+                                          format='json').status_code, 201)
+
+    def test_kept_off_the_shelf_and_the_coachs_programs(self):
+        slug = self.create()['slug']
+        self.as_(self.anna)
+        shelf = [p['program'] for p in self.client.get(
+            '/api/programs/catalog/').json()]
+        self.assertNotIn(slug, shelf)
+        self.as_(self.fox)
+        self.assertEqual(self.client.get('/api/staff/programs/').json(), [])
+        self.assertEqual(self.client.get('/api/admin/programs/').json(), [])
+        self.assertEqual([p['slug'] for p in self.client.get(URL).json()],
+                         [slug])
+        self.as_(self.wolf)
+        self.assertEqual(self.client.get(f'{URL}{slug}/').status_code, 404)
+
+    def test_day_by_day_or_the_whole_week(self):
+        slug = self.create()['slug']
+        self.write_days(slug, 1, 3, 5, 8)
+        self.assertEqual(self.states(slug),
+                         {1: 'open', 3: 'open', 5: 'later', 8: 'later'})
+        self.as_(self.anna)
+        mine = self.client.get('/api/programs/').json()[0]
+        self.assertTrue(mine['paid'])
+        self.assertEqual(mine['personal']['coach'], 'fox')
+        self.assertEqual(self.client.get(
+            f'/api/programs/{slug}/days/5/').status_code, 403)
+        self.as_(self.fox)
+        self.client.patch(f'{URL}{slug}/', {'opens': 'week'}, format='json')
+        # To Sunday (day 7), not the next week.
+        self.assertEqual(self.states(slug),
+                         {1: 'open', 3: 'open', 5: 'open', 8: 'later'})
+        day = self.client.get(f'/api/programs/{slug}/days/5/').json()
+        self.assertTrue(day['single'])
+
+    def test_pause_and_close(self):
+        slug = self.create(opens='week')['slug']
+        self.write_days(slug, 3, 4)
+        self.as_(self.fox)
+        with self.captureOnCommitCallbacks(execute=True):
+            data = self.client.patch(f'{URL}{slug}/', {'status': 'paused'},
+                                     format='json').json()
+        self.assertEqual(data['paused_on'],
+                         (self.today + timedelta(days=1)).isoformat())
+        self.assertIn('паузу', self.send.call_args.args[1])
+        # Today's stays open; nothing new from tomorrow.
+        self.assertEqual(self.states(slug), {3: 'open', 4: 'paused'})
+        self.as_(self.fox)
+        self.client.patch(f'{URL}{slug}/', {'status': 'closed'},
+                          format='json')
+        self.as_(self.anna)
+        self.assertEqual(self.client.get('/api/programs/').json(), [])
+        response = self.client.get(f'/api/programs/{slug}/days/3/')
+        self.assertEqual(response.json()['state'], 'closed')
+        self.as_(self.fox)
+        self.client.patch(f'{URL}{slug}/', {'status': 'active'},
+                          format='json')
+        self.assertEqual(self.states(slug), {3: 'open', 4: 'open'})
+
+    def test_moving_the_start(self):
+        slug = self.create()['slug']
+        self.write_days(slug, 1)
+        self.as_(self.fox)
+        later = (self.today + timedelta(days=7)).isoformat()
+        data = self.client.patch(f'{URL}{slug}/', {'starts_on': later},
+                                 format='json').json()
+        self.assertEqual(data['days'][0]['date'], later)
+        self.assertEqual(self.states(slug), {1: 'later'})
+
+    def test_the_talk_under_a_workout(self):
+        slug = self.create()['slug']
+        self.write_days(slug, 3, 5)
+        path = f'/api/programs/{slug}/days/3/comments/'
+        self.as_(self.anna)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(path, {'text': 'Тяжело на 5-м'},
+                                        format='json')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self.send.call_args.args[0], self.fox)
+        self.assertEqual(self.client.post(path, {'text': ' '},
+                                          format='json').status_code, 400)
+        # Not on a day that isn't open, not by a stranger.
+        self.assertEqual(self.client.post(
+            f'/api/programs/{slug}/days/5/comments/', {'text': 'x'},
+            format='json').status_code, 403)
+        self.as_(self.wolf)
+        self.assertEqual(self.client.get(path).status_code, 403)
+        # The coach sees it unread, opens it, answers.
+        self.as_(self.fox)
+        self.assertEqual(self.client.get(f'{URL}{slug}/').json()['unread'],
+                         1)
+        talk = self.client.get(path).json()
+        self.assertEqual([(c['text'], c['role']) for c in talk],
+                         [('Тяжело на 5-м', 'client')])
+        self.assertEqual(self.client.get(f'{URL}{slug}/').json()['unread'],
+                         0)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(path, {'text': 'Сбавь вес на 5 кг'},
+                             format='json')
+        self.assertEqual(self.send.call_args.args[0], self.anna)
+        self.assertIn('/days/3', self.send.call_args.args[2][1])
+        self.as_(self.anna)
+        mine = self.client.get('/api/programs/').json()[0]
+        self.assertEqual(mine['personal']['unread'], 1)
+        self.assertEqual(self.client.get(
+            f'/api/programs/{slug}/days/3/').json()['comments'], 2)
+
+    def test_no_comments_on_shop_programs(self):
+        self.as_(self.anna)
+        self.assertEqual(self.client.get(
+            '/api/programs/hyrox/days/1/comments/').status_code, 404)
+
+    def test_the_coach_hears_when_days_run_out(self):
+        slug = self.create()['slug']
+        self.send.reset_mock()
+        self.send.return_value = True
+        self.assertEqual(alert_personal_gaps(self.today), 1)
+        self.assertIn('ещё нет тренировок', self.send.call_args.args[1])
+        self.assertEqual(alert_personal_gaps(self.today), 0)  # once a day
+        self.write_days(slug, 10)
+        self.assertEqual(alert_personal_gaps(
+            self.today + timedelta(days=1)), 0)
+        PersonalProgram.objects.update(status='paused')
+        self.assertEqual(alert_personal_gaps(
+            self.today + timedelta(days=9)), 0)
+
+    def test_the_morning_message(self):
+        from programs.bot import workout_message
+
+        slug = self.create()['slug']
+        self.write_days(slug, 3)
+        message = workout_message(self.anna, self.today)
+        self.assertIn('от вашего тренера', message.text)
+        self.assertEqual(message.button[1],
+                         f'/more/online-programs/personal/{slug}/days/3')
+        self.assertEqual(WorkoutComment.objects.count(), 0)
+        self.assertEqual(ProgramDay.objects.filter(
+            program__slug=slug).count(), 1)

@@ -11,6 +11,7 @@ def housekeeping_jobs():
     from coaching.comments import purge_old
     from coaching.notices import announce_new_clients
     from programs.alerts import alert_schedule_gaps
+    from programs.personal import alert_personal_gaps
     from questionnaire.flow import remind_admin
 
     return (
@@ -22,6 +23,8 @@ def housekeeping_jobs():
         ('new clients announced', announce_new_clients),
         # Calendar programs about to run out of written workouts.
         ('program gaps alerted', alert_schedule_gaps),
+        # Personal programs: the coach, when written days run out.
+        ('personal gaps alerted', alert_personal_gaps),
     )
 
 

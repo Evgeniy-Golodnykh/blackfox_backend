@@ -120,9 +120,17 @@ def schedule_for(program):
 
 
 def program_data(program, today=None):
+    from programs.access import personal_of
+
     schedule = schedule_for(program)
     calendar = schedule.mode == ProgramSchedule.Mode.CALENDAR
     starts = schedule.starts_on if calendar else None
+    personal = personal_of(program)
+    if personal is not None:
+        # Day 1 is the client's start: the editor shows real dates.
+        starts = ProgramEnrollment.objects.filter(
+            program=program, user=personal.client).values_list(
+            'started_on', flat=True).first()
     days = list(program.days.all())
 
     def when(day):
@@ -140,7 +148,11 @@ def program_data(program, today=None):
         'sport': info.sport if info else None,
         **{f: getattr(info, f) if info else None for f in INFO_FIELDS},
         'mode': schedule.mode,
-        'starts_on': schedule.starts_on,
+        'starts_on': starts if personal else schedule.starts_on,
+        # A coach's program for one client (one version a day, no shop).
+        'personal': ({'client': personal.client.get_full_name()
+                      or personal.client.username}
+                     if personal else None),
         # Calendar: the program's day number today and the last date with
         # a workout written.
         'today_day': ((date.today() - starts).days + 1) if starts else None,

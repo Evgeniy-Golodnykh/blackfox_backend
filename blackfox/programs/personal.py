@@ -1,0 +1,475 @@
+"""A coach's personal program for one client: the coach writes it a week
+or two ahead, the client sees it at once (day by day, or the whole
+week), and under each workout they talk. Any coach may lead one; the
+client is one of the coach's own, or found by e-mail. The coach sees
+only this program of the client: its days, diary and comments — not the
+client's food or weight (unless they also lead the client's nutrition)."""
+
+import logging
+import secrets
+import threading
+from datetime import date, timedelta
+
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.db.models import Count, Max, Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from api.permissions import IsAdminOrCoach
+from course.progress import local_today
+from programs.access import (
+    current_day, day_date, day_number, day_state, last_open_day,
+    personal_of,
+)
+from programs.models import (
+    PersonalProgram, ProgramAuthor, ProgramDay, ProgramEnrollment,
+    ProgramSchedule, TrainingProgram, WorkoutComment, WorkoutLog,
+)
+
+User = get_user_model()
+logger = logging.getLogger(__name__)
+
+DEFAULT_TITLE = 'Персональная программа'
+START_RANGE_DAYS = 120
+# The coach hears once a day when fewer written days than this are left.
+ALERT_DAYS = 3
+
+no_client_message = 'Укажите клиента или его e-mail.'
+not_found_message = ('Пользователь с таким e-mail не найден. Попросите '
+                     'клиента зарегистрироваться в приложении.')
+not_client_message = 'Программу можно составить только клиенту.'
+exists_message = 'У этого клиента уже есть ваша персональная программа.'
+bad_start_message = (f'Дата старта — не раньше чем {START_RANGE_DAYS} дней '
+                     f'назад и не позже чем через {START_RANGE_DAYS}.')
+empty_message = 'Напишите комментарий.'
+not_personal_message = 'Комментарии есть только у персональных программ.'
+not_yours_message = 'Это не ваша программа.'
+
+
+def name_of(user):
+    full = ' '.join(p for p in (user.first_name, user.last_name) if p)
+    return full or user.username
+
+
+def person_card(user, request):
+    return {
+        'id': user.pk,
+        'username': user.username,
+        'name': name_of(user),
+        'image': (request.build_absolute_uri(user.image.url)
+                  if getattr(user, 'image', None) else None),
+    }
+
+
+def path_of(program, day=None):
+    """The way into the program in the app («personal» stands for the
+    shop's direction in the route)."""
+
+    base = f'/more/online-programs/personal/{program.slug}'
+    return f'{base}/days/{day}' if day else f'{base}/days'
+
+
+def coach_path(program):
+    return f'/clients/training/{program.slug}'
+
+
+def send_in_background(user, text, button):
+    """A bot message to one person, without making the request wait."""
+
+    from tgbot.models import TelegramAccount
+    from tgbot.telegram_api import send_message
+
+    chat = (TelegramAccount.objects.filter(user=user, user__is_active=True,
+                                           can_write=True)
+            .values_list('telegram_id', flat=True).first())
+    if not chat:
+        return False
+
+    def send():
+        try:
+            send_message(chat, text, button=button)
+        except Exception as err:
+            logger.warning('Personal program message failed: %s',
+                           type(err).__name__)
+
+    threading.Thread(target=send, daemon=True).start()
+    return True
+
+
+def parse_date(raw, today):
+    if not raw:
+        return today
+    try:
+        chosen = date.fromisoformat(str(raw))
+    except ValueError:
+        return None
+    if abs((chosen - today).days) > START_RANGE_DAYS:
+        return None
+    return chosen
+
+
+def enrollment_for(personal):
+    return ProgramEnrollment.objects.get(user=personal.client,
+                                         program=personal.program)
+
+
+def unread_for(viewer, programs):
+    """{program id: comments the viewer hasn't read} in these programs."""
+
+    return dict(WorkoutComment.objects.filter(
+        day__program__in=programs, read_at__isnull=True,
+    ).exclude(author=viewer).values('day__program').annotate(
+        n=Count('id')).values_list('day__program', 'n'))
+
+
+def summary(personal, request, today, unread=None):
+    """A row of the coach's list."""
+
+    program = personal.program
+    enrollment = enrollment_for(personal)
+    last_day = program.days.aggregate(last=Max('day'))['last']
+    last_done = (WorkoutLog.objects.filter(user=personal.client,
+                                           day__program=program)
+                 .aggregate(last=Max('done_on'))['last'])
+    return {
+        'slug': program.slug,
+        'title': program.title,
+        'client': person_card(personal.client, request),
+        'status': personal.status,
+        'opens': personal.opens,
+        'starts_on': enrollment.started_on,
+        'current_day': current_day(enrollment, today),
+        # The date of the last written workout (None — nothing yet).
+        'written_until': (day_date(enrollment, last_day)
+                          if last_day else None),
+        'last_done': last_done,
+        'unread': (unread or {}).get(program.pk, 0),
+    }
+
+
+def detail(personal, request, today):
+    """The coach's page: every day with the client's entry and the talk."""
+
+    program = personal.program
+    enrollment = enrollment_for(personal)
+    logs = {log.day_id: log for log in WorkoutLog.objects.filter(
+        user=personal.client, day__program=program)}
+    counts = {row['day']: row for row in WorkoutComment.objects.filter(
+        day__program=program).values('day').annotate(
+        total=Count('id'),
+        unread=Count('id', filter=Q(read_at__isnull=True)
+                     & ~Q(author=request.user)))}
+    data = summary(personal, request, today,
+                   unread_for(request.user, [program]))
+    data.update({
+        'paused_on': personal.paused_on,
+        # The last date the client sees today (None — closed).
+        'open_until': (None if personal.status == personal.Status.CLOSED
+                       else day_date(enrollment, last_open_day(
+                           personal, enrollment, today))),
+        'days': [{
+            'day': d.day,
+            'date': day_date(enrollment, d.day),
+            'title': d.title,
+            'state': day_state(d.day, enrollment, today),
+            'log': ({'done_on': logs[d.pk].done_on,
+                     'result': logs[d.pk].result,
+                     'feel': logs[d.pk].feel,
+                     'note': logs[d.pk].note} if d.pk in logs else None),
+            'comments': counts.get(d.pk, {}).get('total', 0),
+            'unread': counts.get(d.pk, {}).get('unread', 0),
+        } for d in program.days.all()],
+    })
+    return data
+
+
+def find_client(request):
+    """(client, None) or (None, error Response)."""
+
+    raw_id = request.data.get('client_id')
+    email = str(request.data.get('email') or '').strip()
+    if raw_id:
+        client = User.objects.filter(pk=raw_id).first()
+    elif email:
+        client = User.objects.filter(email__iexact=email).first()
+    else:
+        return None, Response({'client': [no_client_message]},
+                              status=status.HTTP_400_BAD_REQUEST)
+    if client is None or not client.is_active:
+        return None, Response({'email': [not_found_message]},
+                              status=status.HTTP_400_BAD_REQUEST)
+    if client.role != 'user' or client.pk == request.user.pk:
+        return None, Response({'email': [not_client_message]},
+                              status=status.HTTP_400_BAD_REQUEST)
+    if raw_id and not email:
+        # By id — only someone the coach already works with.
+        from coaching.access import can_view
+
+        if not can_view(request.user, client):
+            return None, Response({'email': [not_found_message]},
+                                  status=status.HTTP_400_BAD_REQUEST)
+    return client, None
+
+
+def led_by(user):
+    rows = PersonalProgram.objects.select_related('program', 'client',
+                                                  'coach')
+    return rows if user.is_admin else rows.filter(coach=user)
+
+
+class PersonalProgramsView(APIView):
+    """GET /api/coach/personal/ — the coach's personal programs.
+    POST {"client_id" | "email", "title", "starts_on", "opens"} — a new
+    one for a client (of the coach's, or found by e-mail); the client
+    hears about it in the bot."""
+
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    def get(self, request):
+        today = local_today(request.user)
+        rows = list(led_by(request.user).filter(coach=request.user))
+        unread = unread_for(request.user, [p.program for p in rows])
+        return Response([summary(p, request, today, unread) for p in rows])
+
+    def post(self, request):
+        client, error = find_client(request)
+        if error:
+            return error
+        today = local_today(request.user)
+        start = parse_date(request.data.get('starts_on'), today)
+        if start is None:
+            return Response({'starts_on': [bad_start_message]},
+                            status=status.HTTP_400_BAD_REQUEST)
+        opens = request.data.get('opens') or PersonalProgram.Opens.DAY
+        if opens not in PersonalProgram.Opens.values:
+            return Response({'opens': ['day или week.']},
+                            status=status.HTTP_400_BAD_REQUEST)
+        title = (str(request.data.get('title') or '').strip()[:120]
+                 or DEFAULT_TITLE)
+        if PersonalProgram.objects.filter(coach=request.user,
+                                          client=client).exists():
+            return Response({'email': [exists_message]},
+                            status=status.HTTP_400_BAD_REQUEST)
+        with transaction.atomic():
+            program = TrainingProgram.objects.create(
+                slug=f'p-{secrets.token_hex(5)}', title=title,
+                is_published=False)
+            ProgramSchedule.objects.create(
+                program=program, mode=ProgramSchedule.Mode.PERSONAL)
+            ProgramAuthor.objects.create(program=program, user=request.user)
+            ProgramEnrollment.objects.create(user=client, program=program,
+                                             started_on=start)
+            personal = PersonalProgram.objects.create(
+                program=program, client=client, coach=request.user,
+                opens=opens)
+        transaction.on_commit(lambda: send_in_background(
+            client,
+            f'🏋️ {name_of(request.user)} составляет для вас персональную '
+            f'программу «{title}». Тренировки будут в приложении, во '
+            'вкладке «Тренировки», а под каждой можно написать тренеру.',
+            ('Открыть программу', path_of(program))))
+        return Response(detail(personal, request, today),
+                        status=status.HTTP_201_CREATED)
+
+
+class PersonalProgramView(APIView):
+    """GET /api/coach/personal/<slug>/ — the program with the client's
+    diary and the talk under each workout.
+    PATCH {"title", "starts_on", "opens", "status"} — status: active,
+    paused (no new workouts open from tomorrow) or closed (the client
+    loses access; reopening — back to active)."""
+
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    def get_personal(self, request, slug):
+        return get_object_or_404(led_by(request.user), program__slug=slug)
+
+    def get(self, request, slug):
+        personal = self.get_personal(request, slug)
+        return Response(detail(personal, request, local_today(request.user)))
+
+    def patch(self, request, slug):
+        personal = self.get_personal(request, slug)
+        today = local_today(request.user)
+        data = request.data
+        errors, start, title = patch_errors(data, today)
+        if errors:
+            return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+
+        program = personal.program
+        was = personal.status
+        with transaction.atomic():
+            if title:
+                program.title = title
+                program.save(update_fields=['title'])
+            if start is not None:
+                ProgramEnrollment.objects.filter(
+                    user=personal.client, program=program,
+                ).update(started_on=start)
+            if 'opens' in data:
+                personal.opens = data['opens']
+            if 'status' in data and data['status'] != was:
+                personal.status = data['status']
+                # Today's workout stays open; nothing new from tomorrow.
+                personal.paused_on = (
+                    today + timedelta(days=1)
+                    if personal.status == PersonalProgram.Status.PAUSED
+                    else None)
+            personal.save()
+        if was != personal.status:
+            told = {
+                PersonalProgram.Status.PAUSED:
+                    'поставил программу на паузу — новые тренировки пока '
+                    'не откроются.',
+                PersonalProgram.Status.CLOSED:
+                    'закрыл доступ к программе.',
+                PersonalProgram.Status.ACTIVE:
+                    'снова открыл программу.',
+            }[personal.status]
+            transaction.on_commit(lambda: send_in_background(
+                personal.client,
+                f'🏋️ {name_of(personal.coach)} {told} «{program.title}»',
+                ('Открыть программу', path_of(program))
+                if personal.status != PersonalProgram.Status.CLOSED
+                else None))
+        return Response(detail(personal, request, today))
+
+
+def patch_errors(data, today):
+    """(errors, the new start or None, the new title or '')."""
+
+    errors = {}
+    if 'opens' in data and data['opens'] not in PersonalProgram.Opens.values:
+        errors['opens'] = ['day или week.']
+    if ('status' in data
+            and data['status'] not in PersonalProgram.Status.values):
+        errors['status'] = ['active, paused или closed.']
+    start = None
+    if 'starts_on' in data:
+        start = parse_date(data['starts_on'], today)
+        if start is None:
+            errors['starts_on'] = [bad_start_message]
+    title = str(data.get('title') or '').strip()[:120]
+    if 'title' in data and not title:
+        errors['title'] = ['Напишите название программы.']
+    return errors, start, title
+
+
+def comment_data(comment, viewer):
+    return {
+        'id': comment.pk,
+        'text': comment.text,
+        'created_at': comment.created_at,
+        'mine': comment.author_id == viewer.pk,
+        'author': name_of(comment.author),
+        'role': 'coach' if comment.author.is_coach or comment.author.is_admin
+        else 'client',
+    }
+
+
+class WorkoutCommentsView(APIView):
+    """GET /api/programs/<slug>/days/<day>/comments/ — the talk under a
+    workout of a personal program (opening it marks the other side's
+    comments read). POST {"text"} — a new one; the other side hears it in
+    the bot. The client — on an open day; the coach — on any."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def find(self, request, slug, day):
+        program = get_object_or_404(TrainingProgram, slug=slug)
+        personal = personal_of(program)
+        if personal is None:
+            return Response({'detail': not_personal_message},
+                            status=status.HTTP_404_NOT_FOUND)
+        row = get_object_or_404(ProgramDay, program=program, day=day)
+        user = request.user
+        if user.pk == personal.coach_id or user.is_admin:
+            return personal, row
+        if user.pk != personal.client_id:
+            return Response({'detail': not_yours_message},
+                            status=status.HTTP_403_FORBIDDEN)
+        enrollment = enrollment_for(personal)
+        state = day_state(day, enrollment, local_today(user))
+        if state != 'open':
+            from programs.views import STATE_MESSAGES
+
+            return Response({'detail': STATE_MESSAGES[state],
+                             'state': state},
+                            status=status.HTTP_403_FORBIDDEN)
+        return personal, row
+
+    def get(self, request, slug, day):
+        found = self.find(request, slug, day)
+        if isinstance(found, Response):
+            return found
+        _, row = found
+        comments = list(row.comments.select_related('author'))
+        WorkoutComment.objects.filter(
+            day=row, read_at__isnull=True,
+        ).exclude(author=request.user).update(read_at=timezone.now())
+        return Response([comment_data(c, request.user) for c in comments])
+
+    def post(self, request, slug, day):
+        found = self.find(request, slug, day)
+        if isinstance(found, Response):
+            return found
+        personal, row = found
+        text = str(request.data.get('text') or '').strip()[:2000]
+        if not text:
+            return Response({'text': [empty_message]},
+                            status=status.HTTP_400_BAD_REQUEST)
+        comment = WorkoutComment.objects.create(day=row, author=request.user,
+                                                text=text)
+        program = personal.program
+        short = text if len(text) <= 300 else text[:300] + '…'
+        if request.user.pk == personal.client_id:
+            to, button = personal.coach, ('Ответить',
+                                          coach_path(program))
+        else:
+            to, button = personal.client, ('Ответить',
+                                           path_of(program, row.day))
+        transaction.on_commit(lambda: send_in_background(
+            to,
+            f'💬 {name_of(request.user)} · день {row.day}, '
+            f'{row.title}:\n{short}',
+            button))
+        return Response(comment_data(comment, request.user),
+                        status=status.HTTP_201_CREATED)
+
+
+def alert_personal_gaps(today=None):
+    """Cron: the coach's nudge, once a day, when a running personal program
+    has fewer than ALERT_DAYS written workouts ahead."""
+
+    today = today or timezone.localdate()
+    sent = 0
+    for personal in (PersonalProgram.objects
+                     .select_related('program', 'program__schedule', 'client')
+                     .filter(status=PersonalProgram.Status.ACTIVE)):
+        schedule = personal.program.schedule
+        if schedule.gap_alerted_on == today:
+            continue
+        enrollment = enrollment_for(personal)
+        if day_number(enrollment, today) < -ALERT_DAYS:
+            continue  # starts later on
+        last = personal.program.days.aggregate(last=Max('day'))['last']
+        until = day_date(enrollment, last) if last else None
+        if until is not None and until >= today + timedelta(days=ALERT_DAYS):
+            continue
+        client = name_of(personal.client)
+        text = (f'✍️ {client}: тренировки расписаны до {until:%d.%m}.'
+                if until else f'✍️ {client}: в программе ещё нет тренировок.')
+        text += ' Допишите следующий блок, чтобы клиенту было что открыть.'
+        if not send_in_background(personal.coach, text,
+                                  ('Открыть программу',
+                                   coach_path(personal.program))):
+            continue
+        schedule.gap_alerted_on = today
+        schedule.save(update_fields=['gap_alerted_on'])
+        sent += 1
+    return sent

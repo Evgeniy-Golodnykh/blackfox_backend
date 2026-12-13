@@ -350,3 +350,80 @@ class ProgramPhoto(models.Model):
 
     def __str__(self):
         return str(self.program)
+
+
+class PersonalProgram(models.Model):
+    """A coach's program for one client: written a week or two ahead,
+    open to the client without paying, never on the shop's shelf. The
+    program itself is an ordinary one (days, diary, editor); this row says
+    whose it is and how it opens. Its day 1 is the client's `started_on`.
+    A table of its own, so the programs table stays as it is."""
+
+    class Opens(models.TextChoices):
+        DAY = 'day', 'день в день'
+        WEEK = 'week', 'сразу неделю'
+
+    class Status(models.TextChoices):
+        ACTIVE = 'active', 'идёт'
+        PAUSED = 'paused', 'на паузе'
+        CLOSED = 'closed', 'доступ закрыт'
+
+    program = models.OneToOneField(TrainingProgram, on_delete=models.CASCADE,
+                                   related_name='personal',
+                                   verbose_name='программа')
+    client = models.ForeignKey(settings.AUTH_USER_MODEL,
+                               on_delete=models.CASCADE,
+                               related_name='personal_programs',
+                               verbose_name='клиент')
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL,
+                              on_delete=models.CASCADE,
+                              related_name='personal_programs_led',
+                              verbose_name='тренер')
+    opens = models.CharField(
+        max_length=4, choices=Opens.choices, default=Opens.DAY,
+        verbose_name='открывается',
+        help_text='День в день — каждая тренировка в свой день; сразу '
+                  'неделю — вся текущая неделя (пн–вс).')
+    status = models.CharField(max_length=6, choices=Status.choices,
+                              default=Status.ACTIVE, verbose_name='статус')
+    paused_on = models.DateField(
+        null=True, blank=True, verbose_name='на паузе с',
+        help_text='С этого дня новые тренировки не открываются.')
+    created_at = models.DateTimeField(auto_now_add=True,
+                                      verbose_name='создана')
+
+    class Meta:
+        verbose_name = 'Персональная программа'
+        verbose_name_plural = 'Персональные программы'
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(
+            fields=['coach', 'client'], name='unique_personal_program')]
+
+    def __str__(self):
+        return f'{self.program} → {self.client}'
+
+
+class WorkoutComment(models.Model):
+    """The talk under one workout of a personal program: the client and
+    the coach, in turn. `read_at` — when the other side opened it."""
+
+    day = models.ForeignKey(ProgramDay, on_delete=models.CASCADE,
+                            related_name='comments',
+                            verbose_name='тренировка')
+    author = models.ForeignKey(settings.AUTH_USER_MODEL,
+                               on_delete=models.CASCADE,
+                               related_name='workout_comments',
+                               verbose_name='автор')
+    text = models.TextField(max_length=2000, verbose_name='текст')
+    created_at = models.DateTimeField(auto_now_add=True,
+                                      verbose_name='написан')
+    read_at = models.DateTimeField(null=True, blank=True,
+                                   verbose_name='прочитан')
+
+    class Meta:
+        verbose_name = 'Комментарий к тренировке'
+        verbose_name_plural = 'Комментарии к тренировкам'
+        ordering = ['created_at', 'id']
+
+    def __str__(self):
+        return f'{self.day} · {self.author}'

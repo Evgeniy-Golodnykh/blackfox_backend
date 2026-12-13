@@ -12,9 +12,13 @@ def workout_message(user, local_date):
 
     from tgbot.digest import Message
 
+    from django.db.models import Q
+
     enrollments = (ProgramEnrollment.objects
-                   .select_related('program', 'program__schedule')
-                   .filter(user=user, program__is_published=True)
+                   .select_related('program', 'program__schedule',
+                                   'program__personal')
+                   .filter(Q(program__is_published=True)
+                           | Q(program__personal__isnull=False), user=user)
                    .order_by('-started_on'))
     for enrollment in enrollments:
         day = current_day(enrollment, local_date)
@@ -25,6 +29,17 @@ def workout_message(user, local_date):
         if WorkoutLog.objects.filter(user=user, day=row).exists():
             continue
         slug = enrollment.program.slug
+        if hasattr(enrollment.program, 'personal'):
+            return Message(
+                kind='workout',
+                text=(f'🏋️ {enrollment.program.title} · день {day}\n'
+                      f'{row.title}\n\n'
+                      'Тренировка от вашего тренера ждёт в приложении. '
+                      'Запиши результат, а вопросы оставь тренеру прямо '
+                      'под тренировкой.'),
+                button=('Открыть тренировку',
+                        f'/more/online-programs/personal/{slug}/days/{day}'),
+            )
         return Message(
             kind='workout',
             text=(f'🏋️ {enrollment.program.title} · день {day}\n'

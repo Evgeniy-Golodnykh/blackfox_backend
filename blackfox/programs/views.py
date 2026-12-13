@@ -10,7 +10,8 @@ from rest_framework.views import APIView
 from course.progress import local_today
 from programs.access import (
     TRIAL_DAYS, current_day, day_date, day_state, ends_on, first_day,
-    has_paid, info_of, is_calendar, is_free, is_once, origin, trial_end,
+    has_paid, info_of, is_calendar, is_free, is_once, origin,
+    personal_of, trial_end,
     trial_left, weeks_of,
 )
 from programs.models import (
@@ -33,6 +34,8 @@ STATE_MESSAGES = {
     'before': 'Эта тренировка была до того, как вы подключились.',
     'paywall': 'Бесплатная неделя закончилась — оформите подписку, '
                'чтобы продолжить.',
+    'paused': 'Тренер поставил программу на паузу.',
+    'closed': 'Тренер закрыл доступ к программе.',
 }
 
 
@@ -98,13 +101,35 @@ def overview(enrollment, today):
             'level': logs[d.pk].level if d.pk in logs else None,
         } for d in days],
         'done_count': len([d for d in days if d.pk in logs]),
+        'personal': personal_data(enrollment),
+    }
+
+
+def personal_data(enrollment):
+    """A coach's program for this client: who leads it, how it opens and
+    the coach's comments not read yet. None for the shop's programs."""
+
+    from programs.models import WorkoutComment
+    from programs.personal import name_of
+
+    personal = personal_of(enrollment.program)
+    if personal is None:
+        return None
+    return {
+        'coach': name_of(personal.coach),
+        'opens': personal.opens,
+        'status': personal.status,
+        'unread': WorkoutComment.objects.filter(
+            day__program=enrollment.program, read_at__isnull=True,
+        ).exclude(author=enrollment.user).count(),
     }
 
 
 def enrollment_of(user, slug):
     return (ProgramEnrollment.objects
             .select_related('program', 'program__schedule',
-                            'program__info')
+                            'program__info', 'program__personal',
+                            'program__personal__coach')
             .filter(user=user, program__slug=slug).first())
 
 
@@ -115,10 +140,16 @@ class MyProgramsView(APIView):
 
     def get(self, request):
         today = local_today(request.user)
-        return Response([
-            overview(e, today) for e in ProgramEnrollment.objects
-            .select_related('program').filter(user=request.user)
-            .order_by('-started_on')])
+        enrollments = (ProgramEnrollment.objects
+                       .select_related('program', 'program__personal',
+                                       'program__personal__coach')
+                       .filter(user=request.user)
+                       .exclude(program__personal__status='closed')
+                       .order_by('-started_on'))
+        # A coach's personal program first: it's the one being led.
+        rows = [overview(e, today) for e in enrollments]
+        rows.sort(key=lambda r: r['personal'] is None)
+        return Response(rows)
 
 
 class ProgramView(APIView):
@@ -271,9 +302,14 @@ class ProgramDayView(APIView):
         days = list(row.program.days.values_list('day', flat=True))
         later = [d for d in days if d > row.day]
         earlier = [d for d in days if d < row.day]
+        personal = personal_of(row.program)
         return {
             'day': row.day,
             'title': row.title,
+            # A personal program has one version (the base) and the talk
+            # with the coach under it.
+            'single': personal is not None,
+            'comments': row.comments.count() if personal else 0,
             'versions': {
                 'easy': row.easy or row.base,
                 'base': row.base,
@@ -355,6 +391,7 @@ class ProgramCatalogView(APIView):
             'authors': [author_card(a.user, request)
                         for a in p.authors.all()],
             **card_data(p),
-        } for p in TrainingProgram.objects.select_related(
+        } for p in TrainingProgram.objects.filter(
+            personal__isnull=True).select_related(
             'info', 'label', 'photo').prefetch_related(
                 'authors__user__coach_profile')])

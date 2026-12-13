@@ -40,8 +40,10 @@ def managed_programs(user):
     programs = TrainingProgram.objects.select_related(
         'schedule', 'info').prefetch_related('days')
     if user.is_admin:
-        return programs.all()
-    return programs.filter(authors__user=user).distinct()
+        return programs.filter(personal__isnull=True)
+    # Personal programs have their own list (programs/personal.py).
+    return programs.filter(authors__user=user,
+                           personal__isnull=True).distinct()
 
 
 def duties_of(user):
@@ -52,7 +54,8 @@ def duties_of(user):
     if not user.is_coach:
         return None
     row = CoachDuties.objects.filter(user=user).first()
-    authored = ProgramAuthor.objects.filter(user=user).exists()
+    authored = ProgramAuthor.objects.filter(
+        user=user, program__personal__isnull=True).exists()
     return {'nutrition': row.nutrition if row else True,
             'programs': bool(row and row.programs) or authored}
 
