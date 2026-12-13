@@ -222,3 +222,15 @@ class PersonalProgramTests(APITestCase):
         self.assertEqual(WorkoutComment.objects.count(), 0)
         self.assertEqual(ProgramDay.objects.filter(
             program__slug=slug).count(), 1)
+
+    def test_fox_writes_dated_days_with_one_version(self):
+        from aicoach.programs import system_for
+        from programs.models import TrainingProgram
+
+        slug = self.create()['slug']
+        system = system_for(TrainingProgram.objects.get(slug=slug))
+        self.assertIn(START.strftime('%d.%m.%Y'), system)
+        self.assertIn('один вариант', system)
+        self.assertIn('[Лист: …]', system)
+        hyrox = system_for(TrainingProgram.objects.get(slug='hyrox'))
+        self.assertNotIn('один вариант', hyrox)

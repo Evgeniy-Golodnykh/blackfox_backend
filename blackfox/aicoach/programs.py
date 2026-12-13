@@ -33,7 +33,10 @@ PROGRAM = """PROGRAM. Ты — Фокс, помощник тренера BFN. Т
 как «=== Лёгкий» и «=== Сложный»; если нет — только базовый вариант.
 - Разделы — «## Разминка», «## Основная часть», «## Заминка» и т. п.,
 раунды и подходы — строкой с двоеточием в конце, упражнения — с «• ».
-- Строки «//» (пояснения шаблона) в ответ не включай.
+- Тренер мог прислать таблицу: ячейки строки разделены « | », новый
+лист начинается строкой «[Лист: …]». Разбери её по смыслу (столбцы —
+дни, упражнения, подходы, веса, отдых) и перепиши тренировками.
+- Строки «//» (пояснения шаблона) в ответ не включай.{extra}
 - Если в тексте нет тренировок, верни пустой text.
 
 Ответ — строго JSON: {{"text": "программа в формате шаблона"}}
@@ -62,9 +65,26 @@ def used_today(user):
                                   created_at__gte=start).count()
 
 
-def system_for(program):
-    from programs.access import is_calendar, schedule_of
+PERSONAL_EXTRA = """
+- Это персональная программа для одного клиента: у каждой тренировки
+один вариант. Варианты «=== Лёгкий» и «=== Сложный» не делай — всё в
+базовый."""
 
+
+def system_for(program):
+    from programs.access import is_calendar, personal_of, schedule_of
+    from programs.models import ProgramEnrollment
+
+    personal = personal_of(program)
+    if personal is not None:
+        # Dated days from the client's start, one version each.
+        starts = ProgramEnrollment.objects.get(
+            program=program, user=personal.client).started_on
+        rule = CALENDAR_DAY.format(year=starts.year,
+                                   start=starts.strftime('%d.%m.%Y'))
+        template = (TEMPLATES / 'calendar.txt').read_text(encoding='utf-8')
+        return PROGRAM.format(day_rule=rule, template=template,
+                              extra=PERSONAL_EXTRA)
     if is_calendar(program):
         starts = schedule_of(program).starts_on
         rule = CALENDAR_DAY.format(year=starts.year,
@@ -73,7 +93,7 @@ def system_for(program):
     else:
         rule = ONCE_DAY
         template = (TEMPLATES / 'once.txt').read_text(encoding='utf-8')
-    return PROGRAM.format(day_rule=rule, template=template)
+    return PROGRAM.format(day_rule=rule, template=template, extra='')
 
 
 def format_part(user, program, text):
