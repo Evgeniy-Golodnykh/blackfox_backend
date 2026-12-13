@@ -6,7 +6,7 @@ from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from aicoach import coach, context
+from aicoach import coach, context, dynamics
 from aicoach.models import AiHandoff, AiMemory, AiMessage, AiPlan, AiUsage
 from aicoach.providers import OpenAIProvider, ProviderError
 from coaching.models import CoachClient
@@ -406,3 +406,149 @@ class ProgramFormatTests(APITestCase):
         with mock.patch.object(programs, 'DAILY', 1):
             self.assertEqual(self.client.post(self.url, {'text': 'x'})
                              .status_code, 429)
+
+
+class DynamicsModelTests(APITestCase):
+    """The same cases as the app's weightModel.test.ts: Фокс and the
+    «Динамика» screen must name the same numbers."""
+
+    TODAY = date(2026, 11, 26)
+
+    def back(self, n):
+        return self.TODAY - timedelta(days=n)
+
+    def test_one_outlier_does_not_tilt_the_pace(self):
+        points = [(self.back(6 - i), 80 - i * 0.05) for i in range(7)]
+        points[3] = (points[3][0], 77)
+        self.assertAlmostEqual(dynamics.robust_slope(points), -0.05, 2)
+
+    def test_three_weigh_ins_do_not_dive(self):
+        model = dynamics.build_model(
+            {self.back(8): 85, self.back(4): 83.2, self.back(0): 82.5},
+            self.TODAY)
+        self.assertEqual(model['basis'], 'scale')
+        self.assertLessEqual(abs(model['rate'] * 7),
+                             model['current'] * 0.01 + 1e-9)
+        y, low, high = dynamics.project(model, 30)
+        self.assertGreater(y, model['current'] - 4)
+        self.assertLess(low, y)
+        self.assertGreater(high, y)
+
+    def test_leans_on_energy_while_weigh_ins_are_few(self):
+        model = dynamics.build_model(
+            {self.back(10): 85, self.back(5): 83, self.back(0): 82.6},
+            self.TODAY, {'per_day': -500, 'days': 14})
+        self.assertEqual(model['basis'], 'both')
+        self.assertLess(model['scale_share'], 0.5)
+        self.assertTrue(-0.15 < model['rate'] < -0.05)
+
+    def test_pace_fades_and_stops_at_the_target(self):
+        model = dynamics.build_model(
+            {self.back(27 - i): 80 - i * 0.07 for i in range(28)},
+            self.TODAY, target=77)
+        in30 = model['current'] - dynamics.project(model, 30)[0]
+        later = (dynamics.project(model, 60)[0]
+                 - dynamics.project(model, 90)[0])
+        self.assertLess(later, in30)
+        self.assertGreaterEqual(dynamics.project(model, 365)[0], 77)
+
+    def test_goal_date_or_why_not(self):
+        weights = {self.back(20 - i): 80 - i * 0.05 for i in range(21)}
+        eta = dynamics.goal_eta(
+            dynamics.build_model(weights, self.TODAY, target=76), self.TODAY)
+        self.assertEqual(eta['status'], 'ok')
+        up = dynamics.goal_eta(
+            dynamics.build_model(weights, self.TODAY, target=85), self.TODAY)
+        self.assertEqual(up['status'], 'stalled')
+        self.assertEqual(dynamics.goal_eta(dynamics.build_model(
+            {self.TODAY: 80}, self.TODAY, target=75), self.TODAY)['status'],
+            'insufficient')
+
+
+@override_settings(AI_PROVIDER='fake', AI_BETA_USERS='', AI_LIMITS='')
+class DynamicsBriefTests(APITestCase):
+    def setUp(self):
+        from activity.models import ActivityDay
+
+        cache.clear()
+        self.maria = make_user('maria', first='Мария')
+        self.today = coach.today_of(self.maria)
+        start = self.today - timedelta(days=27)
+        Project.objects.create(
+            user=self.maria,
+            coach=make_user('anna_coach', User.Roles.COACH, 'Анна'),
+            start_date=start, start_weight=80,
+            target_weight=74, target_calories=1800, target_carbohydrate=190,
+            target_fat=60, target_fiber=25, target_protein=120,
+            target_sugar=50)
+        for n in range(28):
+            day = start + timedelta(days=n)
+            FoodDiary.objects.create(
+                user=self.maria, date=day, calories_actual=1800,
+                calories_target=1800, protein_actual=110,
+                protein_target=120, weight_actual=round(80 - n * 0.06, 2))
+            ActivityDay.objects.create(user=self.maria, date=day,
+                                       calories_burned=2300)
+        self.client.force_authenticate(self.maria)
+
+    def test_brief_carries_trend_balance_and_weeks(self):
+        text = context.build(self.maria, self.today)['text']
+        self.assertIn('Вес по тренду сейчас', text)
+        self.assertIn('Прогноз, если так и дальше', text)
+        self.assertIn('Цель 74,0 кг', text)
+        self.assertIn('эта неделя:', text)
+        self.assertIn('с начала проекта: −14 000 ккал за 28 дн.', text)
+        self.assertIn('По неделям', text)
+        self.assertIn('(текущая, по сегодня)', text)
+        # −14 000 kcal ≈ −1,8 kg by the estimate, the scale lost ~1,4.
+        self.assertIn('С начала проекта по расчёту −1,8 кг', text)
+
+    def test_numbers_match_the_screen_math(self):
+        a = dynamics.analyse(self.maria, self.today)
+        project_total = dict(a['periods'])['с начала проекта']
+        self.assertEqual(project_total['days'], 28)
+        self.assertEqual(project_total['balance'], -14000)
+        self.assertEqual(a['model']['basis'], 'both')
+        self.assertAlmostEqual(a['model']['rate'] * 7, -0.42, 1)
+
+    def test_diary_switch_hides_the_dynamics(self):
+        prefs = context.prefs_of(self.maria)
+        prefs.use_diary = False
+        prefs.save()
+        self.assertNotIn('Вес по тренду', context.build(
+            self.maria, self.today)['text'])
+
+    def test_a_broken_dynamics_does_not_cost_the_answer(self):
+        with mock.patch('aicoach.dynamics.lines', side_effect=ValueError):
+            text = context.build(self.maria, self.today)['text']
+        self.assertIn('Дневник', text)
+        self.assertNotIn('Вес по тренду', text)
+
+    def test_dynamics_review_on_request(self):
+        with mock.patch.object(coach, 'complete',
+                               wraps=coach.complete) as call:
+            reply = self.client.post('/api/ai/messages/',
+                                     {'text': coach.DYNAMICS_ASK},
+                                     format='json').json()['message']
+        self.assertIn('разбор динамики', call.call_args.args[2])
+        self.assertIn('**в графике**', reply['text'])
+        self.assertIn('кг в неделю', reply['text'])
+
+    def test_monday_opener_is_the_week_review(self):
+        monday = self.today - timedelta(days=self.today.weekday())
+        with mock.patch.object(coach, 'today_of', return_value=monday):
+            with mock.patch.object(coach, 'complete',
+                                   wraps=coach.complete) as call:
+                coach.ensure_opener(self.maria)
+        self.assertIn('Разбор\nнедели', call.call_args.args[2])
+
+    def test_no_week_review_when_careful(self):
+        Questionnaire.objects.create(
+            user=self.maria, version=1, consent_at=timezone.now(),
+            answers={'eating_disorder': 'Да'})
+        monday = self.today - timedelta(days=self.today.weekday())
+        with mock.patch.object(coach, 'today_of', return_value=monday):
+            with mock.patch.object(coach, 'complete',
+                                   wraps=coach.complete) as call:
+                coach.ensure_opener(self.maria)
+        self.assertNotIn('Разбор\nнедели', call.call_args.args[2])

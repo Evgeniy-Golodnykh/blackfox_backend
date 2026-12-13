@@ -131,6 +131,22 @@ def weight_lines(user, today):
     return [f'Вес, кг: {shown}.']
 
 
+def dynamics_lines(user, today):
+    """Trend, pace, forecast, the energy balance and the weeks — the
+    numbers of the app's «Динамика». A failure here must not cost the
+    client the answer: the rest of the brief still goes."""
+
+    import logging
+
+    from aicoach import dynamics
+
+    try:
+        return dynamics.lines(user, today)
+    except Exception:  # noqa: BLE001 — the brief goes without it
+        logging.getLogger(__name__).exception('dynamics for the brief')
+        return []
+
+
 def checkin_lines(user, today):
     from checkins.models import DailyCheckin
 
@@ -198,7 +214,8 @@ def memory_lines(user):
 
 def build(user, today):
     """{'text': the brief, 'coach': the live coach or None,
-    'careful': bool, 'name': first name or None} — `text` goes to the
+    'careful': bool, 'name': first name or None, 'diary': whether Фокс
+    may look at the diary and the dynamics} — `text` goes to the
     AI service as part of the system prompt."""
 
     prefs = prefs_of(user)
@@ -212,9 +229,11 @@ def build(user, today):
     lines += plan_lines(user)
     if prefs.use_diary:
         lines += diary_lines(user, today) + weight_lines(user, today)
+        lines += dynamics_lines(user, today)
         lines += checkin_lines(user, today) + standout_lines(user, today)
     if prefs.use_programs and training():
         lines += workout_lines(user, today)
     lines += memory_lines(user)
     return {'text': '\n'.join(lines), 'coach': coach, 'name': name,
-            'careful': careful(latest_answers(user))}
+            'careful': careful(latest_answers(user)),
+            'diary': prefs.use_diary}

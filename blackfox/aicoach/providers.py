@@ -65,6 +65,10 @@ class FakeProvider:
         if 'PLAN' in system:
             return json.dumps(self.plan(name, protein, text),
                               ensure_ascii=False)
+        if 'разбор динамики' in system or (
+                'Разбор\nнедели' in system
+                and (not messages or messages[-1]['role'] != 'user')):
+            return json.dumps(self.dynamics(name, text), ensure_ascii=False)
         if not messages or messages[-1]['role'] != 'user':
             return json.dumps(self.opener(name, protein, text),
                               ensure_ascii=False)
@@ -107,6 +111,35 @@ class FakeProvider:
         lines = [line.strip(' -•*\t') for line in raw.splitlines()]
         body = '\n'.join(f'• {line}' for line in lines if line)
         return f'# День 1 · Тренировка\n## Основная часть\n{body}'
+
+    @staticmethod
+    def dynamics(name, text):
+        """The trend and the pace off the brief's «Динамика» lines."""
+
+        trend = re.search(r'Вес по тренду сейчас ([\d,]+) кг; темп '
+                          r'([−+]?[\d,]+) кг в неделю \(([\d,]+)%', text)
+        if not trend:
+            return {'text': '**Мало данных** для разбора: взвешивайтесь 3–4 '
+                            'раза в неделю утром натощак и записывайте еду '
+                            'каждый день.', 'chips': ['Хорошо'],
+                    'remember': [], 'handoff': None}
+        weight, pace, share = trend.groups()
+        share_value = float(share.replace(',', '.'))
+        verdict = ('в графике' if 0.25 <= share_value <= 1
+                   else 'медленнее плана' if share_value < 0.25
+                   else 'быстрее нормы')
+        behind = re.search(r'весы отстают от расчёта на ([\d,]+) кг', text)
+        hello = f'{name}, ' if name else ''
+        body = (f'{hello}**{verdict}**: по тренду **{weight} кг**, темп '
+                f'**{pace} кг в неделю** ({share}% веса).')
+        if behind:
+            body += (f' Весы отстают от расчёта на **{behind.group(1)} кг** '
+                     '— проверьте, всё ли попадает в дневник: масло, '
+                     'напитки, перекусы.')
+        return {'text': body + '\n\nНа неделю: белок в каждый приём пищи '
+                               'и взвешивание утром натощак.',
+                'chips': ['Как ускорить?', 'Почему весы отстают?'],
+                'remember': [], 'handoff': None}
 
     def opener(self, name, protein, text):
         hello = f'Привет, {name} 👋' if name else 'Привет 👋'
