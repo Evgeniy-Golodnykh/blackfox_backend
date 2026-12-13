@@ -85,6 +85,23 @@ class DataTests(TestCase):
                 build(self.anna, variant, {'date': '2026-12-02'},
                       TODAY)['variant'], variant)
 
+    def test_a_week_typed_in_by_hand(self):
+        # «Еда за день» takes calories alone: fat and carbs stay empty
+        monday = date(2026, 11, 30)
+        food(self.anna, monday)
+        FoodDiary.objects.create(
+            user=self.anna, date=monday + timedelta(days=1),
+            calories_actual=1500, protein_actual=90)
+        data = build(self.anna, 4, {'date': '2026-12-01'}, TODAY)
+        self.assertEqual(data['logged'], 2)
+        self.assertEqual((data['fat'], data['carbs']), (58, 184))
+        self.assertIsNotNone(options(self.anna, date(2026, 12, 2)))
+        for variant in (1, 3, 11, 12):  # 2 needs the calories burned
+            day = build(self.anna, variant, {'date': '2026-12-01'}, TODAY)
+            self.assertEqual((day['fat'], day['carbs']), (0, 0))
+        for variant in (5, 13, 14, 15):
+            build(self.anna, variant, {'date': '2026-12-01'}, TODAY)
+
     def test_weight_over_weeks(self):
         for back, weight in ((40, 86.0), (30, 84.0), (1, 82.5)):
             food(self.anna, TODAY - timedelta(days=back), weight=weight)

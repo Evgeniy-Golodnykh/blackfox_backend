@@ -89,9 +89,9 @@ def day_data(user, day, variant):
         'date': day_month(day),
         'calories': round(entry.calories_actual),
         'target': round(entry.calories_target or 0),
-        'protein': round(entry.protein_actual),
-        'fat': round(entry.fat_actual),
-        'carbs': round(entry.carbohydrate_actual),
+        'protein': round(entry.protein_actual or 0),
+        'fat': round(entry.fat_actual or 0),
+        'carbs': round(entry.carbohydrate_actual or 0),
         'targets': {
             'protein': round(entry.protein_target or 0),
             'fat': round(entry.fat_target or 0),
@@ -139,7 +139,11 @@ def week_data(user, monday):
                 'norm': in_norm(entry) if logged else None}
 
     def mean(field):
-        return round(average(getattr(e, field) for e in logged))
+        # A day typed in by hand may carry calories alone: fat and carbs
+        # stay empty, and those days don't count toward their mean.
+        values = [getattr(e, field) for e in logged
+                  if getattr(e, field) is not None]
+        return round(average(values)) if values else 0
 
     def mean_target(field):
         values = [getattr(e, field) for e in logged if getattr(e, field)]
