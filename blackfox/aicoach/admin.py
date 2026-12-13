@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from aicoach.models import AiHandoff, AiMemory, AiMessage, AiUsage
+from aicoach.models import AiHandoff, AiMemory, AiMessage, AiSummary, AiUsage
 
 
 @admin.register(AiMessage)
@@ -12,7 +12,13 @@ class AiMessageAdmin(admin.ModelAdmin):
 
 @admin.register(AiMemory)
 class AiMemoryAdmin(admin.ModelAdmin):
-    list_display = ('user', 'text', 'source', 'created_at')
+    list_display = ('user', 'text', 'kind', 'until', 'source', 'created_at')
+    list_filter = ('kind', 'source')
+
+
+@admin.register(AiSummary)
+class AiSummaryAdmin(admin.ModelAdmin):
+    list_display = ('user', '__str__', 'upto', 'updated_at')
 
 
 @admin.register(AiHandoff)

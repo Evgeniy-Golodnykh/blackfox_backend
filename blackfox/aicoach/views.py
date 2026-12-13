@@ -1,5 +1,7 @@
 """Фокс in the app: /api/ai/…, for clients only."""
 
+from datetime import timedelta
+
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -128,10 +130,22 @@ class PlanView(APIView):
 
 def memory_data(user):
     prefs = context.prefs_of(user)
+    today = coach.today_of(user)
+    summary = coach.summary_of(user)
+    facts = user.ai_memory.exclude(kind=AiMemory.Kind.AGREEMENT)
+    agreements = user.ai_memory.filter(
+        kind=AiMemory.Kind.AGREEMENT,
+        until__gte=today - timedelta(days=coach.AGREEMENT_KEEP)).order_by(
+        '-until', '-created_at')
     return {
         'facts': [{'id': f.id, 'text': f.text, 'source': f.source,
-                   'created_at': f.created_at}
-                  for f in user.ai_memory.all()],
+                   'kind': f.kind, 'created_at': f.created_at}
+                  for f in facts],
+        'agreements': [{'id': a.id, 'text': a.text,
+                        'created_at': a.created_at, 'until': a.until,
+                        'running': a.until >= today}
+                       for a in agreements],
+        'summary': summary.text or None,
         'prefs': {'use_diary': prefs.use_diary,
                   'use_programs': prefs.use_programs,
                   'use_questionnaire': prefs.use_questionnaire},
@@ -153,6 +167,19 @@ class MemoryView(APIView):
                 setattr(prefs, field, request.data[field])
         prefs.save()
         return Response(memory_data(request.user))
+
+
+class SummaryView(APIView):
+    """DELETE: Фокс forgets the summary of past talks (the messages it
+    came from stay folded, so it is not made again)."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def delete(self, request):
+        summary = coach.summary_of(request.user)
+        summary.text = ''
+        summary.save(update_fields=['text', 'updated_at'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class MemoryFactView(APIView):

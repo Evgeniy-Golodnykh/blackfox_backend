@@ -44,11 +44,20 @@ class AiMessage(models.Model):
 
 
 class AiMemory(models.Model):
-    """A fact Фокс keeps in mind; the client sees and can delete each."""
+    """A fact Фокс keeps in mind, or something he and the client agreed
+    to try for a while (`agreement`, until `until`); the client sees and
+    can delete each."""
 
     class Source(models.TextChoices):
         QUESTIONNAIRE = 'questionnaire', 'из анкеты'
         CHAT = 'chat', 'из разговора'
+
+    class Kind(models.TextChoices):
+        ABOUT = 'about', 'о себе'
+        FOOD = 'food', 'еда и вкусы'
+        ROUTINE = 'routine', 'режим и тренировки'
+        LIMIT = 'limit', 'ограничения'
+        AGREEMENT = 'agreement', 'договорённость'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL,
                              on_delete=models.CASCADE,
@@ -57,6 +66,10 @@ class AiMemory(models.Model):
     text = models.CharField(max_length=200, verbose_name='факт')
     source = models.CharField(max_length=13, choices=Source.choices,
                               default=Source.CHAT, verbose_name='откуда')
+    kind = models.CharField(max_length=10, choices=Kind.choices,
+                            default=Kind.ABOUT, verbose_name='о чём')
+    # An agreement holds till this day, then Фокс asks how it went.
+    until = models.DateField(null=True, blank=True, verbose_name='до')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -66,6 +79,28 @@ class AiMemory(models.Model):
 
     def __str__(self):
         return self.text
+
+
+class AiSummary(models.Model):
+    """The conversation before the last messages, in a few lines — so
+    Фокс keeps the thread of weeks of talk without sending it all.
+    `upto` is the last message folded in."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL,
+                                on_delete=models.CASCADE,
+                                related_name='ai_summary')
+    text = models.TextField(max_length=2000, blank=True, default='',
+                            verbose_name='коротко о прошлых разговорах')
+    upto = models.PositiveIntegerField(default=0,
+                                       verbose_name='по сообщение')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'сводка разговора'
+        verbose_name_plural = 'Фокс: сводки разговоров'
+
+    def __str__(self):
+        return self.text[:60]
 
 
 class AiPrefs(models.Model):
@@ -137,6 +172,7 @@ class AiUsage(models.Model):
         OPENER = 'opener', 'Первое сообщение дня'
         PLAN = 'plan', 'План на день'
         PROGRAM = 'program', 'Оформление программы'
+        SUMMARY = 'summary', 'Сводка разговора'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL,
                              on_delete=models.CASCADE,

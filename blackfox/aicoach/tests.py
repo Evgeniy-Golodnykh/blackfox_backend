@@ -7,9 +7,10 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from aicoach import coach, context, dynamics
-from aicoach.models import AiHandoff, AiMemory, AiMessage, AiPlan, AiUsage
+from aicoach.models import (
+    AiHandoff, AiMemory, AiMessage, AiPlan, AiSummary, AiUsage)
 from aicoach.providers import OpenAIProvider, ProviderError
-from coaching.models import CoachClient
+from coaching.models import CoachClient, DayComment
 from questionnaire.models import Questionnaire
 from training.models import FoodDiary, Project
 from users.models import User
@@ -552,3 +553,142 @@ class DynamicsBriefTests(APITestCase):
                                    wraps=coach.complete) as call:
                 coach.ensure_opener(self.maria)
         self.assertNotIn('Разбор\nнедели', call.call_args.args[2])
+
+
+@override_settings(AI_PROVIDER='fake', AI_BETA_USERS='', AI_LIMITS='')
+class ContinuityTests(APITestCase):
+    """Фокс keeps the thread: the summary, agreements, memory by kind,
+    his own day plans, the coach's words and the questions sent."""
+
+    def setUp(self):
+        cache.clear()
+        self.coach = make_user('anna_coach', User.Roles.COACH, 'Анна')
+        self.maria = make_user('maria', first='Мария')
+        CoachClient.objects.create(coach=self.coach, client=self.maria)
+        self.today = coach.today_of(self.maria)
+        self.client.force_authenticate(self.maria)
+
+    def talk(self, pairs):
+        for n in range(pairs):
+            AiMessage.objects.create(user=self.maria, role='user',
+                                     text=f'вопрос {n}')
+            AiMessage.objects.create(user=self.maria, role='coach',
+                                     text=f'ответ {n}')
+
+    def brief(self):
+        return context.build(self.maria, self.today)['text']
+
+    def test_long_talk_is_folded_into_the_summary(self):
+        self.talk(15)  # 30 lines: still whole
+        self.assertFalse(coach.summarize(self.maria))
+        with mock.patch.object(coach, 'DAILY_LIMIT', 100):
+            self.client.post('/api/ai/messages/', {'text': 'Привет'},
+                             format='json')
+        summary = AiSummary.objects.get(user=self.maria)
+        self.assertIn('вопрос 0', summary.text)
+        self.assertIn('вопрос 9', summary.text)
+        self.assertNotIn('вопрос 10', summary.text)
+        history = coach.history(self.maria)
+        self.assertEqual(history[0]['content'], 'вопрос 10')
+        self.assertEqual(len(history), 12)
+        self.assertIn('Коротко о прошлых разговорах', self.brief())
+
+    def test_summary_failure_keeps_the_answer(self):
+        self.talk(15)
+        real = coach.complete
+
+        def flaky(user, kind, *args, **kwargs):
+            if kind == AiUsage.Kind.SUMMARY:
+                raise ProviderError('down')
+            return real(user, kind, *args, **kwargs)
+
+        with mock.patch.object(coach, 'DAILY_LIMIT', 100):
+            with mock.patch.object(coach, 'complete', flaky):
+                response = self.client.post(
+                    '/api/ai/messages/', {'text': 'Привет'}, format='json')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(coach.summary_of(self.maria).upto, 0)
+        self.assertEqual(len(coach.history(self.maria)), coach.HISTORY)
+
+    def test_agreement_and_memory_kinds(self):
+        self.client.post('/api/ai/messages/',
+                         {'text': 'Да, попробую творог'}, format='json')
+        agreement = AiMemory.objects.get(user=self.maria, kind='agreement')
+        self.assertEqual(agreement.until, self.today + timedelta(days=6))
+        fact = AiMemory.objects.get(user=self.maria, kind='routine')
+        self.assertEqual(fact.text, 'Завтракает в 8 утра')
+        brief = self.brief()
+        self.assertIn('Режим и тренировки: Завтракает в 8 утра.', brief)
+        self.assertIn(f'- идёт, с {self.today:%d.%m} до '
+                      f'{agreement.until:%d.%m}: Творог на завтрак', brief)
+        # Said again: no second agreement.
+        self.client.post('/api/ai/messages/', {'text': 'договорились'},
+                         format='json')
+        self.assertEqual(AiMemory.objects.filter(
+            user=self.maria, kind='agreement').count(), 1)
+        data = self.client.get('/api/ai/memory/').json()
+        self.assertEqual([f['kind'] for f in data['facts']], ['routine'])
+        self.assertTrue(data['agreements'][0]['running'])
+
+    def test_finished_agreement_asks_how_it_went(self):
+        old = AiMemory.objects.create(
+            user=self.maria, kind='agreement', text='Вода 2 литра',
+            until=self.today - timedelta(days=2))
+        self.assertIn(f'- закончилась {old.until:%d.%m}', self.brief())
+        self.assertIn('спроси, как получилось', self.brief())
+        old.until = self.today - timedelta(days=8)
+        old.save()
+        self.assertNotIn('Вода 2 литра', self.brief())
+        self.assertEqual(len(self.client.get(
+            '/api/ai/memory/').json()['agreements']), 1)
+
+    def test_agreements_are_capped(self):
+        for n in range(coach.AGREEMENTS):
+            coach.agree(self.maria, {'text': f'шаг {n}', 'days': 40},
+                        self.today)
+        coach.agree(self.maria, {'text': 'новый', 'days': 'x'}, self.today)
+        running = AiMemory.objects.filter(
+            user=self.maria, kind='agreement', until__gte=self.today)
+        self.assertEqual(running.count(), coach.AGREEMENTS)
+        self.assertFalse(running.filter(text='шаг 0').exists())
+        self.assertEqual(running.get(text='шаг 1').until,
+                         self.today + timedelta(days=27))
+        self.assertEqual(running.get(text='новый').until,
+                         self.today + timedelta(days=6))
+        self.assertIsNone(coach.agree(self.maria, 'не словарь', self.today))
+
+    def test_memory_full_of_questionnaire_facts(self):
+        for n in range(coach.MEMORY_LIMIT):
+            AiMemory.objects.create(user=self.maria, text=f'анкета {n}',
+                                    source='questionnaire')
+        coach.remember(self.maria, ['новое', {'text': 'ещё', 'kind': 'x'}])
+        self.assertEqual(self.maria.ai_memory.count(), coach.MEMORY_LIMIT)
+
+    def test_plans_handoffs_and_coach_words(self):
+        AiPlan.objects.create(
+            user=self.maria, date=self.today - timedelta(days=1),
+            data={'todo': ['Белок на завтрак', 'Шаги 8000']})
+        AiHandoff.objects.create(user=self.maria, coach=self.coach,
+                                 text='Можно поднять калории?')
+        DayComment.objects.create(client=self.maria, coach=self.coach,
+                                  date=self.today - timedelta(days=1),
+                                  text='Отличный день, так держать')
+        brief = self.brief()
+        self.assertIn('Вчера ты предложил в «Плане на день»: Белок на '
+                      'завтрак; Шаги 8000.', brief)
+        self.assertIn('«Можно поднять калории?» — тренер ещё не открыл',
+                      brief)
+        self.assertIn('«Отличный день, так держать»', brief)
+        context.prefs_of(self.maria).__class__.objects.filter(
+            user=self.maria).update(use_diary=False)
+        self.assertNotIn('Отличный день', self.brief())
+
+    def test_forget_the_summary(self):
+        AiSummary.objects.create(user=self.maria, text='- было', upto=7)
+        self.assertEqual(self.client.get(
+            '/api/ai/memory/').json()['summary'], '- было')
+        self.assertEqual(self.client.delete(
+            '/api/ai/memory/summary/').status_code, 204)
+        summary = AiSummary.objects.get(user=self.maria)
+        self.assertEqual((summary.text, summary.upto), ('', 7))
+        self.assertNotIn('Коротко о прошлых', self.brief())

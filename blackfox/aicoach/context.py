@@ -205,11 +205,114 @@ def answers_lines(answers):
     return ['Из анкеты — ' + '; '.join(parts) + '.'] if parts else []
 
 
+# How the facts are grouped in the brief.
+KINDS = (
+    ('about', 'О клиенте'),
+    ('food', 'Еда и вкусы'),
+    ('routine', 'Режим и тренировки'),
+    ('limit', 'Ограничения'),
+)
+# An agreement stays in the brief this long after its end: time to ask
+# how it went.
+AGREEMENT_FOLLOW_UP = 7
+HANDOFF_DAYS = 14
+COMMENT_DAYS = 14
+
+
+def day(value):
+    return value.strftime('%d.%m')
+
+
 def memory_lines(user):
-    facts = list(user.ai_memory.values_list('text', flat=True))
+    facts = list(user.ai_memory.exclude(kind='agreement').values_list(
+        'kind', 'text'))
     if not facts:
         return []
-    return ['Что ты помнишь о клиенте:'] + [f'- {f}' for f in facts]
+    lines = ['Что ты помнишь о клиенте:']
+    for kind, label in KINDS:
+        found = [text for k, text in facts if k == kind]
+        if found:
+            lines.append(f'{label}: ' + '; '.join(found) + '.')
+    return lines
+
+
+def agreement_lines(user, today):
+    """What Фокс and the client agreed to try: running ones to keep in
+    mind, finished ones to ask about."""
+
+    rows = list(user.ai_memory.filter(kind='agreement').filter(
+        until__gte=today - timedelta(days=AGREEMENT_FOLLOW_UP)).order_by(
+        'created_at'))
+    if not rows:
+        return []
+    lines = ['Договорённости с клиентом:']
+    for row in rows:
+        start = day(row.created_at.date())
+        if row.until >= today:
+            lines.append(f'- идёт, с {start} до {day(row.until)}: '
+                         f'{row.text}')
+        else:
+            lines.append(f'- закончилась {day(row.until)} (с {start}): '
+                         f'{row.text} — спроси, как получилось')
+    return lines
+
+
+def summary_lines(user):
+    from aicoach.models import AiSummary
+
+    summary = AiSummary.objects.filter(user=user).first()
+    if summary is None or not summary.text.strip():
+        return []
+    return ['Коротко о прошлых разговорах (до последних сообщений):',
+            summary.text.strip()]
+
+
+def day_plan_lines(user, today):
+    """Yesterday's «План на день» — so Фокс can ask how it went — and
+    today's, so the chat does not contradict it."""
+
+    from aicoach.models import AiPlan
+
+    lines = []
+    plans = {p.date: p.data for p in AiPlan.objects.filter(
+        user=user, date__in=(today - timedelta(days=1), today))}
+    for date, label in ((today - timedelta(days=1), 'Вчера ты предложил'),
+                        (today, 'Сегодня ты предложил')):
+        todo = [str(t) for t in (plans.get(date) or {}).get('todo') or []]
+        if todo:
+            lines.append(f'{label} в «Плане на день»: ' + '; '.join(todo)
+                         + '.')
+    return lines
+
+
+def handoff_lines(user, today):
+    from aicoach.models import AiHandoff
+
+    rows = list(AiHandoff.objects.filter(
+        user=user, created_at__date__gte=today - timedelta(
+            days=HANDOFF_DAYS)).order_by('created_at'))
+    if not rows:
+        return []
+    lines = ['Вопросы, которые клиент отправил тренеру через тебя:']
+    for row in rows:
+        seen = 'тренер открыл' if row.seen_at else 'тренер ещё не открыл'
+        lines.append(f'- {day(row.created_at.date())}: «{row.text}» — '
+                     f'{seen}')
+    return lines
+
+
+def comment_lines(user, today):
+    """The live coach's words on the client's days: Фокс follows them."""
+
+    from coaching.models import DayComment
+
+    rows = list(DayComment.objects.filter(
+        client=user, date__gte=today - timedelta(days=COMMENT_DAYS),
+        date__lte=today).order_by('date'))
+    if not rows:
+        return []
+    return ['Комментарии живого тренера к дням клиента:'] + [
+        f'- {day(c.date)}: «{c.text.strip()}»' for c in rows]
 
 
 def build(user, today):
@@ -231,9 +334,12 @@ def build(user, today):
         lines += diary_lines(user, today) + weight_lines(user, today)
         lines += dynamics_lines(user, today)
         lines += checkin_lines(user, today) + standout_lines(user, today)
+        lines += comment_lines(user, today)
     if prefs.use_programs and training():
         lines += workout_lines(user, today)
-    lines += memory_lines(user)
+    lines += memory_lines(user) + agreement_lines(user, today)
+    lines += day_plan_lines(user, today) + handoff_lines(user, today)
+    lines += summary_lines(user)
     return {'text': '\n'.join(lines), 'coach': coach, 'name': name,
             'careful': careful(latest_answers(user)),
             'diary': prefs.use_diary}

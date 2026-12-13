@@ -55,6 +55,9 @@ class FakeProvider:
 
     def complete(self, system, messages, brief=None, max_tokens=None,
                  timeout=None):
+        if system.startswith('SUMMARY.'):
+            return json.dumps({'summary': self.summary(
+                system, messages[-1]['content'])}, ensure_ascii=False)
         if 'PROGRAM' in system:
             return json.dumps({'text': self.program(messages[-1]['content'])},
                               ensure_ascii=False)
@@ -72,6 +75,17 @@ class FakeProvider:
         if not messages or messages[-1]['role'] != 'user':
             return json.dumps(self.opener(name, protein, text),
                               ensure_ascii=False)
+        if any(w in last for w in ('попробую', 'договорились')):
+            return json.dumps({
+                'text': 'Договорились: **творог на завтрак** каждый день '
+                        'неделю. Через неделю спрошу, как пошло.',
+                'chips': ['Хорошо', 'А если не успею?'],
+                'remember': [{'text': 'Завтракает в 8 утра',
+                              'kind': 'routine'}],
+                'agree': {'text': 'Творог на завтрак каждый день',
+                          'days': 7},
+                'handoff': None,
+            }, ensure_ascii=False)
         asks_norm = any(w in last for w in ('калори', 'норм', 'подня',
                                             'добав'))
         if asks_norm and 'белок' not in last:
@@ -102,6 +116,17 @@ class FakeProvider:
             'chips': ['Что на ужин?', 'Как идёт неделя?'],
             'remember': [], 'handoff': None,
         }, ensure_ascii=False)
+
+    @staticmethod
+    def summary(system, talk):
+        """The old summary plus the first words of each client line."""
+
+        old = system.split('Прежняя сводка:', 1)[-1].strip()
+        said = [line.split(': ', 1)[-1][:40] for line in talk.splitlines()
+                if ' Клиент: ' in line]
+        new = '- Клиент писал: ' + '; '.join(said) if said else ''
+        old = '' if old == '(пока пусто)' else old
+        return '\n'.join(p for p in (old, new) if p)
 
     @staticmethod
     def program(raw):

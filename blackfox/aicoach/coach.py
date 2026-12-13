@@ -5,14 +5,18 @@ The AI service answers in JSON (see SYSTEM); anything else is taken as
 plain text, so a sloppy answer still reads well."""
 
 import json
+import logging
 import re
+from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
 
 from aicoach import context, providers
 from aicoach.models import (
-    AiHandoff, AiMemory, AiMessage, AiPlan, AiUsage)
+    AiHandoff, AiMemory, AiMessage, AiPlan, AiSummary, AiUsage)
+
+logger = logging.getLogger(__name__)
 
 # Client messages a day.
 DAILY_LIMIT = 10  # when AI_LIMITS does not name the tariff
@@ -21,8 +25,18 @@ TARIFFS = {
     'program': 'Программа',
     'coach': 'С тренером',
 }
-HISTORY = 20
+# The conversation goes out whole up to HISTORY lines; past that the
+# oldest SUMMARY_BATCH are folded into the summary (AiSummary).
+HISTORY = 30
+SUMMARY_BATCH = 20
+SUMMARY_LENGTH = 1500
 MEMORY_LIMIT = 30
+# Agreements: at most this many running, each 1–28 days (7 by default),
+# kept two weeks after the end.
+AGREEMENTS = 5
+AGREEMENT_DAYS = (1, 28, 7)
+AGREEMENT_KEEP = 14
+MEMORY_KINDS = ('about', 'food', 'routine', 'limit')
 CHIPS = 3
 CHIP_LENGTH = 40
 
@@ -57,12 +71,31 @@ Nutrition). Говоришь по-русски, на «вы», тепло и к�
 - Мало данных (меньше 4 дней в дневнике за неделю или редкие
 взвешивания) — честно скажи, что выводы неточные, и попроси
 взвешиваться 3–4 раза в неделю утром натощак.
+- Ты ведёшь клиента неделями — держи нить разговора: опирайся на
+«Коротко о прошлых разговорах», договорённости, свой вчерашний «План на
+день» и что ты помнишь о клиенте. Не повторяй совет, который уже давал,
+если клиент его не просил; лучше спроси, как он сработал. Не
+спрашивай то, что уже знаешь.
+- Идущую договорённость держи в уме и при случае спроси, как идёт, но
+не напоминай о ней в каждом сообщении. Закончившуюся — спроси о
+результате и предложи продолжить, поменять или закончить.
+- Слова живого тренера важнее твоих: не противоречь его комментариям
+и нормам, опирайся на них. Если клиент ждёт ответа на вопрос,
+отправленный тренеру, скажи, открыл ли тренер его, и не отвечай за
+тренера.
 {training}{careful}
 Ответ — строго JSON без пояснений:
 {{"text": "ответ", "chips": ["до 3 коротких ответов клиента, до 40
-знаков"], "remember": ["новые устойчивые факты о клиенте, если он их
-сообщил: предпочтения, режим, ограничения; иначе пусто"], "handoff":
-"текст тренеру или null"}}
+знаков"], "remember": [{{"text": "новый устойчивый факт о клиенте, если
+он его сообщил", "kind": "about | food | routine | limit"}}],
+"agree": {{"text": "что клиент сейчас согласился пробовать, коротко и
+конкретно", "days": 7}} или null, "handoff": "текст тренеру или null"}}
+remember — только новое, чего нет в «Что ты помнишь»: about — о себе
+(работа, семья, цель своими словами), food — еда и вкусы, routine —
+режим, сон, тренировки, limit — что нельзя или не ест. agree — только
+когда клиент прямо согласился на конкретное действие (например,
+«творог на завтрак каждый день»), days — на сколько дней договорились
+(1–28).
 
 Данные клиента:
 {brief}"""
@@ -258,27 +291,130 @@ def system_for(brief, template=SYSTEM):
                  else 'null'))
 
 
+SUMMARIZE = """SUMMARY. Ты — Фокс, AI-коуч по питанию. Ниже прежняя
+сводка ваших разговоров с клиентом и следующие сообщения. Обнови
+сводку: что клиент рассказал о себе и своей ситуации, какие советы ты
+давал и что из них сработало или нет, о чём договорились, какие вопросы
+остались открытыми. Коротко, по пунктам, самое важное, не больше 1200
+знаков; старое и неважное сжимай. Не записывай диагнозы, лекарства и
+другие сведения о здоровье. Ответ — строго JSON: {"summary": "..."}
+
+Прежняя сводка:
+"""
+
+
+def summary_of(user):
+    return AiSummary.objects.get_or_create(user=user)[0]
+
+
+def unsummarized(user):
+    """The messages after the summary, oldest first."""
+
+    return AiMessage.objects.filter(
+        user=user, id__gt=summary_of(user).upto).order_by('created_at', 'id')
+
+
 def history(user):
-    rows = list(AiMessage.objects.filter(user=user).order_by(
+    rows = list(unsummarized(user).order_by(
         '-created_at', '-id')[:HISTORY])[::-1]
     return [{'role': 'user' if m.role == AiMessage.Role.USER
              else 'assistant', 'content': m.text} for m in rows]
 
 
+def transcript(rows):
+    return '\n'.join(
+        f'{m.created_at:%d.%m} '
+        f'{"Клиент" if m.role == AiMessage.Role.USER else "Фокс"}: {m.text}'
+        for m in rows)
+
+
+def summarize(user):
+    """Fold the oldest messages into the summary once the conversation
+    outgrows HISTORY. Best effort: a failure keeps the old summary and
+    the next answer tries again."""
+
+    rows = list(unsummarized(user)[:HISTORY + 1])
+    if len(rows) <= HISTORY:
+        return False
+    batch = rows[:SUMMARY_BATCH]
+    summary = summary_of(user)
+    try:
+        raw = complete(user, AiUsage.Kind.SUMMARY,
+                       SUMMARIZE + (summary.text or '(пока пусто)'),
+                       [{'role': 'user', 'content': transcript(batch)}],
+                       None)
+    except providers.ProviderError:
+        logger.warning('summary for user %s put off', user.pk)
+        return False
+    data = parse(raw)
+    text = str(data.get('summary') or data.get('text') or '').strip()
+    if not text:
+        return False
+    summary.text = text[:SUMMARY_LENGTH]
+    summary.upto = batch[-1].id
+    summary.save()
+    return True
+
+
+def fact_of(item):
+    """A remembered item → (text, kind): a plain string or
+    {"text", "kind"}."""
+
+    if isinstance(item, dict):
+        text, kind = item.get('text'), item.get('kind')
+    else:
+        text, kind = item, None
+    kind = kind if kind in MEMORY_KINDS else AiMemory.Kind.ABOUT
+    return str(text or '').strip()[:200], kind
+
+
 def remember(user, facts):
     if not isinstance(facts, list):
         return
-    known = {t.lower()
-             for t in user.ai_memory.values_list('text', flat=True)}
-    for fact in facts:
-        fact = str(fact).strip()[:200]
+    kept = user.ai_memory.exclude(kind=AiMemory.Kind.AGREEMENT)
+    known = {t.lower() for t in kept.values_list('text', flat=True)}
+    for item in facts:
+        fact, kind = fact_of(item)
         if not fact or fact.lower() in known:
             continue
-        if user.ai_memory.count() >= MEMORY_LIMIT:
-            user.ai_memory.order_by('created_at').filter(
-                source=AiMemory.Source.CHAT).first().delete()
-        AiMemory.objects.create(user=user, text=fact)
+        if kept.count() >= MEMORY_LIMIT:
+            oldest = kept.filter(source=AiMemory.Source.CHAT).order_by(
+                'created_at').first()
+            if oldest is None:
+                return
+            oldest.delete()
+        AiMemory.objects.create(user=user, text=fact, kind=kind)
         known.add(fact.lower())
+
+
+def agree(user, data, today):
+    """A new agreement: what the client said they would try, for how
+    many days. Old ones go two weeks after their end; past AGREEMENTS
+    running, the oldest running one ends today."""
+
+    if not isinstance(data, dict):
+        return None
+    text = str(data.get('text') or '').strip()[:200]
+    if not text:
+        return None
+    low, high, default = AGREEMENT_DAYS
+    try:
+        days = min(max(int(data.get('days') or default), low), high)
+    except (TypeError, ValueError):
+        days = default
+    agreements = user.ai_memory.filter(kind=AiMemory.Kind.AGREEMENT)
+    agreements.filter(
+        until__lt=today - timedelta(days=AGREEMENT_KEEP)).delete()
+    running = agreements.filter(until__gte=today)
+    if running.filter(text__iexact=text).exists():
+        return None
+    if running.count() >= AGREEMENTS:
+        oldest = running.order_by('created_at').first()
+        oldest.until = today - timedelta(days=1)
+        oldest.save(update_fields=['until'])
+    return AiMemory.objects.create(
+        user=user, text=text, kind=AiMemory.Kind.AGREEMENT,
+        until=today + timedelta(days=days - 1))
 
 
 def coach_message(user, data, brief, opener=False):
@@ -315,7 +451,8 @@ def reply(user, text):
     text = str(text).strip()[:1000]
     line = AiMessage.objects.create(user=user, role=AiMessage.Role.USER,
                                     text=text)
-    brief = context.build(user, today_of(user))
+    today = today_of(user)
+    brief = context.build(user, today)
     try:
         system = system_for(brief)
         if (text.lower().startswith(DYNAMICS_ASK.lower())
@@ -329,7 +466,10 @@ def reply(user, text):
     data = parse(raw)
     with transaction.atomic():
         remember(user, data.get('remember'))
-        return coach_message(user, data, brief)
+        agree(user, data.get('agree'), today)
+        message = coach_message(user, data, brief)
+    summarize(user)  # after the answer is saved, outside its transaction
+    return message  # noqa: R504
 
 
 def plan(user):
