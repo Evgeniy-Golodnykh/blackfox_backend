@@ -346,3 +346,39 @@ class CoachAccountTests(QuestionnaireTestCase):
         self.assertTrue(archived[0]['archived'])
         self.assertEqual([q.pk for q in flow.stale_new()], [real.pk])
         self.assertEqual(sum(w['received'] for w in flow.funnel(2)), 1)
+
+
+class LinkClientsMigrationTests(QuestionnaireTestCase):
+    """The one-off fix for clients who came by a link before."""
+
+    def run_it(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        import_module(
+            'questionnaire.migrations.0004_link_clients_assigned').mark(
+            apps, None)
+
+    def test_old_link_clients_become_assigned(self):
+        waiting = make_application(user=self.client_user)
+        CoachClient.objects.create(client=self.client_user, coach=self.coach,
+                                   source=CoachClient.Source.INVITE)
+        by_admin = make_application(user=self.other_user)
+        CoachClient.objects.create(client=self.other_user, coach=self.coach,
+                                   source=CoachClient.Source.ADMIN)
+        self.run_it()
+        waiting.refresh_from_db()
+        self.assertEqual(waiting.progress.stage, Stage.ASSIGNED)
+        self.assertEqual(waiting.progress.coach, self.coach)
+        self.assertFalse(ApplicationProgress.objects.filter(
+            questionnaire=by_admin).exists())
+
+    def test_closed_ones_stay(self):
+        declined = make_application(user=self.client_user)
+        flow.set_stage(declined, Stage.DECLINED, reason='дорого')
+        CoachClient.objects.create(client=self.client_user, coach=self.coach,
+                                   source=CoachClient.Source.INVITE)
+        self.run_it()
+        declined.refresh_from_db()
+        self.assertEqual(declined.progress.stage, Stage.DECLINED)
