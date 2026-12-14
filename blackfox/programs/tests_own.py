@@ -4,7 +4,7 @@ from unittest import mock
 from rest_framework.test import APITestCase
 
 from programs.models import OwnWorkout
-from programs.tests import make
+from programs.tests import User, make
 
 TODAY = date(2026, 12, 14)
 URL = '/api/training/own/'
@@ -70,3 +70,30 @@ class OwnWorkoutTests(APITestCase):
     def test_needs_sign_in(self):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get(URL).status_code, 401)
+
+    def test_coach_sees_own_clients_only(self):
+        from coaching.models import CoachClient
+
+        self.add(minutes=30)
+        coach = User.objects.create_user(
+            username='coach', email='coach@example.com',
+            password='Str0ng-pass-1', gender=User.Gender.MALE,
+            role=User.Roles.COACH)
+        self.client.force_authenticate(coach)
+        with today():
+            self.assertEqual(self.client.get(
+                URL, {'user': 'anna'}).status_code, 403)
+        CoachClient.objects.create(coach=coach, client=self.anna)
+        with today():
+            rows = self.client.get(URL, {'user': 'anna'}).data
+            # Reading only: what the coach adds is their own.
+            self.client.post(URL, {'done_on': '2026-12-14', 'kind': 'swim',
+                                   'user': 'anna'}, format='json')
+            again = self.client.get(URL, {'user': 'anna'}).data
+        self.assertEqual([r['minutes'] for r in rows], [30])
+        self.assertEqual(len(again), 1)
+        # A client can't look at another client's.
+        self.client.force_authenticate(make('boris'))
+        with today():
+            self.assertEqual([r['label'] for r in self.client.get(
+                URL, {'user': 'anna'}).data], [])

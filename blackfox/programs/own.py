@@ -10,6 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from coaching.access import target_user
 from course.progress import local_today
 from programs.models import OwnWorkout
 
@@ -43,12 +44,14 @@ def own_of(user):
 class OwnWorkoutsView(APIView):
     """GET /api/training/own/?from=&to= — the client's own workouts in
     those dates (by default the last four months and the next two);
-    POST — add one."""
+    `?user=<username>` — a client's, for their coach or an admin (read
+    only). POST — add one (always one's own)."""
 
     permission_classes = (IsAuthenticated,)
 
     def get(self, request):
-        today = local_today(request.user)
+        user = target_user(request)
+        today = local_today(user)
         field = serializers.DateField()
         try:
             start = field.to_internal_value(
@@ -60,7 +63,7 @@ class OwnWorkoutsView(APIView):
         except serializers.ValidationError:
             return Response({'detail': bad_range_message},
                             status=status.HTTP_400_BAD_REQUEST)
-        rows = own_of(request.user).filter(done_on__range=(start, end))
+        rows = own_of(user).filter(done_on__range=(start, end))
         return Response(OwnWorkoutSerializer(rows, many=True).data)
 
     def post(self, request):
