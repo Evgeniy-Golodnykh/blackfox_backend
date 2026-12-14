@@ -1,7 +1,7 @@
 from django.contrib import admin
 
 from programs.models import (
-    PersonalProgram, ProgramDay, ProgramEnrollment, ProgramInfo,
+    OwnWorkout, PersonalProgram, ProgramDay, ProgramEnrollment, ProgramInfo,
     ProgramLabel, ProgramPhoto, ProgramPrice, ProgramSchedule,
     TrainingProgram, WorkoutComment, WorkoutLog,
 )
@@ -83,3 +83,12 @@ class PersonalProgramAdmin(admin.ModelAdmin):
 class WorkoutCommentAdmin(admin.ModelAdmin):
     list_display = ('day', 'author', 'created_at', 'read_at')
     raw_id_fields = ('day', 'author')
+
+
+@admin.register(OwnWorkout)
+class OwnWorkoutAdmin(admin.ModelAdmin):
+    list_display = ('user', 'done_on', 'kind', 'title', 'minutes')
+    list_filter = ('kind',)
+    search_fields = ('user__username', 'user__email', 'title')
+    date_hierarchy = 'done_on'
+    raw_id_fields = ('user',)

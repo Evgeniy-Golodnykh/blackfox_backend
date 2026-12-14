@@ -6,6 +6,7 @@ from programs.admin_api import (
     AdminImportView, AdminPhotoView, AdminProgramsView, AdminProgramView,
     CandidatesView, ReviewView, StaffParticipantsView, StaffProgramsView,
 )
+from programs.own import OwnWorkoutsView, OwnWorkoutView
 from programs.tables import table_view
 from programs.personal import (
     PersonalProgramsView, PersonalProgramView, WorkoutCommentsView,
@@ -54,6 +55,9 @@ urlpatterns = [
          name='personal-program'),
     path('programs/<slug:slug>/days/<int:day>/comments/',
          WorkoutCommentsView.as_view(), name='workout-comments'),
+    path('training/own/', OwnWorkoutsView.as_view(), name='own-workouts'),
+    path('training/own/<int:pk>/', OwnWorkoutView.as_view(),
+         name='own-workout'),
     path('programs/', MyProgramsView.as_view(), name='programs'),
     path('programs/catalog/', ProgramCatalogView.as_view(),
          name='programs-catalog'),

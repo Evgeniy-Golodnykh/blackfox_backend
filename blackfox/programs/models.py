@@ -427,3 +427,61 @@ class WorkoutComment(models.Model):
 
     def __str__(self):
         return f'{self.day} · {self.author}'
+
+
+class OwnWorkout(models.Model):
+    """A workout the client did (or plans) on their own, beside the
+    programs: a run, the gym, a match. It sits in the same training
+    calendar as the programs' days."""
+
+    class Kind(models.TextChoices):
+        RUN = 'run', 'Бег'
+        STRENGTH = 'strength', 'Силовая'
+        FUNCTIONAL = 'functional', 'Функциональная'
+        CARDIO = 'cardio', 'Кардио'
+        BIKE = 'bike', 'Велосипед'
+        SWIM = 'swim', 'Плавание'
+        YOGA = 'yoga', 'Йога, растяжка'
+        GAME = 'game', 'Игровой спорт'
+        OTHER = 'other', 'Другое'
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,
+                             on_delete=models.CASCADE,
+                             related_name='own_workouts',
+                             verbose_name='клиент')
+    done_on = models.DateField(verbose_name='дата')
+    kind = models.CharField(max_length=10, choices=Kind.choices,
+                            default=Kind.OTHER, verbose_name='вид')
+    title = models.CharField(max_length=120, blank=True, default='',
+                             verbose_name='название',
+                             help_text='Пусто — по виду.')
+    minutes = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(1440)],
+        verbose_name='минут')
+    result = models.CharField(max_length=300, blank=True, default='',
+                              verbose_name='результат',
+                              help_text='Км, веса, время, раунды.')
+    feel = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name='самочувствие (1–5)')
+    note = models.TextField(blank=True, default='', max_length=2000,
+                            verbose_name='заметка')
+    created_at = models.DateTimeField(auto_now_add=True,
+                                      verbose_name='добавлена')
+    updated_at = models.DateTimeField(auto_now=True,
+                                      verbose_name='изменена')
+
+    class Meta:
+        ordering = ['-done_on', '-id']
+        verbose_name = 'Своя тренировка'
+        verbose_name_plural = 'Свои тренировки'
+        indexes = [models.Index(fields=['user', 'done_on'])]
+
+    def __str__(self):
+        return f'{self.user} · {self.done_on:%d.%m.%Y} · {self.label}'
+
+    @property
+    def label(self):
+        return self.title or self.get_kind_display()
