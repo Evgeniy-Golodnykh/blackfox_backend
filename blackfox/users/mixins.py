@@ -3,7 +3,11 @@ from rest_framework import serializers
 
 User = get_user_model()
 
-error_email_message = 'A user with this e-mail already exists'
+error_email_message = 'Этот e-mail уже занят.'
+error_signup_email_message = (
+    'Этот e-mail уже зарегистрирован — войдите. Если нужен ещё и аккаунт '
+    'тренера, после входа откройте «Настройки» → «Я ещё и тренер».'
+)
 error_username_message = 'A user with that username already exists'
 error_first_name_message = 'Please enter your firstname'
 error_last_name_message = 'Please enter your lastname'

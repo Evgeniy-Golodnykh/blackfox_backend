@@ -21,7 +21,7 @@ from tgbot.scheduler import send_now
 from tgbot.serializers import NotificationSettingsSerializer
 from tgbot.tips import day_tips
 from tgbot.telegram_api import SENT, edit_message, send_message
-from tgbot.services import TelegramTakenError, link_telegram
+from tgbot.services import TelegramTakenError, account_for, link_telegram
 from users.serializers import CustomUserSerializer
 
 User = get_user_model()
@@ -56,9 +56,7 @@ class TelegramLoginView(APIView):
                 {'detail': invalid_init_data_message},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
-        account = TelegramAccount.objects.select_related('user').filter(
-            telegram_id=tg_user['id'],
-        ).first()
+        account = account_for(tg_user['id'])
         if account is None or not account.user.is_active:
             return Response(
                 {'detail': not_linked_message},
@@ -136,17 +134,20 @@ class MyNotificationsView(APIView):
 def set_all_notifications(telegram_id, enabled):
     """/start and /stop in the bot: every kind on or off at once."""
 
-    account = TelegramAccount.objects.filter(telegram_id=telegram_id).first()
-    if account is None:
+    # Every account of the person who wrote (a client who is a coach too).
+    users = list(TelegramAccount.objects.filter(
+        telegram_id=telegram_id).values_list('user_id', flat=True))
+    if not users:
         return False
-    NotificationSettings.objects.update_or_create(
-        user_id=account.user_id,
-        defaults={flag: enabled for flag in NotificationSettings.FLAGS},
-    )
+    for user_id in users:
+        NotificationSettings.objects.update_or_create(
+            user_id=user_id,
+            defaults={flag: enabled for flag in NotificationSettings.FLAGS},
+        )
     if not enabled:  # /stop and blocking switch the supplements off too
         from supplements.models import SupplementSettings
 
-        SupplementSettings.objects.filter(user_id=account.user_id).update(
+        SupplementSettings.objects.filter(user_id__in=users).update(
             reminders=False)
     return True
 
@@ -258,9 +259,7 @@ class TelegramWebhookView(APIView):
         sender = query.get('from') or {}
         answer = {'method': 'answerCallbackQuery',
                   'callback_query_id': str(query.get('id', ''))}
-        account = TelegramAccount.objects.select_related('user').filter(
-            telegram_id=sender.get('id'),
-        ).first()
+        account = account_for(sender.get('id'))
         data = str(query.get('data') or '')
         if account is not None and data.startswith(f'{morning.PREFIX}:'):
             message = query.get('message') or {}
@@ -321,9 +320,7 @@ class TelegramWebhookView(APIView):
 
         command, _, argument = text.strip().partition(' ')
         command = command.split('@')[0]
-        account = TelegramAccount.objects.select_related('user').filter(
-            telegram_id=telegram_id,
-        ).first()
+        account = account_for(telegram_id)
 
         if command == '/start' and argument.strip():
             return self.start_with(chat['id'], sender, account,
@@ -344,8 +341,8 @@ class TelegramWebhookView(APIView):
             )
         if command == '/start':
             if not account.can_write:
-                account.can_write = True
-                account.save(update_fields=['can_write'])
+                TelegramAccount.objects.filter(
+                    telegram_id=telegram_id).update(can_write=True)
             # A client: reports back on, with or without a plan.
             if user.role == User.Roles.USER:
                 onboarding.set_reports(user, True)

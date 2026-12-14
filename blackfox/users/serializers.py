@@ -4,7 +4,7 @@ from djoser.compat import get_user_email_field_name
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from users.mixins import UserValidationMixin
+from users.mixins import UserValidationMixin, error_signup_email_message
 from users.models import CoachProfile, User
 
 error_match_password_message = 'Password confirmation does not match'
@@ -42,12 +42,14 @@ class CustomUserSerializer(serializers.ModelSerializer):
     duties = serializers.SerializerMethodField(read_only=True)
     ai_coach = serializers.SerializerMethodField(read_only=True)
     ai_tools = serializers.SerializerMethodField(read_only=True)
+    sign_in_email = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = User
         fields = (
             'id',
             'email',
+            'sign_in_email',
             'username',
             'first_name',
             'last_name',
@@ -63,6 +65,12 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'ai_coach',
             'ai_tools',
         )
+
+    def get_sign_in_email(self, obj):
+        """A client's own coach account is signed in to through the client
+        account: its e-mail, not the coach account's. None for the rest."""
+
+        return obj.owner.email if obj.owner_id else None
 
     def get_ai_coach(self, obj):
         """Whether Фокс, the AI coach, is on for this client."""
@@ -143,6 +151,12 @@ class CustomUserCreateSerializer(
             'consent',
             'claim_token',
         )
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if User.objects.filter(email=value).exists():
+            raise serializers.ValidationError(error_signup_email_message)
+        return value
 
     def validate_consent(self, value):
         if not value:

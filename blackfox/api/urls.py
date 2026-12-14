@@ -21,6 +21,9 @@ from training.manual import ManualFoodView
 from training.views import (
     BodyStatsDiaryViewSet, FoodDiaryViewSet, ProjectViewSet,
 )
+from users.linked import (
+    AddCoachAccountView, LinkedAccountsView, SwitchAccountView,
+)
 from users.views import CustomUserViewSet
 
 router = DefaultRouter()
@@ -52,6 +55,12 @@ urlpatterns = [
     path('activity/', ActivityView.as_view(), name='activity'),
     path('client-errors/', ClientErrorView.as_view(), name='client-errors'),
     path('admin/analytics/', AnalyticsView.as_view(), name='admin-analytics'),
+    path('users/me/linked/', LinkedAccountsView.as_view(),
+         name='linked-accounts'),
+    path('users/me/linked/coach/', AddCoachAccountView.as_view(),
+         name='linked-add-coach'),
+    path('users/me/linked/<int:pk>/switch/', SwitchAccountView.as_view(),
+         name='linked-switch'),
     path('admin/users/<str:username>/', AdminUserView.as_view(),
          name='admin-user'),
     path('', include('aicoach.urls')),

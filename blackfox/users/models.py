@@ -63,6 +63,19 @@ class User(AbstractUser):
         verbose_name='почта подтверждена',
     )
 
+    # One person's second account: a client who is a coach too gets a
+    # coach account tied to their own. They sign in with the client
+    # account's e-mail and password and switch with one tap; the bot
+    # writes to both in the same Telegram.
+    owner = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='linked_accounts',
+        verbose_name='основной аккаунт',
+    )
+
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username']
 

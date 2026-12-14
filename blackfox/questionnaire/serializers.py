@@ -98,10 +98,9 @@ class QuestionnaireCreateSerializer(serializers.ModelSerializer):
                 questionnaire=questionnaire, telegram_id=telegram_id)
             # Their Telegram is already linked to a client's account: the
             # application is theirs at once, no invite needed.
-            from tgbot.models import TelegramAccount
+            from tgbot.services import account_for
 
-            account = TelegramAccount.objects.select_related('user').filter(
-                telegram_id=telegram_id).first()
+            account = account_for(telegram_id)
             if account is not None:
                 invites.link_to_user(questionnaire, account.user)
             transaction.on_commit(

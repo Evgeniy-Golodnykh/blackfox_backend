@@ -14,8 +14,11 @@ class TelegramAccount(models.Model):
         related_name='telegram',
         verbose_name='аккаунт',
     )
+    # One Telegram per person: the same id sits on each of one person's
+    # accounts (a client who is a coach too) and on nobody else's —
+    # link_telegram keeps it so.
     telegram_id = models.BigIntegerField(
-        unique=True,
+        db_index=True,
         verbose_name='Telegram ID',
     )
     username = models.CharField(
