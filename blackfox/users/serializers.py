@@ -50,6 +50,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'id',
             'email',
             'sign_in_email',
+            'date_joined',
             'username',
             'first_name',
             'last_name',
@@ -65,6 +66,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'ai_coach',
             'ai_tools',
         )
+        read_only_fields = ('date_joined',)
 
     def get_sign_in_email(self, obj):
         """A client's own coach account is signed in to through the client
