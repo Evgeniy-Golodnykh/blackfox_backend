@@ -1,8 +1,8 @@
 from django.contrib import admin
 
 from programs.models import (
-    OwnWorkout, PersonalProgram, ProgramDay, ProgramEnrollment, ProgramInfo,
-    ProgramLabel, ProgramPhoto, ProgramPrice, ProgramSchedule,
+    CoachExercise, OwnWorkout, PersonalProgram, ProgramDay, ProgramEnrollment,
+    ProgramInfo, ProgramLabel, ProgramPhoto, ProgramPrice, ProgramSchedule,
     TrainingProgram, WorkoutComment, WorkoutLog,
 )
 
@@ -92,3 +92,10 @@ class OwnWorkoutAdmin(admin.ModelAdmin):
     search_fields = ('user__username', 'user__email', 'title')
     date_hierarchy = 'done_on'
     raw_id_fields = ('user',)
+
+
+@admin.register(CoachExercise)
+class CoachExerciseAdmin(admin.ModelAdmin):
+    list_display = ('name', 'owner', 'video', 'updated_at')
+    search_fields = ('name', 'owner__email')
+    raw_id_fields = ('owner',)

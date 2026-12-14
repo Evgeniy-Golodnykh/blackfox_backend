@@ -490,3 +490,34 @@ class OwnWorkout(models.Model):
     @property
     def label(self):
         return self.title or self.get_kind_display()
+
+
+class CoachExercise(models.Model):
+    """«Мои упражнения»: a coach's own exercise with its video, offered
+    by its first letters in the workout constructor. Changing the video
+    here changes it in every day of the coach's programs."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL,
+                              on_delete=models.CASCADE,
+                              related_name='exercises',
+                              verbose_name='тренер')
+    name = models.CharField(max_length=120, verbose_name='название')
+    video = models.URLField(max_length=500, blank=True, default='',
+                            verbose_name='видео')
+    usual = models.CharField(max_length=80, blank=True, default='',
+                             verbose_name='обычно',
+                             help_text='Как его обычно пишут: «5 × 5 70%».')
+    created_at = models.DateTimeField(auto_now_add=True,
+                                      verbose_name='добавлено')
+    updated_at = models.DateTimeField(auto_now=True,
+                                      verbose_name='изменено')
+
+    class Meta:
+        verbose_name = 'Упражнение тренера'
+        verbose_name_plural = 'Упражнения тренеров'
+        ordering = ['name', 'id']
+        # Case is checked in the API too («присед» = «Присед»).
+        unique_together = ('owner', 'name')
+
+    def __str__(self):
+        return self.name
