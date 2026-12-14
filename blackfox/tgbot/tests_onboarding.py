@@ -76,8 +76,13 @@ class OnboardingTests(APITestCase):
         body = self.say('/start')
         self.assertIn('Я бот BFN', body['text'])
         urls = [b['web_app']['url'] for b in buttons(body)]
+        # Each way in has its own button: a coach, alone, programs, a coach
+        # signing up — and the sign-in.
         self.assertTrue(urls[0].endswith('/questionnaire'))
-        self.assertTrue(urls[1].endswith('/login'))
+        self.assertTrue(urls[1].endswith('/signup?role=user'))
+        self.assertTrue(urls[2].endswith('/signup?role=user&goal=programs'))
+        self.assertTrue(urls[3].endswith('/signup?role=coach'))
+        self.assertTrue(urls[4].endswith('/login'))
         self.assertIn('/help', self.say('что ты умеешь?')['text'])
 
     @mock.patch('tgbot.onboarding.threading.Thread')

@@ -271,7 +271,7 @@ class WebhookTests(APITestCase):
     def test_plain_start_when_not_linked_points_to_login(self):
         body = self.start().json()
         self.assertIn('войдите', body['text'])
-        button = body['reply_markup']['inline_keyboard'][1][0]
+        button = body['reply_markup']['inline_keyboard'][-1][0]
         self.assertTrue(button['web_app']['url'].endswith('/login'))
 
     def test_block_and_unblock(self):
