@@ -174,7 +174,8 @@ def applications_block(since):
     from questionnaire import flow
     from questionnaire.models import Questionnaire
 
-    apps = list(Questionnaire.objects.filter(created_at__gte=since)
+    apps = list(flow.without_coach_accounts(Questionnaire.objects)
+                .filter(created_at__gte=since)
                 .select_related('progress', 'user__project_user'))
     active = sum(1 for q in apps
                  if flow.stage_of(q) == flow.Stage.ACTIVE)

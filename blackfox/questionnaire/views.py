@@ -11,7 +11,7 @@ from questionnaire import claims, flow
 from questionnaire.models import Questionnaire
 from questionnaire.serializers import (
     ClaimSerializer, MyQuestionnaireSerializer, QuestionnaireCreateSerializer,
-    QuestionnaireSerializer,
+    QuestionnaireSerializer, person,
 )
 from questionnaire import invites
 from questionnaire.models import ApplicationInvite
@@ -21,6 +21,8 @@ not_a_client_message = 'Привязать анкету может только 
 no_questionnaire_message = 'Анкеты нет.'
 already_linked_message = 'Анкета уже привязана к аккаунту.'
 no_coach_message = 'Такого тренера нет.'
+has_coach_message = ('Клиент уже у тренера {name}. Перевести '
+                     'к новому тренеру?')
 other_coach_message = ('У клиента уже есть план у другого тренера — '
                        'сначала смените тренера в проекте.')
 
@@ -103,9 +105,10 @@ class QuestionnaireViewSet(
         if self.action != 'list':
             return queryset
         # Closed over 30 days ago: only on request (?archived=1).
+        # Applications from coach accounts sit there too.
         if self.request.query_params.get('archived'):
-            return queryset.filter(**flow.archived_filter())
-        return queryset.exclude(**flow.archived_filter())
+            return queryset.filter(flow.archived_q())
+        return queryset.exclude(flow.archived_q())
 
     def get_permissions(self):
         if self.action == 'create':
@@ -187,11 +190,20 @@ class QuestionnaireViewSet(
         if coach is None:
             return Response({'detail': no_coach_message},
                             status=status.HTTP_400_BAD_REQUEST)
+        force = request.data.get('force') in (True, 'true', '1', 1)
         try:
-            flow.assign_coach(questionnaire, coach)
+            flow.assign_coach(questionnaire, coach, force=force)
         except flow.AssignError:
             return Response({'detail': other_coach_message},
                             status=status.HTTP_409_CONFLICT)
+        except flow.HasCoachError as error:
+            return Response({
+                'detail': has_coach_message.format(name=' '.join(
+                    filter(None, [error.coach.first_name,
+                                  error.coach.last_name]))
+                    or error.coach.username),
+                'has_coach': person(error.coach),
+            }, status=status.HTTP_409_CONFLICT)
         questionnaire = self.get_queryset().get(pk=questionnaire.pk)
         return Response(QuestionnaireSerializer(questionnaire).data)
 

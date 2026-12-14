@@ -67,7 +67,21 @@ def getattr_progress(questionnaire):
         return None
 
 
+def from_coach_account(questionnaire):
+    """Sent from (or linked to) a coach's account — a coach who filled the
+    client's application: kept, but in the archive and out of the counts."""
+
+    user = questionnaire.user
+    return user is not None and user.role == user.Roles.COACH
+
+
+def without_coach_accounts(queryset):
+    return queryset.exclude(user__role='coach')
+
+
 def is_archived(questionnaire, now=None):
+    if from_coach_account(questionnaire):
+        return True
     progress = getattr_progress(questionnaire)
     if progress is None or progress.stage not in CLOSED:
         return False
@@ -76,13 +90,20 @@ def is_archived(questionnaire, now=None):
 
 
 def archived_filter(now=None):
-    """Kwargs selecting archived applications (for .filter / .exclude)."""
+    """Kwargs selecting applications closed long ago (for .filter /
+    .exclude); `archived_q` adds the ones from coach accounts."""
 
     return {
         'progress__stage__in': CLOSED,
         'progress__stage_changed_at__lt': (now or timezone.now())
         - ARCHIVE_AFTER,
     }
+
+
+def archived_q(now=None):
+    from django.db.models import Q
+
+    return Q(**archived_filter(now)) | Q(user__role='coach')
 
 
 def progress_for(questionnaire):
@@ -119,13 +140,23 @@ def set_stage(questionnaire, stage, reason='', coach=None, now=None):
 
 
 class AssignError(Exception):
-    """The linked client already works with another coach."""
+    """The linked client already has a plan from another coach."""
 
 
-def assign_coach(questionnaire, coach):
+class HasCoachError(Exception):
+    """The linked client already works with another coach (came by a
+    link, no plan yet): moving them needs the admin's word."""
+
+    def __init__(self, coach):
+        super().__init__(coach)
+        self.coach = coach
+
+
+def assign_coach(questionnaire, coach, force=False):
     """Admin: give the application to a coach. A linked account goes to
     the coach's clients right away (as «Ждёт плана»); otherwise it waits
-    in the coach's «Заявки» until the person signs up."""
+    in the coach's «Заявки» until the person signs up. A client already
+    with another coach moves only with `force`."""
 
     from coaching.models import CoachClient
     from training.models import Project
@@ -136,6 +167,10 @@ def assign_coach(questionnaire, coach):
                    if user is not None else None)
         if project is not None and project.coach_id != coach.pk:
             raise AssignError
+        link = (CoachClient.objects.select_related('coach')
+                .filter(client=user).first() if user is not None else None)
+        if link is not None and link.coach_id != coach.pk and not force:
+            raise HasCoachError(link.coach)
         if user is not None:
             CoachClient.objects.update_or_create(
                 client=user,
@@ -166,6 +201,24 @@ def follow_assigned_coach(questionnaire):
     except OtherCoachError:
         logger.info('Application %s: client already has another coach',
                     questionnaire.pk)
+
+
+def mark_joined(user, coach):
+    """The client came to a coach by a link (the coach's, a friend's, the
+    bot's): their applications say so — «Назначен тренер» with that coach
+    («На ведении» once there's a plan) — instead of waiting as «Новые»
+    for the admin."""
+
+    for questionnaire in Questionnaire.objects.filter(
+            user=user).select_related('progress', 'user__project_user'):
+        stage = stage_of(questionnaire)
+        if stage in CLOSED or stage == Stage.ACTIVE:
+            continue
+        progress = getattr_progress(questionnaire)
+        if (stage == Stage.ASSIGNED and progress is not None
+                and progress.coach_id == coach.pk):
+            continue
+        set_stage(questionnaire, Stage.ASSIGNED, coach=coach)
 
 
 def mark_active_for(user):
@@ -212,7 +265,7 @@ def stale_new(now=None):
     """«Новые» waiting over 24 hours that nobody was reminded about."""
 
     now = now or timezone.now()
-    candidates = Questionnaire.objects.filter(
+    candidates = without_coach_accounts(Questionnaire.objects).filter(
         created_at__lt=now - ANSWER_WITHIN,
         created_at__gte=now - REMIND_ONLY_WITHIN,
     ).select_related('progress', 'user__project_user')
@@ -265,7 +318,7 @@ def funnel(weeks=8, now=None):
         rows[week] = {'week': week.isoformat(), 'received': 0,
                       'contacted': 0, 'assigned': 0, 'active': 0,
                       'paid': None, 'response_hours': []}
-    applications = Questionnaire.objects.filter(
+    applications = without_coach_accounts(Questionnaire.objects).filter(
         created_at__date__gte=start).select_related('progress',
                                                     'user__project_user')
     for q in applications:

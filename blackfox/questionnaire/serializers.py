@@ -148,6 +148,7 @@ class QuestionnaireSerializer(serializers.ModelSerializer):
     project = serializers.SerializerMethodField()
     invite = serializers.SerializerMethodField()
     maybe_user = serializers.SerializerMethodField()
+    coach_account = serializers.SerializerMethodField()
 
     class Meta:
         model = Questionnaire
@@ -155,6 +156,7 @@ class QuestionnaireSerializer(serializers.ModelSerializer):
             'id', 'version', 'answers', 'created_at', 'status', 'note', 'user',
             'stage', 'reason', 'coach', 'archived', 'stage_changed_at',
             'from_telegram', 'project', 'invite', 'maybe_user',
+            'coach_account',
         )
         # `status` — the old three-value field, still writable for older
         # app versions; the stage is what the app shows now.
@@ -215,6 +217,10 @@ class QuestionnaireSerializer(serializers.ModelSerializer):
 
     def get_maybe_user(self, obj):
         return invites.maybe_registered(obj)
+
+    def get_coach_account(self, obj):
+        # Linked to a coach's account: in the archive, out of the counts.
+        return flow.from_coach_account(obj)
 
 
 class MyQuestionnaireSerializer(serializers.ModelSerializer):

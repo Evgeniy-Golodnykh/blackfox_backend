@@ -25,6 +25,10 @@ def join_coach(client, coach, source=CoachClient.Source.INVITE):
                 raise OtherCoachError
             return False
         CoachClient.objects.create(client=client, coach=coach, source=source)
+        if source != CoachClient.Source.ADMIN:
+            from questionnaire.flow import mark_joined
+
+            mark_joined(client, coach)
     return True
 
 

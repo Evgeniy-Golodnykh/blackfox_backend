@@ -31,4 +31,10 @@ def claim(user, token):
         return None
     questionnaire.refresh_from_db()
     flow.follow_assigned_coach(questionnaire)
+    # Came by a coach's link before sending it: it's that coach's.
+    from coaching.access import coach_of
+
+    coach = coach_of(user)
+    if coach is not None:
+        flow.mark_joined(user, coach)
     return questionnaire

@@ -262,3 +262,87 @@ class FunnelTests(QuestionnaireTestCase):
                           week['assigned'], week['active']), (2, 1, 1, 1))
         self.assertEqual(week['median_response_hours'], 3.0)
         self.assertIsNone(week['paid'])
+
+
+@mock.patch('questionnaire.flow.notify_coach_of_application')
+class CameByLinkTests(QuestionnaireTestCase):
+    """A client who came by a coach's link: the application is that
+    coach's, not a «Новая» for the admin; moving them takes a yes."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.admin)
+
+    def make_coach(self, name):
+        from questionnaire.tests import make_user
+        return make_user(name, self.coach.Roles.COACH)
+
+    def test_joining_marks_the_application_assigned(self, _):
+        from coaching.services import join_coach
+
+        application = make_application(user=self.client_user)
+        join_coach(self.client_user, self.coach)
+        application.refresh_from_db()
+        self.assertEqual(flow.stage_of(application), Stage.ASSIGNED)
+        self.assertEqual(application.progress.coach, self.coach)
+        # Not nagged about and counted as assigned.
+        Questionnaire.objects.filter(pk=application.pk).update(
+            created_at=timezone.now() - timedelta(days=2))
+        self.assertEqual(flow.stale_new(), [])
+        self.assertEqual(sum(w['assigned'] for w in flow.funnel(2)), 1)
+
+    def test_application_sent_after_joining(self, _):
+        from coaching.services import join_coach
+
+        join_coach(self.client_user, self.coach)
+        token = self.submit().json()['claim_token']
+        self.client.force_authenticate(self.client_user)
+        self.client.post(f'{URL}claim/', {'claim_token': token},
+                         format='json')
+        application = Questionnaire.objects.get(user=self.client_user)
+        self.assertEqual(flow.stage_of(application), Stage.ASSIGNED)
+        self.assertEqual(application.progress.coach, self.coach)
+
+    def test_a_plan_makes_it_active(self, _):
+        from coaching.services import join_coach
+
+        make_project(self.client_user, self.coach)
+        application = make_application(user=self.client_user)
+        join_coach(self.client_user, self.coach)
+        self.assertEqual(flow.stage_of(application), Stage.ACTIVE)
+
+    def test_no_silent_move_to_another_coach(self, _):
+        from coaching.services import join_coach
+
+        other = self.make_coach('wolf')
+        application = make_application(user=self.client_user)
+        join_coach(self.client_user, self.coach)
+        url = f'{URL}{application.pk}/assign/'
+        refused = self.client.post(url, {'coach': 'wolf'}, format='json')
+        self.assertEqual(refused.status_code, 409)
+        self.assertEqual(refused.json()['has_coach']['username'], 'coach')
+        self.assertEqual(CoachClient.objects.get(
+            client=self.client_user).coach, self.coach)
+        moved = self.client.post(url, {'coach': 'wolf', 'force': True},
+                                 format='json')
+        self.assertEqual(moved.status_code, 200, moved.content)
+        self.assertEqual(CoachClient.objects.get(
+            client=self.client_user).coach, other)
+
+
+class CoachAccountTests(QuestionnaireTestCase):
+    """A coach who filled the client's application: kept, in the archive
+    with a mark, out of the counts and the reminders."""
+
+    def test_in_the_archive_and_out_of_the_counts(self):
+        mine = make_application(user=self.coach, days_ago=2)
+        real = make_application(user=self.client_user, days_ago=2)
+        self.client.force_authenticate(self.admin)
+        listed = [r['id'] for r in self.client.get(URL).json()]
+        archived = self.client.get(URL, {'archived': 1}).json()
+        self.assertEqual(listed, [real.pk])
+        self.assertEqual([r['id'] for r in archived], [mine.pk])
+        self.assertTrue(archived[0]['coach_account'])
+        self.assertTrue(archived[0]['archived'])
+        self.assertEqual([q.pk for q in flow.stale_new()], [real.pk])
+        self.assertEqual(sum(w['received'] for w in flow.funnel(2)), 1)
