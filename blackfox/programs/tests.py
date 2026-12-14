@@ -663,3 +663,64 @@ class StaffPreviewTests(APITestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual([d['title'] for d in response.json()['preview_days']],
                          ['День 1', 'День 3', 'День 8'])
+
+
+class LeaveProgramTests(APITestCase):
+    """«Выйти из программы»: out of the calendar and the bot; back as it
+    was — the diary, the start and the paid days, no second free week."""
+
+    def setUp(self):
+        self.program = TrainingProgram.objects.get(slug='hyrox')
+        self.program.is_published = True
+        self.program.save()
+        for day in (1, 3, 8):
+            ProgramDay.objects.create(program=self.program, day=day,
+                                      title=f'День {day}', base='База')
+        self.anna = make('anna')
+        self.client.force_authenticate(self.anna)
+        with on(1):
+            self.client.post('/api/programs/hyrox/start/')
+            self.client.put('/api/programs/hyrox/days/1/',
+                            {'level': 'base', 'feel': 4}, format='json')
+
+    def test_leave_and_come_back(self):
+        with on(5):
+            response = self.client.post('/api/programs/hyrox/leave/')
+            self.assertEqual(response.status_code, 204)
+            mine = self.client.get('/api/programs/').json()
+            self.assertEqual([p['slug'] for p in mine], [])
+            info = self.client.get('/api/programs/hyrox/')
+            self.assertEqual(info.status_code, 404)
+            self.assertTrue(info.json()['left'])
+            self.assertEqual(self.client.get(
+                '/api/programs/hyrox/days/1/').status_code, 404)
+            # Twice — nothing to leave.
+            self.assertEqual(self.client.post(
+                '/api/programs/hyrox/leave/').status_code, 404)
+        self.assertEqual(ProgramEnrollment.objects.get().left_on,
+                         START + timedelta(days=4))
+
+        # Back on day 9: the same start, so the free week is over.
+        with on(9):
+            data = self.client.post('/api/programs/hyrox/start/').json()
+            self.assertEqual(data['current_day'], 9)
+            self.assertEqual(data['today'], None)
+            self.assertEqual(self.client.get(
+                '/api/programs/hyrox/days/8/').json()['state'], 'paywall')
+        enrollment = ProgramEnrollment.objects.get()
+        self.assertIsNone(enrollment.left_on)
+        self.assertEqual(enrollment.started_on, START)
+        self.assertEqual(WorkoutLog.objects.filter(user=self.anna).count(), 1)
+
+    def test_the_bot_and_reminders_skip_it(self):
+        from programs.bot import workout_message
+        from programs.reminders import access_message
+
+        day3 = START + timedelta(days=2)
+        self.assertIsNotNone(workout_message(self.anna, day3))
+        with on(3):
+            self.client.post('/api/programs/hyrox/leave/')
+        self.assertIsNone(workout_message(self.anna, day3))
+        with mock.patch('programs.reminders.reminder_kind') as kind:
+            access_message(self.anna, START + timedelta(days=7))
+            kind.assert_not_called()

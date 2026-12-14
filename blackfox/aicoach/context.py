@@ -176,7 +176,7 @@ def workout_lines(user, today):
 
     lines = []
     for enrollment in ProgramEnrollment.objects.filter(
-            user=user).select_related('program'):
+            user=user, left_on__isnull=True).select_related('program'):
         data = overview(enrollment, today)
         if data['current_day'] < 1 or data['current_day'] > max(
                 data['total_days'], 1):

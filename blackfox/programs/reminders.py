@@ -121,7 +121,8 @@ def access_message(user, today):
 
     enrollments = (ProgramEnrollment.objects
                    .select_related('program', 'program__schedule')
-                   .filter(user=user, program__is_published=True)
+                   .filter(user=user, program__is_published=True,
+                           left_on__isnull=True)
                    .order_by('started_on'))
     for enrollment in enrollments:
         kind = reminder_kind(enrollment, today)

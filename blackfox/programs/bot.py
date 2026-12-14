@@ -18,7 +18,8 @@ def workout_message(user, local_date):
                    .select_related('program', 'program__schedule',
                                    'program__personal')
                    .filter(Q(program__is_published=True)
-                           | Q(program__personal__isnull=False), user=user)
+                           | Q(program__personal__isnull=False), user=user,
+                           left_on__isnull=True)
                    .order_by('-started_on'))
     for enrollment in enrollments:
         day = current_day(enrollment, local_date)

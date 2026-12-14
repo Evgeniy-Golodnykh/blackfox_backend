@@ -79,6 +79,11 @@ class ProgramEnrollment(models.Model):
         null=True, blank=True, verbose_name='доступ с',
         help_text='С этой даты клиенту видны дни программы, и прошедшие '
                   'до его старта. Пусто — с его старта.')
+    left_on = models.DateField(
+        null=True, blank=True, verbose_name='вышел из программы',
+        help_text='Клиент вышел сам: программы нет в его календаре, бот о '
+                  'ней не пишет. Дневник и оплата остаются — вернуться '
+                  'можно в любой момент, без новой бесплатной недели.')
 
     class Meta:
         verbose_name = 'Участник программы'

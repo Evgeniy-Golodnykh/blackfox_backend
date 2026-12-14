@@ -29,6 +29,8 @@ bad_start_message = (f'Выберите дату старта — от сего�
                      f'через {START_AHEAD_DAYS} дней.')
 started_message = ('Перенести старт можно, пока в дневнике нет ни одной '
                    'тренировки.')
+personal_leave_message = ('Персональную программу ведёт тренер — '
+                          'напишите ему, если хотите её остановить.')
 STATE_MESSAGES = {
     'later': 'Эта тренировка откроется в свой день.',
     'before': 'Эта тренировка была до того, как вы подключились.',
@@ -126,11 +128,20 @@ def personal_data(enrollment):
 
 
 def enrollment_of(user, slug):
+    """The client's place in the program — None if they never started it
+    or left it (see `left_enrollment`)."""
+
     return (ProgramEnrollment.objects
             .select_related('program', 'program__schedule',
                             'program__info', 'program__personal',
                             'program__personal__coach')
-            .filter(user=user, program__slug=slug).first())
+            .filter(user=user, program__slug=slug, left_on__isnull=True)
+            .first())
+
+
+def left_enrollment(user, slug):
+    return ProgramEnrollment.objects.filter(
+        user=user, program__slug=slug, left_on__isnull=False).first()
 
 
 class MyProgramsView(APIView):
@@ -143,7 +154,7 @@ class MyProgramsView(APIView):
         enrollments = (ProgramEnrollment.objects
                        .select_related('program', 'program__personal',
                                        'program__personal__coach')
-                       .filter(user=request.user)
+                       .filter(user=request.user, left_on__isnull=True)
                        .exclude(program__personal__status='closed')
                        .order_by('-started_on'))
         # A coach's personal program first: it's the one being led.
@@ -169,6 +180,8 @@ class ProgramView(APIView):
             return Response({
                 'detail': not_started_message,
                 'available': available,
+                # Left it: «Вернуться» brings it back as it was.
+                'left': left_enrollment(request.user, slug) is not None,
                 'preview_days': teaser(program, today) if available else [],
             }, status=status.HTTP_404_NOT_FOUND)
         return Response(overview(enrollment, today))
@@ -215,6 +228,11 @@ class StartProgramView(APIView):
         enrollment, created = ProgramEnrollment.objects.get_or_create(
             user=request.user, program=program,
             defaults={'started_on': start})
+        if not created and enrollment.left_on is not None:
+            # Back after leaving: the same start, diary and paid days —
+            # no second free week.
+            enrollment.left_on = None
+            enrollment.save(update_fields=['left_on'])
         if created:
             from programs.bot import tell_authors
 
@@ -231,6 +249,27 @@ class StartProgramView(APIView):
             enrollment.started_on = start
             enrollment.save(update_fields=['started_on'])
         return Response(overview(enrollment, today))
+
+
+class LeaveProgramView(APIView):
+    """POST /api/programs/<slug>/leave/ — the client stops the program: it
+    leaves their calendar and the bot's messages. The diary and the paid
+    days stay; starting again brings it back as it was. A coach's personal
+    program is the coach's to close."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request, slug):
+        enrollment = enrollment_of(request.user, slug)
+        if enrollment is None:
+            return Response({'detail': not_started_message},
+                            status=status.HTTP_404_NOT_FOUND)
+        if personal_of(enrollment.program) is not None:
+            return Response({'detail': personal_leave_message},
+                            status=status.HTTP_400_BAD_REQUEST)
+        enrollment.left_on = local_today(request.user)
+        enrollment.save(update_fields=['left_on'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class LogSerializer(serializers.ModelSerializer):
