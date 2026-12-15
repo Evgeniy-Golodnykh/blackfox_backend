@@ -457,6 +457,8 @@ class OwnWorkout(models.Model):
         RUN = 'run', 'Бег'
         STRENGTH = 'strength', 'Силовая'
         FUNCTIONAL = 'functional', 'Функциональная'
+        CROSSFIT = 'crossfit', 'CrossFit'
+        HYROX = 'hyrox', 'HYROX'
         CARDIO = 'cardio', 'Кардио'
         BIKE = 'bike', 'Велосипед'
         SWIM = 'swim', 'Плавание'
