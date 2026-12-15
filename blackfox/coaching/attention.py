@@ -16,6 +16,7 @@ STALL_DAYS = 14
 STALL_KG = 0.2
 NO_WEIGHT_DAYS = 7
 WAITING_HOURS = 24
+MISSED_URGENT = 3          # workouts skipped in a row
 
 # severity: 2 — act today, 1 — keep an eye on it
 URGENT, WATCH = 2, 1
@@ -99,6 +100,29 @@ def checkin_reasons(user, today):
     return reasons
 
 
+def training_reasons(sessions, own, today):
+    """Workouts harder than planned, skipped ones, a jump in the load —
+    the same signals as on the client's «Тренировки» card."""
+
+    from programs.load import signals
+
+    now = signals(sessions, own, today)
+    reasons = []
+    if now['tolerance'] and now['tolerance']['state'] == 'harder':
+        reasons.append(reason('harder', 'Тяжелее плана 2 раза подряд',
+                              URGENT))
+    for alert in now['alerts']:
+        if alert['kind'] == 'spike':
+            reasons.append(reason(
+                'spike', f"Нагрузка +{alert['pct']}% за неделю", URGENT))
+        else:
+            count = alert['count']
+            reasons.append(reason(
+                'missed', f'Пропуски тренировок подряд: {count}',
+                URGENT if count >= MISSED_URGENT else WATCH))
+    return reasons
+
+
 def waiting_reasons(user, project, joined_at, now):
     if project is not None or joined_at is None:
         return []
@@ -115,6 +139,7 @@ def attention_for(coach, now=None):
 
     from coaching.access import coached_ids
     from coaching.models import CoachClient
+    from programs.load import own_by_user, sessions_by_user
     from training.models import Project
 
     users = get_user_model().objects
@@ -124,13 +149,16 @@ def attention_for(coach, now=None):
     projects = {p.user_id: p for p in Project.objects.filter(user_id__in=ids)}
     joined = dict(CoachClient.objects.filter(client_id__in=ids)
                   .values_list('client_id', 'joined_at'))
+    sessions, own = sessions_by_user(ids, today), own_by_user(ids, today)
     rows = []
     for user in users.filter(pk__in=ids, is_active=True):
         project = projects.get(user.pk)
         reasons = (waiting_reasons(user, project, joined.get(user.pk), now)
                    + food_reasons(user, project, today)
                    + weight_reasons(user, project, today)
-                   + checkin_reasons(user, today))
+                   + checkin_reasons(user, today)
+                   + training_reasons(sessions[user.pk], own[user.pk],
+                                      today))
         if not reasons:
             continue
         reasons.sort(key=lambda r: -r['severity'])

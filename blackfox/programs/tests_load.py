@@ -5,7 +5,8 @@ from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from programs.models import (
-    ProgramAuthor, ProgramDay, ProgramEnrollment, TrainingProgram, WorkoutLog,
+    OwnWorkout, ProgramAuthor, ProgramDay, ProgramEnrollment,
+    TrainingProgram, WorkoutLog,
 )
 from programs.tests import START, make
 from programs.tests_personal import coach
@@ -27,8 +28,9 @@ class LoadTests(APITestCase):
             program=self.program, day=d, title=f'День {d}', base='x',
             effort=6, minutes=60) for d in DAYS}
         self.anna = make('anna')
-        ProgramEnrollment.objects.create(user=self.anna, program=self.program,
-                                         started_on=START)
+        self.enrollment = ProgramEnrollment.objects.create(
+            user=self.anna, program=self.program, started_on=START,
+            paid_until=START + timedelta(days=900))
         self.client.force_authenticate(self.anna)
 
     def log(self, day, effort):
@@ -68,6 +70,49 @@ class LoadTests(APITestCase):
         # Not answered: the plan's heaviness stands in.
         first = {w['start']: w for w in data['weeks']}[str(START)]
         self.assertEqual(first['fact'], 360)
+
+    def test_closed_days_are_not_missed(self):
+        # The free week only: days 8, 10, 12 are behind the paywall.
+        self.enrollment.paid_until = None
+        self.enrollment.save()
+        for d in (1, 3, 5):
+            self.log(d, 6)
+        with at(14):
+            data = self.client.get(URL).json()
+        self.assertEqual((data['done'], data['planned']), (3, 3))
+        self.assertEqual(data['alerts'], [])
+
+    def test_old_news_is_no_news(self):
+        for d in DAYS:
+            self.log(d, 9)
+        with at(60):
+            data = self.client.get(URL).json()
+        self.assertIsNone(data['tolerance'])
+        self.assertEqual(data['alerts'], [])
+
+    def test_a_weeks_workouts(self):
+        self.log(8, 9)
+        WorkoutLog.objects.update(result='82 кг', note='Спина забилась')
+        OwnWorkout.objects.create(user=self.anna, kind='run', done=True,
+                                  done_on=START + timedelta(days=8))
+        with at(12):
+            rows = self.client.get(
+                URL + 'week/',
+                {'start': str(START + timedelta(days=9))}).json()
+            bad = self.client.get(URL + 'week/', {'start': 'вчера'})
+        self.assertEqual([(r['kind'], r['done'], r['plan'], r['effort'])
+                          for r in rows],
+                         [('program', True, 6, 9), ('own', True, None, None),
+                          ('program', False, 6, None),
+                          ('program', False, 6, None)])
+        self.assertEqual((rows[0]['title'], rows[0]['result'],
+                          rows[0]['note']),
+                         ('День 8', '82 кг', 'Спина забилась'))
+        self.assertEqual(bad.status_code, 400)
+        self.client.force_authenticate(coach('wolf'))
+        self.assertEqual(self.client.get(
+            URL + 'week/', {'user': 'anna', 'start': str(START)}
+        ).status_code, 403)
 
     def test_whole_program(self):
         with at(10):

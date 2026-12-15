@@ -14,13 +14,18 @@ than planned, and a warning when the load jumps or workouts are missed.
 from datetime import timedelta
 
 from django.shortcuts import get_object_or_404
+from django.utils.dateparse import parse_date
+from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from coaching.access import target_user
 from course.progress import local_today
-from programs.access import day_date, visible_from
+from programs.access import (
+    day_date, has_paid, is_free, is_once, personal_of, trial_end,
+    visible_from,
+)
 from programs.admin_api import CanManageProgram
 from programs.models import (
     OwnWorkout, ProgramEnrollment, TrainingProgram, WorkoutLog,
@@ -36,6 +41,7 @@ SPIKE = 1.3  # this week over the usual (acute:chronic)
 SPIKE_MIN_PCT = 25
 HARDER = 2  # client's answer this far from the plan, twice in a row
 MISSED = 2
+FRESH_DAYS = 21  # older than that isn't news to the coach
 
 
 def monday(day):
@@ -55,33 +61,69 @@ def own_load(own):
     return (own.effort or EFFORT) * (own.minutes or MINUTES)
 
 
-def sessions_of(user, today):
-    """Every program workout the client has: (date, day, log or None)."""
+def in_reach(enrollment, on, today):
+    """Whether the client could do the workout of that date: a day behind
+    the paywall, or after the coach paused or closed the program, is
+    neither planned nor missed."""
+
+    program = enrollment.program
+    personal = personal_of(program)
+    if personal is not None:
+        if personal.status == personal.Status.CLOSED:
+            return False
+        if personal.status == personal.Status.PAUSED:
+            return bool(personal.paused_on and on < personal.paused_on)
+        return True
+    if on <= trial_end(enrollment) or is_free(program):
+        return True
+    if on > today:  # ahead: as long as the access goes on today
+        return (today <= trial_end(enrollment)
+                or has_paid(enrollment, today))
+    if not enrollment.paid_until:
+        return False
+    return is_once(program) or on <= enrollment.paid_until
+
+
+def sessions_by_user(ids, today):
+    """{user id: [(date, day, log or None)]} — every program workout
+    within the client's reach, by date; the done ones always."""
 
     enrollments = (ProgramEnrollment.objects
-                   .filter(user=user, left_on__isnull=True)
+                   .filter(user_id__in=ids, left_on__isnull=True)
                    .select_related('program', 'program__schedule',
-                                   'program__info')
+                                   'program__info', 'program__price',
+                                   'program__personal')
                    .prefetch_related('program__days'))
-    logs = {log.day_id: log for log in WorkoutLog.objects.filter(
-        user=user).select_related('day')}
-    rows = []
+    logs = {(log.user_id, log.day_id): log
+            for log in WorkoutLog.objects.filter(
+                user_id__in=ids).select_related('day')}
+    rows = {pk: [] for pk in ids}
     for e in enrollments:
         start = visible_from(e)
         for day in e.program.days.all():
             on = day_date(e, day.day)
-            if on >= start:
-                rows.append((on, day, logs.get(day.pk)))
-    rows.sort(key=lambda r: r[0])
+            log = logs.get((e.user_id, day.pk))
+            if on >= start and (log or in_reach(e, on, today)):
+                # The prefetched program: titles without more queries.
+                day.program = e.program
+                rows[e.user_id].append((on, day, log))
+    for mine in rows.values():
+        mine.sort(key=lambda r: r[0])
     return rows
 
 
-def tolerance(sessions):
-    """'harder' / 'easier' / 'as_planned' from the last two answered
-    workouts against their planned heaviness; None — nothing to judge."""
+def sessions_of(user, today):
+    return sessions_by_user([user.pk], today)[user.pk]
 
-    answered = [(log.effort, day.effort) for _, day, log in sessions
-                if log and log.effort and day.effort]
+
+def tolerance(sessions, today):
+    """'harder' / 'easier' / 'as_planned' from the last two answered
+    workouts of the last weeks against their planned heaviness; None —
+    nothing to judge."""
+
+    since = today - timedelta(days=FRESH_DAYS)
+    answered = [(log.effort, day.effort) for on, day, log in sessions
+                if on >= since and log and log.effort and day.effort]
     last = answered[-2:]
     if not last:
         return None
@@ -91,6 +133,125 @@ def tolerance(sessions):
         return {'state': 'easier', 'client': last[-1][0], 'plan': last[-1][1]}
     return {'state': 'as_planned', 'client': last[-1][0],
             'plan': last[-1][1]}
+
+
+def signals(sessions, own, today):
+    """This week against the last (rolling 7 days, so Monday isn't
+    «−90%»), how the client takes it, and what needs the coach's eye."""
+
+    def fact_between(start, end):
+        return (sum(done_load(log) for _, _, log in sessions
+                    if log and start <= log.done_on <= end)
+                + sum(own_load(o) for o in own
+                      if o.done and start <= o.done_on <= end))
+
+    week = fact_between(today - timedelta(days=6), today)
+    last = fact_between(today - timedelta(days=13), today - timedelta(days=7))
+    # The usual week: of the four before this one, those since the client
+    # began. A newcomer has none to compare with — no jump to warn about.
+    before = [fact_between(today - timedelta(days=7 * n + 6),
+                           today - timedelta(days=7 * n))
+              for n in range(1, 5)]
+    while before and not before[-1]:
+        before.pop()
+    usual = sum(before) / len(before) if len(before) >= 2 else None
+    change = round((week - last) / last * 100) if last else None
+
+    alerts = []
+    if usual and week > usual * SPIKE and change and change >= SPIKE_MIN_PCT:
+        alerts.append({'kind': 'spike', 'pct': change})
+    missed = 0
+    since = today - timedelta(days=FRESH_DAYS)
+    for _, _, log in reversed([s for s in sessions if since <= s[0] < today]):
+        if log:
+            break
+        missed += 1
+    if missed >= MISSED:
+        alerts.append({'kind': 'missed', 'count': missed})
+    return {'week': week, 'last': last, 'change': change, 'alerts': alerts,
+            'tolerance': tolerance(sessions, today)}
+
+
+def dots_of(sessions, own, today):
+    """«9 из 12 за 4 недели»: workouts whose day came, by weeks."""
+
+    since = monday(today) - timedelta(weeks=WINDOW_WEEKS - 1)
+    dots = []
+    for i in range(WINDOW_WEEKS):
+        start = since + timedelta(weeks=i)
+        end = min(start + timedelta(days=6), today)
+        week = sorted(
+            [(on, bool(log)) for on, _, log in sessions
+             if start <= on <= end]
+            + [(o.done_on, o.done) for o in own if start <= o.done_on <= end],
+            key=lambda r: r[0])
+        dots.append([done for _, done in week])
+    return dots
+
+
+def own_by_user(ids, today):
+    """{user id: own workouts} of the weeks the signals look at."""
+
+    rows = {pk: [] for pk in ids}
+    for own in OwnWorkout.objects.filter(
+            user_id__in=ids, done_on__lte=today,
+            done_on__gte=today - timedelta(weeks=WEEKS_BACK)):
+        rows[own.user_id].append(own)
+    return rows
+
+
+def summaries(ids, today):
+    """{user id: {programs, done, planned}} for the coach's list — None
+    for a client who neither takes a program nor trains on their own."""
+
+    ids = list(ids)
+    sessions, own = sessions_by_user(ids, today), own_by_user(ids, today)
+    rows = {}
+    for pk in ids:
+        dots = dots_of(sessions[pk], own[pk], today)
+        programs = []
+        for _, day, _ in sessions[pk]:
+            if day.program.title not in programs:
+                programs.append(day.program.title)
+        planned = sum(len(w) for w in dots)
+        rows[pk] = ({'programs': programs, 'planned': planned,
+                     'done': sum(sum(w) for w in dots)}
+                    if programs or planned else None)
+    return rows
+
+
+def week_rows(user, start, today):
+    """One week's workouts for the coach: what was planned, how it went,
+    the client's result and words."""
+
+    end = start + timedelta(days=6)
+    rows = [{
+        'date': on,
+        'kind': 'program',
+        'program': day.program.title,
+        'title': day.title,
+        'plan': day.effort,
+        'minutes': day.minutes,
+        'done': bool(log),
+        'effort': log.effort if log else None,
+        'result': log.result if log else '',
+        'note': log.note if log else '',
+    } for on, day, log in sessions_of(user, today) if start <= on <= end]
+    rows += [{
+        'date': own.done_on,
+        'kind': 'own',
+        'program': '',
+        'title': own.label,
+        'plan': None,
+        'minutes': own.minutes,
+        'done': own.done,
+        'effort': own.effort,
+        'result': own.result,
+        'note': own.note,
+    } for own in OwnWorkout.objects.filter(
+        user=user, done_on__gte=start, done_on__lte=end)]
+    rows.sort(key=lambda r: r['date'])
+    return rows
 
 
 def span_of(sessions, today, whole):
@@ -140,56 +301,21 @@ def load_of(user, today, whole=False):
                               if o.done and o.effort]),
         })
 
-    # «9 из 12 за 4 недели»: workouts whose day came, by weeks.
-    since = monday(today) - timedelta(weeks=WINDOW_WEEKS - 1)
-    dots = []
-    for i in range(WINDOW_WEEKS):
-        start = since + timedelta(weeks=i)
-        end = min(start + timedelta(days=6), today)
-        week = sorted(
-            [(on, bool(log)) for on, _, log in sessions
-             if start <= on <= end]
-            + [(o.done_on, o.done) for o in own if start <= o.done_on <= end],
-            key=lambda r: r[0])
-        dots.append([done for _, done in week])
-
-    # This week against the last: rolling 7 days, so Monday isn't «−90%».
-    def fact_between(start, end):
-        return (sum(done_load(log) for _, _, log in sessions
-                    if log and start <= log.done_on <= end)
-                + sum(own_load(o) for o in own
-                      if o.done and start <= o.done_on <= end))
-
-    week = fact_between(today - timedelta(days=6), today)
-    last = fact_between(today - timedelta(days=13), today - timedelta(days=7))
-    usual = fact_between(today - timedelta(days=34),
-                         today - timedelta(days=7)) / 4
-    change = round((week - last) / last * 100) if last else None
-
-    alerts = []
-    if usual and week > usual * SPIKE and change and change >= SPIKE_MIN_PCT:
-        alerts.append({'kind': 'spike', 'pct': change})
-    missed = 0
-    for on, _, log in reversed([s for s in sessions if s[0] < today]):
-        if log:
-            break
-        missed += 1
-    if missed >= MISSED:
-        alerts.append({'kind': 'missed', 'count': missed})
-
+    dots = dots_of(sessions, own, today)
+    now = signals(sessions, own, today)
     return {
         'weeks': weeks,
         'has_program': bool(sessions),
         'done': sum(sum(w) for w in dots),
         'planned': sum(len(w) for w in dots),
         'dots': dots,
-        'week_load': week,
-        'last_load': last,
-        'change': change,
-        'tolerance': tolerance(sessions),
+        'week_load': now['week'],
+        'last_load': now['last'],
+        'change': now['change'],
+        'tolerance': now['tolerance'],
         'rated': any(log and log.effort for _, _, log in sessions)
         or any(o.effort for o in own),
-        'alerts': alerts,
+        'alerts': now['alerts'],
     }
 
 
@@ -209,6 +335,21 @@ class LoadView(APIView):
         return Response(load_of(
             user, local_today(user),
             whole=request.query_params.get('period') == 'all'))
+
+
+class LoadWeekView(APIView):
+    """GET /api/training/load/week/?start=<YYYY-MM-DD>&user=<username> —
+    the workouts of the week that date is in."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        user = target_user(request)
+        day = parse_date(request.query_params.get('start', ''))
+        if day is None:
+            return Response({'detail': 'Укажите неделю: start=ГГГГ-ММ-ДД.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(week_rows(user, monday(day), local_today(user)))
 
 
 def program_insights(program, today):

@@ -6,6 +6,9 @@ from rest_framework.test import APITestCase
 from checkins.models import DailyCheckin
 from coaching.models import CoachClient
 from coaching.tests import User, make
+from programs.models import (
+    ProgramDay, ProgramEnrollment, TrainingProgram, WorkoutLog,
+)
 from training.models import FoodDiary, Project
 
 TODAY = timezone.localdate()
@@ -108,3 +111,27 @@ class AttentionTests(APITestCase):
         self.client.force_authenticate(olga)
         self.assertEqual(self.client.get('/api/coach/attention/')
                          .status_code, 403)
+
+    def test_training_signals_and_the_list(self):
+        program = TrainingProgram.objects.get(slug='hyrox')
+        days = [ProgramDay.objects.create(program=program, day=n, title='x',
+                                          base='x', effort=5, minutes=60)
+                for n in (1, 3, 5, 7)]
+        for name, efforts in (('hard', (9, 9, 9, 9)), ('skips', (5,)),
+                              ('calm', (5, 5, 5, 5))):
+            user = self.client_of(name)
+            CoachClient.objects.create(client=user, coach=self.fox)
+            ProgramEnrollment.objects.create(
+                user=user, program=program, started_on=day(8),
+                paid_until=day(-30))
+            for d, effort in zip(days, efforts):
+                WorkoutLog.objects.create(user=user, day=d, effort=effort,
+                                          done_on=day(9 - d.day))
+        kinds = self.kinds()
+        self.assertIn('harder', kinds['hard'])
+        self.assertEqual(kinds['skips'], ['missed'])
+        self.assertNotIn('calm', kinds)
+        rows = self.client.get('/api/coach/clients/').json()
+        training = {r['username']: r['training'] for r in rows}
+        self.assertEqual(training['skips'], {
+            'programs': [program.title], 'done': 1, 'planned': 4})

@@ -17,6 +17,7 @@ from coaching.services import (
     OtherCoachError, assign_coach_by_admin, join_coach,
     notify_coach_of_new_client,
 )
+from programs.load import summaries
 from questionnaire.models import Questionnaire
 from questionnaire.serializers import MyQuestionnaireSerializer
 from training.models import Project
@@ -134,6 +135,7 @@ class MyClientsView(APIView):
             'user_id', 'id'))
         users = User.objects.filter(pk__in=ids)
         contacts = contacts_of(list(ids))
+        training = summaries(ids, timezone.localdate())
         rows = [{
             'id': u.pk,
             'username': u.username,
@@ -149,6 +151,7 @@ class MyClientsView(APIView):
             'questionnaire': questionnaires.get(u.pk),
             'course': course_progress(u),
             'contact': contacts[u.pk],
+            'training': training[u.pk],
         } for u in users]
         rows.sort(key=lambda r: (r['status'] != 'waiting',
                                  r['joined_at'] or ''), reverse=False)
