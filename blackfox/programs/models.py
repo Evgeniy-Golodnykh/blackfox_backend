@@ -51,6 +51,15 @@ class ProgramDay(models.Model):
     hard = models.TextField(blank=True, default='',
                             verbose_name='сложный вариант',
                             help_text='Пусто — как базовый.')
+    effort = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        verbose_name='тяжесть (1–10)',
+        help_text='Как тяжело задумано: 1 — прогулка, 10 — на пределе.')
+    minutes = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        validators=[MinValueValidator(5), MaxValueValidator(600)],
+        verbose_name='минут', help_text='Примерно, вся тренировка.')
 
     class Meta:
         ordering = ['program', 'day']
@@ -121,6 +130,11 @@ class WorkoutLog(models.Model):
         verbose_name='самочувствие (1–5)')
     note = models.TextField(blank=True, default='', max_length=2000,
                             verbose_name='заметка')
+    effort = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        verbose_name='насколько тяжело (1–10)',
+        help_text='Ответ клиента после тренировки.')
     updated_at = models.DateTimeField(auto_now=True,
                                       verbose_name='изменено')
 
@@ -473,6 +487,11 @@ class OwnWorkout(models.Model):
         verbose_name='самочувствие (1–5)')
     note = models.TextField(blank=True, default='', max_length=2000,
                             verbose_name='заметка')
+    effort = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        verbose_name='насколько тяжело (1–10)',
+        help_text='Ответ клиента.')
     done = models.BooleanField(
         default=False, verbose_name='сделана',
         help_text='Запланированную клиент отмечает сам; прошедшая дата '

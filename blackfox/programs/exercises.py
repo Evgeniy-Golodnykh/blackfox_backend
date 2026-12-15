@@ -260,7 +260,8 @@ class CopyDayView(APIView):
             return Response(
                 {'to': [bad_days_message.format(max=MAX_DAY)]},
                 status=status.HTTP_400_BAD_REQUEST)
-        values = {f: getattr(source, f) for f in ('title', *TEXTS)}
+        values = {f: getattr(source, f)
+                  for f in ('title', *TEXTS, 'effort', 'minutes')}
         created = replaced = 0
         with transaction.atomic():
             for target in targets:

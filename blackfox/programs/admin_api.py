@@ -96,7 +96,8 @@ class CanManageProgram(BasePermission):
 class DaySerializer(serializers.ModelSerializer):
     class Meta:
         model = ProgramDay
-        fields = ('day', 'title', 'base', 'easy', 'hard')
+        fields = ('day', 'title', 'base', 'easy', 'hard', 'effort',
+                  'minutes')
 
     def validate_day(self, value):
         program = self.context['program']
@@ -537,6 +538,9 @@ class AdminImportView(APIView):
             for row in serializer.validated_data:
                 values = {k: row.get(k, '') for k in
                           ('title', 'base', 'easy', 'hard')}
+                for k in ('effort', 'minutes'):
+                    if k in row:
+                        values[k] = row[k]
                 _, new = ProgramDay.objects.update_or_create(
                     program=program, day=row['day'], defaults=values)
                 created += new

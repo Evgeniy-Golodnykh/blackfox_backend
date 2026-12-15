@@ -110,3 +110,36 @@ def format_part(user, program, text):
         data = coach.parse(raw)
     return str(data.get('text') or '').strip() if isinstance(
         data, dict) else ''
+
+
+EFFORT = """EFFORT. Ты — Фокс, помощник тренера BFN. Оцени тренировку
+из программы для клиента среднего уровня:
+- effort — тяжесть по ощущениям, шкала RPE 1–10 (1 — прогулка, 5 —
+нормально, 7 — тяжело, 9 — очень тяжело, 10 — на пределе). Учитывай
+проценты от максимума, повторы, темп, время работы и отдых.
+- minutes — сколько минут займёт вся тренировка с разминкой и отдыхом.
+- why — почему так, до 80 символов, по-русски, без вступлений.
+
+Ответ — строго JSON: {"effort": 7, "minutes": 60, "why": "…"}"""
+
+
+def estimate_day(user, title, text):
+    """A day's text (only the workout, nothing about anyone) →
+    {"effort", "minutes", "why"} or None when the answer makes no sense."""
+
+    if used_today(user) >= DAILY:
+        raise LimitError
+    raw = coach.complete(
+        user, AiUsage.Kind.PROGRAM, EFFORT,
+        [{'role': 'user', 'content': f'{title}\n\n{text}'[:LIMIT]}], None,
+        max_tokens=300, timeout=TIMEOUT)
+    data = coach.parse(raw)
+    try:
+        effort = int(data.get('effort'))
+        minutes = int(data.get('minutes'))
+    except (TypeError, ValueError, AttributeError):
+        return None
+    if not (1 <= effort <= 10 and 5 <= minutes <= 600):
+        return None
+    return {'effort': effort, 'minutes': minutes,
+            'why': str(data.get('why') or '').strip()[:120]}

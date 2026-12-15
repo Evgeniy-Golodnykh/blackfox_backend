@@ -26,7 +26,7 @@ class OwnWorkoutSerializer(serializers.ModelSerializer):
     class Meta:
         model = OwnWorkout
         fields = ('id', 'done_on', 'kind', 'title', 'label', 'minutes',
-                  'result', 'feel', 'note', 'done')
+                  'result', 'feel', 'note', 'done', 'effort')
         extra_kwargs = {'done': {'required': False}}
 
     def validate_done_on(self, value):

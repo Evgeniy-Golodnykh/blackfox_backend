@@ -50,6 +50,7 @@ def log_data(log):
         'result': log.result,
         'feel': log.feel,
         'note': log.note,
+        'effort': log.effort,
     }
 
 
@@ -275,7 +276,7 @@ class LeaveProgramView(APIView):
 class LogSerializer(serializers.ModelSerializer):
     class Meta:
         model = WorkoutLog
-        fields = ('level', 'result', 'feel', 'note')
+        fields = ('level', 'result', 'feel', 'note', 'effort')
 
 
 def open_day(request, slug, day, writing=False):

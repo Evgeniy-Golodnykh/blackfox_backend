@@ -53,11 +53,25 @@ class FakeProvider:
     be built and checked without a key. Clearly a stand-in: every reply
     is made by rules, not by a model."""
 
+    @staticmethod
+    def effort(text):
+        """By rules: the heaviest % sets the effort, lines set minutes."""
+
+        percents = [int(p) for p in re.findall(r'(\d{2,3})\s*%', text)]
+        top = max(percents, default=70)
+        effort = 9 if top >= 90 else 8 if top >= 85 else 7 if top >= 75 else 6
+        items = len(re.findall(r'^\s*[•*-]', text, re.M))
+        return {'effort': effort, 'minutes': min(120, 20 + items * 6),
+                'why': f'Самый тяжёлый вес — {top}%, упражнений {items}.'}
+
     def complete(self, system, messages, brief=None, max_tokens=None,
                  timeout=None):
         if system.startswith('SUMMARY.'):
             return json.dumps({'summary': self.summary(
                 system, messages[-1]['content'])}, ensure_ascii=False)
+        if system.startswith('EFFORT.'):
+            return json.dumps(self.effort(messages[-1]['content']),
+                              ensure_ascii=False)
         if 'PROGRAM' in system:
             return json.dumps({'text': self.program(messages[-1]['content'])},
                               ensure_ascii=False)

@@ -219,3 +219,32 @@ class ProgramFormatView(APIView):
             return Response({'detail': busy_message},
                             status=status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response({'text': formatted})
+
+
+class DayEffortView(APIView):
+    """POST /api/admin/programs/<slug>/estimate/ {"title", "text"} →
+    {"effort", "minutes", "why"}: Фокс's guess at a day's heaviness and
+    length. Nothing is saved; the coach sees it and can change it."""
+
+    permission_classes = (IsAuthenticated, CanManageProgram)
+
+    def post(self, request, slug):
+        if not providers.name():
+            return unavailable()
+        text = str(request.data.get('text') or '').strip()
+        if not text:
+            return Response({'detail': empty_program_message},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            found = programs.estimate_day(
+                request.user, str(request.data.get('title') or ''), text)
+        except programs.LimitError:
+            return Response({'detail': program_limit_message},
+                            status=status.HTTP_429_TOO_MANY_REQUESTS)
+        except ProviderError:
+            return Response({'detail': busy_message},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        if found is None:
+            return Response({'detail': busy_message},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(found)
