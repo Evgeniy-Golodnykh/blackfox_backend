@@ -69,6 +69,22 @@ class LoadTests(APITestCase):
         first = {w['start']: w for w in data['weeks']}[str(START)]
         self.assertEqual(first['fact'], 360)
 
+    def test_whole_program(self):
+        with at(10):
+            data = self.client.get(URL, {'period': 'all'}).json()
+        self.assertTrue(data['has_program'])
+        self.assertEqual([w['start'] for w in data['weeks']],
+                         [str(START + timedelta(days=d)) for d in (0, 7, 14)])
+        self.assertEqual([w['fact'] for w in data['weeks']], [0, 0, None])
+        # A long one: half a year at most, this week among them.
+        ProgramDay.objects.create(program=self.program, day=700,
+                                  title='Далеко', base='x')
+        with at(300):
+            weeks = self.client.get(URL, {'period': 'all'}).json()['weeks']
+        self.assertEqual(len(weeks), 26)
+        self.assertIsNotNone(weeks[0]['fact'])
+        self.assertIsNone(weeks[-1]['fact'])
+
     def test_only_the_clients_coach(self):
         self.client.force_authenticate(coach('fox'))
         with at(5):

@@ -30,6 +30,7 @@ EFFORT = 6  # «нормально» when nothing is known
 MINUTES = 60
 WEEKS_BACK = 8
 WEEKS_AHEAD = 4
+WHOLE_MAX = 26  # «Программа»: half a year of weeks at most
 WINDOW_WEEKS = 4  # «9 из 12 за 4 недели»
 SPIKE = 1.3  # this week over the usual (acute:chronic)
 SPIKE_MIN_PCT = 25
@@ -92,15 +93,34 @@ def tolerance(sessions):
             'plan': last[-1][1]}
 
 
-def load_of(user, today):
-    sessions = sessions_of(user, today)
-    own = list(OwnWorkout.objects.filter(
-        user=user, done_on__gte=monday(today) - timedelta(weeks=WEEKS_BACK),
-        done_on__lte=today + timedelta(weeks=WEEKS_AHEAD)))
+def span_of(sessions, today, whole):
+    """(the first Monday, how many weeks): eight back and four ahead, or
+    from the program's first week to its last."""
 
-    first = monday(today) - timedelta(weeks=WEEKS_BACK - 1)
+    if not whole or not sessions:
+        return (monday(today) - timedelta(weeks=WEEKS_BACK - 1),
+                WEEKS_BACK + WEEKS_AHEAD)
+    last = max(monday(sessions[-1][0]), monday(today))
+    first = min(monday(sessions[0][0]), monday(today))
+    count = (last - first).days // 7 + 1
+    if count > WHOLE_MAX:
+        # Too long to show: this week stays in, with what's around it.
+        first = max(first, monday(today) - timedelta(weeks=WHOLE_MAX // 2))
+        count = min((last - first).days // 7 + 1, WHOLE_MAX)
+    return first, count
+
+
+def load_of(user, today, whole=False):
+    sessions = sessions_of(user, today)
+    first, count = span_of(sessions, today, whole)
+    own = list(OwnWorkout.objects.filter(
+        user=user,
+        done_on__gte=min(first, monday(today) - timedelta(weeks=WEEKS_BACK)),
+        done_on__lte=max(first + timedelta(weeks=count),
+                         today + timedelta(weeks=WEEKS_AHEAD))))
+
     weeks = []
-    for i in range(WEEKS_BACK + WEEKS_AHEAD):
+    for i in range(count):
         start = first + timedelta(weeks=i)
         end = start + timedelta(days=6)
         mine = [s for s in sessions if start <= s[0] <= end]
@@ -159,6 +179,7 @@ def load_of(user, today):
 
     return {
         'weeks': weeks,
+        'has_program': bool(sessions),
         'done': sum(sum(w) for w in dots),
         'planned': sum(len(w) for w in dots),
         'dots': dots,
@@ -178,13 +199,16 @@ def mean(values):
 
 class LoadView(APIView):
     """GET /api/training/load/?user=<username> — the load by weeks (eight
-    back, four ahead) and the signals; a coach sees their client's."""
+    back, four ahead; ?period=all — the whole program) and the signals; a
+    coach sees their client's."""
 
     permission_classes = (IsAuthenticated,)
 
     def get(self, request):
         user = target_user(request)
-        return Response(load_of(user, local_today(user)))
+        return Response(load_of(
+            user, local_today(user),
+            whole=request.query_params.get('period') == 'all'))
 
 
 def program_insights(program, today):
