@@ -339,6 +339,10 @@ def recipients():
 def run(now=None, dry_run=False, usernames=None, refresh=True):
     """Send everything that's due. dry_run: only return what would go."""
 
+    if not dry_run:
+        from training.calories import apply_due
+
+        apply_due()  # «с завтра» — the plans whose new day has come
     now = now or timezone.now()
     users = recipients()
     if usernames:

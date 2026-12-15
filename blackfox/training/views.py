@@ -8,6 +8,7 @@ from api.filters import UniversalUserCoachFilter, UniversalUserFilter
 from api.permissions import IsAdminOrCoach
 from coaching.access import can_view, target_user, visible
 from fatsecret.tools import get_fooddiary_objects
+from training import calories
 from training.models import BodyStatsDiary, FoodDiary, Project
 from training.serializers import (
     BodyStatsDiarySerializer, CreateUpdateBodyStatsDiarySerializer,
@@ -93,6 +94,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         return ProjectSerializer
 
     def get_queryset(self):
+        calories.apply_due()
         queryset = Project.objects.select_related('user', 'coach')
         if self.request.user.is_admin:
             return queryset
@@ -120,4 +122,6 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         self.check_coach_rights(serializer)
-        serializer.save()
+        old = calories.plan_of(serializer.instance)
+        project = serializer.save()
+        calories.edited_by_hand(project, old, self.request.user)

@@ -230,3 +230,43 @@ class Project(models.Model):
 
     def __str__(self):
         return f'{self.user.username}, целевой вес {self.target_weight} кг.'
+
+
+class PlanChange(models.Model):
+    """A change of a client's calories: by the calorie review (it starts
+    the next day), typed into the plan by hand, or «Не сейчас»."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Ждёт своего дня'
+        APPLIED = 'applied', 'Действует'
+        LATER = 'later', 'Не сейчас'
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE,
+                                related_name='changes', verbose_name='план')
+    status = models.CharField(max_length=8, choices=Status.choices,
+                              verbose_name='состояние')
+    starts_on = models.DateField(verbose_name='с какого дня')
+    by_hand = models.BooleanField(default=False,
+                                  verbose_name='вписано в план вручную')
+    old_calories = models.PositiveSmallIntegerField(default=0)
+    old_protein = models.PositiveSmallIntegerField(default=0)
+    old_fat = models.PositiveSmallIntegerField(default=0)
+    old_carbohydrate = models.PositiveSmallIntegerField(default=0)
+    calories = models.PositiveSmallIntegerField(default=0)
+    protein = models.PositiveSmallIntegerField(default=0)
+    fat = models.PositiveSmallIntegerField(default=0)
+    carbohydrate = models.PositiveSmallIntegerField(default=0)
+    author = models.ForeignKey(User, on_delete=models.SET_NULL, null=True,
+                               related_name='plan_changes',
+                               verbose_name='кто изменил')
+    seen_at = models.DateTimeField(null=True, blank=True,
+                                   verbose_name='клиент прочитал')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-starts_on', '-id']
+        verbose_name = 'Изменение калорий'
+        verbose_name_plural = 'Изменения калорий'
+
+    def __str__(self):
+        return f'{self.project.user}: {self.calories} с {self.starts_on}'

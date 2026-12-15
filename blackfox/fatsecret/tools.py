@@ -105,6 +105,9 @@ def get_fooddiary_objects(user, reload=False, recheck_days=0):
     yet) is picked up only so. Call it inside a transaction: the days are
     deleted before FatSecret answers."""
 
+    from training.calories import apply_due, targets_on
+
+    apply_due(user)
     fooddiary = FoodDiary.objects.filter(user=user).first()
     project = Project.objects.filter(user=user).first()
     lookback_date = dt.date.today() - dt.timedelta(90)
@@ -127,6 +130,9 @@ def get_fooddiary_objects(user, reload=False, recheck_days=0):
     session = fatsecret.get_session(
         token=(user.fatsecret_token, user.fatsecret_secret)
     )
+    # A day loaded again keeps the norms it had; a full reload takes today's.
+    changes = [] if reload or project is None else list(
+        project.changes.filter(status='applied'))
     fooddiary_objects = []
     last_diary_month = last_diary_date.month
     monthly_weights = get_fatsecret_data(
@@ -150,12 +156,12 @@ def get_fooddiary_objects(user, reload=False, recheck_days=0):
             last_diary_month = last_diary_date.month
         if daily_foods:
             fooddiary_objects.append(
-                FoodDiary(**daily_food_caclulator(
+                FoodDiary(**{**daily_food_caclulator(
                     foods=daily_foods.get('food_entry'),
                     weight=monthly_weights.get(last_diary_date),
                     project=project,
                     date=last_diary_date
-                ))
+                ), **targets_on(changes, last_diary_date)})
             )
         last_diary_date += dt.timedelta(1)
 

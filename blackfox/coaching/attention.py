@@ -83,6 +83,14 @@ def weight_reasons(user, project, today):
     return []
 
 
+def calorie_reasons(user, project, today):
+    from training.calories import review
+
+    if review(user, project, today)['state'] != 'offer':
+        return []
+    return [reason('calories', 'Пора пересчитать калории', WATCH)]
+
+
 def checkin_reasons(user, today):
     from checkins.models import DailyCheckin
 
@@ -159,6 +167,9 @@ def attention_for(coach, now=None):
                    + checkin_reasons(user, today)
                    + training_reasons(sessions[user.pk], own[user.pk],
                                       today))
+        calories = calorie_reasons(user, project, today)
+        if calories:  # says the same and what to do about it
+            reasons = calories + [r for r in reasons if r['kind'] != 'stall']
         if not reasons:
             continue
         reasons.sort(key=lambda r: -r['severity'])

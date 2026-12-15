@@ -17,6 +17,7 @@ from checkins.views import (
 )
 from content.views import ArticleViewSet, VideoViewSet
 from questionnaire.views import QuestionnaireViewSet
+from training.calories_api import CalorieReviewView, MyPlanChangeView
 from training.manual import ManualFoodView
 from training.views import (
     BodyStatsDiaryViewSet, FoodDiaryViewSet, ProjectViewSet,
@@ -52,6 +53,9 @@ urlpatterns = [
          name='progress-photo'),
     path('progress-photos/<int:pk>/image/', ProgressPhotoImageView.as_view(),
          name='progress-photo-image'),
+    path('calories/mine/', MyPlanChangeView.as_view(), name='my-plan-change'),
+    path('calories/<str:username>/', CalorieReviewView.as_view(),
+         name='calorie-review'),
     path('activity/', ActivityView.as_view(), name='activity'),
     path('client-errors/', ClientErrorView.as_view(), name='client-errors'),
     path('admin/analytics/', AnalyticsView.as_view(), name='admin-analytics'),

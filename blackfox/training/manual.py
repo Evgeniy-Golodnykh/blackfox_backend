@@ -40,7 +40,10 @@ class ManualFoodSerializer(serializers.Serializer):
         return value
 
 
-def targets_of(user):
+def targets_of(user, date):
+    from training.calories import apply_due, targets_on
+
+    apply_due(user)
     project = Project.objects.filter(user=user).first()
     if project is None:
         return {}
@@ -52,6 +55,7 @@ def targets_of(user):
         'protein_target': project.target_protein,
         'sugar_target': project.target_sugar,
         'weight_target': project.target_weight,
+        **targets_on(project.changes.filter(status='applied'), date),
     }
 
 
@@ -75,7 +79,7 @@ class ManualFoodView(APIView):
             'protein_actual': data.get('protein'),
             'fat_actual': data.get('fat'),
             'carbohydrate_actual': data.get('carbohydrate'),
-            **targets_of(user),
+            **targets_of(user, data['date']),
         }
         row, created = FoodDiary.objects.update_or_create(
             user=user, date=data['date'], defaults=values)

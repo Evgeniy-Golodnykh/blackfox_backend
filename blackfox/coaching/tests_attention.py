@@ -79,7 +79,7 @@ class AttentionTests(APITestCase):
         plan(max_, self.fox)
         for back in range(0, 21):
             food(max_, back, weight=82.0)
-        self.assertIn('stall', self.kinds()['max'])
+        self.assertIn('calories', self.kinds()['max'])
 
     def test_bad_checkins_and_waiting_for_a_plan(self):
         lena = self.client_of('lena')
