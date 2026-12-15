@@ -17,6 +17,7 @@ from programs.models import OwnWorkout
 REACH_DAYS = 366
 far_date_message = 'Выберите дату не дальше чем через год от сегодня.'
 bad_range_message = 'Укажите даты в виде ГГГГ-ММ-ДД.'
+early_done_message = 'Отметить можно в день тренировки или после.'
 
 
 class OwnWorkoutSerializer(serializers.ModelSerializer):
@@ -25,7 +26,8 @@ class OwnWorkoutSerializer(serializers.ModelSerializer):
     class Meta:
         model = OwnWorkout
         fields = ('id', 'done_on', 'kind', 'title', 'label', 'minutes',
-                  'result', 'feel', 'note')
+                  'result', 'feel', 'note', 'done')
+        extra_kwargs = {'done': {'required': False}}
 
     def validate_done_on(self, value):
         today = local_today(self.context['request'].user)
@@ -35,6 +37,19 @@ class OwnWorkoutSerializer(serializers.ModelSerializer):
 
     def validate_title(self, value):
         return value.strip()
+
+    def validate(self, data):
+        today = local_today(self.context['request'].user)
+        on = data.get('done_on') or getattr(self.instance, 'done_on', None)
+        if self.instance is None and 'done' not in data:
+            # Added afterwards — done; added ahead — planned.
+            data['done'] = on <= today
+        if data.get('done') and on > today:
+            raise serializers.ValidationError(
+                {'done': [early_done_message]})
+        if 'done_on' in data and on > today and 'done' not in data:
+            data['done'] = False  # moved ahead: planned again
+        return data
 
 
 def own_of(user):

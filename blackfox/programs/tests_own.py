@@ -46,6 +46,23 @@ class OwnWorkoutTests(APITestCase):
         self.assertEqual([r['done_on'] for r in rows], ['2026-12-01'])
         self.assertEqual(bad.status_code, 400)
 
+    def test_planned_is_marked_done_on_its_day(self):
+        self.assertTrue(self.add().data['done'])
+        planned = self.add(done_on='2026-12-16').data
+        self.assertFalse(planned['done'])
+        url = f'{URL}{planned["id"]}/'
+        with today():
+            early = self.client.patch(url, {'done': True}, format='json')
+        self.assertEqual(early.status_code, 400)
+        with mock.patch('programs.own.local_today',
+                        return_value=date(2026, 12, 16)):
+            marked = self.client.patch(url, {'done': True}, format='json')
+            # Moved ahead again — planned again.
+            moved = self.client.patch(url, {'done_on': '2026-12-20'},
+                                      format='json')
+        self.assertTrue(marked.data['done'])
+        self.assertFalse(moved.data['done'])
+
     def test_dates_within_a_year(self):
         self.assertEqual(self.add(done_on='2028-01-01').status_code, 400)
         self.assertEqual(self.add(kind='dance').status_code, 400)

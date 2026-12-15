@@ -473,6 +473,10 @@ class OwnWorkout(models.Model):
         verbose_name='самочувствие (1–5)')
     note = models.TextField(blank=True, default='', max_length=2000,
                             verbose_name='заметка')
+    done = models.BooleanField(
+        default=False, verbose_name='сделана',
+        help_text='Запланированную клиент отмечает сам; прошедшая дата '
+                  'при добавлении — сразу сделана.')
     created_at = models.DateTimeField(auto_now_add=True,
                                       verbose_name='добавлена')
     updated_at = models.DateTimeField(auto_now=True,
