@@ -783,6 +783,7 @@ class AdminClientDiaryView(APIView):
         return Response([{
             'day': log.day.day, 'title': log.day.title, 'level': log.level,
             'done_on': log.done_on, 'result': log.result, 'feel': log.feel,
+            'effort': log.effort,
             'note': log.note,
         } for log in logs])
 

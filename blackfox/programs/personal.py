@@ -180,6 +180,7 @@ def detail(personal, request, today):
             'log': ({'done_on': logs[d.pk].done_on,
                      'result': logs[d.pk].result,
                      'feel': logs[d.pk].feel,
+                     'effort': logs[d.pk].effort,
                      'note': logs[d.pk].note} if d.pk in logs else None),
             'comments': counts.get(d.pk, {}).get('total', 0),
             'unread': counts.get(d.pk, {}).get('unread', 0),
