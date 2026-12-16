@@ -1,5 +1,5 @@
 """Numbers for the «Поделиться» pictures (share/template/share.html →
-window.renderShare). Twenty variants in five groups:
+window.renderShare). The variants in groups:
 
     1–3, 11–12   a day of food      (date)
     4–5, 13–15   a week of food     (monday)
@@ -10,6 +10,7 @@ window.renderShare). Twenty variants in five groups:
     19–20        the streak of days in the norm (date: its last day)
     21–22        «До и после» (two months of progress photos)
     23–24        a recap, «Итоги» (kind, start: its period)
+    25           a medal of the achievements (medal: its id, date: earned)
 
 The program pictures leave out calories burned: they are about the
 training, not the energy.
@@ -40,7 +41,15 @@ GROUPS = {1: 'day', 2: 'day', 3: 'day', 11: 'day', 12: 'day',
           6: 'weight', 7: 'weight',
           8: 'program', 9: 'program', 10: 'program', 16: 'program',
           17: 'program', 18: 'program', 19: 'streak', 20: 'streak',
-          21: 'photos', 22: 'photos', 23: 'recap', 24: 'recap'}
+          21: 'photos', 22: 'photos', 23: 'recap', 24: 'recap',
+          25: 'medal'}
+# The app's medals (src/features/stats/medals/art.ts); the app counts what
+# is earned, the picture only draws the medal it is asked for.
+MEDAL_ID = re.compile(
+    r'(?:(?:kg|up)-[13]|pct-(?:5|10)|half|goal|streak-(?:7|14|30|100)'
+    r'|log-(?:30|100)|wo-(?:1|10|25|50|100)|wk-(?:4|8|12)|h-(?:10|50)'
+    r'|pr-(?:7|30)|bj-(?:1|7|30)|sp-(?:run|strength|functional|crossfit'
+    r'|hyrox|cardio|bike|swim|yoga|game)-(?:5|25|50|100))')
 # A streak this long gets the bot's congratulations and the app's invite.
 MILESTONES = (7, 14, 30)
 # Need the workout done (a result to show).
@@ -556,11 +565,23 @@ def build(user, variant, params, today):
         data = photos_data(user, params)
     elif group == 'recap':
         data = recap_data(user, *recap_period(user, params, today), today)
+    elif group == 'medal':
+        data = medal_data(params)
     else:
         data = program_build(user, variant, params, today)
     if data is not None:
         data['variant'] = variant
     return data
+
+
+def medal_data(params):
+    """A medal and the day it was earned, if the app says which."""
+
+    if not MEDAL_ID.fullmatch(params.get('medal') or ''):
+        raise ValueError('medal')
+    earned = parse_date(params.get('date'))
+    return {'medal': params['medal'],
+            'date': f'{day_month(earned)} {earned.year}' if earned else ''}
 
 
 def photo_src(photo):

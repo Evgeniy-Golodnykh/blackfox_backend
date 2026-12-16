@@ -5,13 +5,15 @@
   по фото прогресса (21, 22 — целая картинка для сторис, не наклейка). share/render.py открывает этот файл в
   headless Chromium, вызывает window.renderShare(data) и снимает #sticker в
   PNG с прозрачным фоном: человек кладёт картинку на своё фото в сторис.
-  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #22.
+  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #25.
   Макеты — docs/share-cards/ в репозитории приложения.
 -->
 <html lang="ru">
 <head>
 <meta charset="utf-8" />
 <title>BFN share</title>
+<!-- Медали: собирается из приложения, scripts/build-share-medal.js -->
+<script src="medal.js"></script>
 <style>
   @font-face { font-family: 'Montserrat'; font-weight: 500; font-display: block; src: url('../../tgbot/card/fonts/Montserrat_500Medium.ttf'); }
   @font-face { font-family: 'Montserrat'; font-weight: 600; font-display: block; src: url('../../tgbot/card/fonts/Montserrat_600SemiBold.ttf'); }
@@ -512,6 +514,12 @@
         ].filter(Boolean).map(([v, k]) => `<div><div class="n">${v}</div><div class="k">${k}</div></div>`).join('')}</div>
         ${footers.logoText()}
       </div>`],
+
+    // Медаль из достижений.
+    25: ['clear', 'logoText', (d) => `
+      ${window.BFNMedal.medalXml(d.medal, { uid: 'm', size: 300, earned: true, font: 'Montserrat' }).replace('<svg ', '<svg style="display:block;margin:0 auto;filter:drop-shadow(0 10px 26px rgba(0,0,0,.5))" ')}
+      <div class="t" style="margin-top:20px;font-size:21px;letter-spacing:.06em;text-transform:none">${esc(window.BFNMedal.medalArt(d.medal).title)}</div>
+      ${d.date ? `<div class="sub">${esc(d.date)}</div>` : ''}`],
   };
 
   // The recap's big number: the weight change, else the days in the norm.
@@ -574,7 +582,7 @@
     const photos = { pose: 'front', period: '3 месяца', weight: -6.4, weightFrom: 88, weightTo: 81.6, waist: -8, waistFrom: 94, waistTo: 86,
       before: { month: 'Сентябрь', short: 'Сен', src: shot('#2B2D31') }, after: { month: 'Декабрь', short: 'Дек', src: shot('#33363B') } };
     const recap = { kind: 'month', head: 'Итоги месяца', title: 'Ноябрь 2026', weight: -3.4, weightFrom: 86.1, weightTo: 82.7, normPct: 73, logged: 28, loggedWord: 'дней', streak: 12, streakWord: 'дней' };
-    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak, photos, photos, recap, recap][n];
+    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak, photos, photos, recap, recap, { medal: 'sp-run-5', date: '2 декабря 2026' }][n];
     document.body.className = 'demo';
     window.renderShare({ ...data, variant: n });
   }

@@ -8,6 +8,7 @@ from programs.admin_api import (
 )
 from programs.exercises import CopyDayView, ExercisesView, ExerciseView
 from programs.load import LoadView, LoadWeekView, ProgramInsightsView
+from programs.history import HistoryView
 from programs.own import OwnWorkoutsView, OwnWorkoutView
 from programs.tables import table_view
 from programs.personal import (
@@ -67,6 +68,8 @@ urlpatterns = [
     path('coach/exercises/', ExercisesView.as_view(), name='exercises'),
     path('coach/exercises/<int:pk>/', ExerciseView.as_view(),
          name='exercise'),
+    path('training/history/', HistoryView.as_view(),
+         name='training-history'),
     path('training/own/', OwnWorkoutsView.as_view(), name='own-workouts'),
     path('training/own/<int:pk>/', OwnWorkoutView.as_view(),
          name='own-workout'),

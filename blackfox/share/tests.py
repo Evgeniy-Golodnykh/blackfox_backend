@@ -12,6 +12,7 @@ from programs.models import (
 from training.models import FoodDiary
 
 from .data import (
+    medal_data,
     build, date_label, options, result_rows, summary_lines, week_range,
 )
 
@@ -288,6 +289,17 @@ class ViewTests(APITestCase):
             '/api/share/image/?variant=2').status_code, 404)
         self.assertEqual(self.client.get(
             '/api/share/image/?variant=21').status_code, 400)
+
+    def test_a_medal(self):
+        for medal, code in (('sp-run-25', 200), ('goal', 200),
+                            ('sp-chess-5', 400), ('<b>', 400), ('', 400)):
+            with self.subTest(medal):
+                self.assertEqual(self.client.get(
+                    '/api/share/image/', {'variant': 25, 'medal': medal},
+                ).status_code, code)
+        self.assertEqual(
+            medal_data({'medal': 'wo-10', 'date': '2026-12-02'}),
+            {'medal': 'wo-10', 'date': '2 декабря 2026'})
 
     def test_the_link_works_without_signing_in(self):
         url = self.client.post('/api/share/link/', {'variant': 3},

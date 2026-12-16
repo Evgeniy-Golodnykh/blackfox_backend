@@ -25,7 +25,7 @@ from .data import build, options
 from .render import render
 
 PARAMS = ('date', 'weeks', 'log', 'program', 'day', 'before', 'after',
-          'pose', 'kind', 'start')
+          'pose', 'kind', 'start', 'medal')
 # Whole pictures with the client's photos, not stickers.
 STORY_VARIANTS = (21, 22, 24)
 LINK_SALT = 'share-file'
