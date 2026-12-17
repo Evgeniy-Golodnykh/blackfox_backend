@@ -5,7 +5,7 @@ from unittest import mock
 from rest_framework.test import APITestCase
 
 from programs.models import (
-    PersonalProgram, ProgramDay, WorkoutComment,
+    PersonalProgram, ProgramDay, WorkoutComment, WorkoutLog,
 )
 from programs.personal import alert_personal_gaps
 from programs.tests import START, User, make
@@ -20,9 +20,8 @@ def coach(name):
     return user
 
 
-class PersonalProgramTests(APITestCase):
-    """A coach writes a program for one client: open at once, no paying,
-    not in the shop; they talk under each workout."""
+class PersonalCase(APITestCase):
+    """Two coaches, a client and a program of days."""
 
     def setUp(self):
         self.fox = coach('fox')
@@ -63,6 +62,11 @@ class PersonalProgramTests(APITestCase):
         self.as_(self.anna)
         data = self.client.get(f'/api/programs/{slug}/').json()
         return {d['day']: d['state'] for d in data['days']}
+
+
+class PersonalProgramTests(PersonalCase):
+    """A coach writes a program for one client: open at once, no paying,
+    not in the shop; they talk under each workout."""
 
     def test_a_coach_makes_one_for_a_client_by_email(self):
         data = self.create()
@@ -234,3 +238,62 @@ class PersonalProgramTests(APITestCase):
         self.assertIn('[Лист: …]', system)
         hyrox = system_for(TrainingProgram.objects.get(slug='hyrox'))
         self.assertNotIn('один вариант', hyrox)
+
+
+class ShiftTests(PersonalCase):
+    """«Сдвинуть план»: the client is ill, the rest of the plan waits."""
+
+    def shift(self, slug, since, days, user=None):
+        self.as_(user or self.fox)
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(f'{URL}{slug}/shift/', {
+                'from': (START + timedelta(days=since - 1)).isoformat(),
+                'days': days}, format='json')
+
+    def days(self, slug):
+        return dict(ProgramDay.objects.filter(program__slug=slug)
+                    .values_list('title', 'day'))
+
+    def test_the_rest_moves_and_the_past_stays(self):
+        slug = self.create()['slug']
+        self.write_days(slug, 1, 3, 5, 8, 10)
+        row = ProgramDay.objects.get(program__slug=slug, day=5)
+        WorkoutComment.objects.create(day=row, author=self.fox, text='!')
+        self.send.reset_mock()
+        response = self.shift(slug, 3, 7)
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertEqual(data['moved'], 4)
+        self.assertEqual([d['day'] for d in data['days']],
+                         [1, 10, 12, 15, 17])
+        self.assertEqual(self.days(slug)['День 5'], 12)
+        self.assertEqual(data['days'][2]['comments'], 1)
+        self.assertEqual(self.send.call_args.args[0], self.anna)
+        # Something in between, then back on the plan.
+        self.write_days(slug, 6)
+        self.assertEqual(self.states(slug)[10], 'later')
+        # And back as it was would hit nothing but the new one's place.
+        self.assertEqual(self.shift(slug, 10, -4).status_code, 400)
+        self.assertEqual(self.shift(slug, 10, -2).status_code, 200)
+        self.assertEqual(self.days(slug)['День 3'], 8)
+
+    def test_a_done_workout_stays(self):
+        slug = self.create()['slug']
+        self.write_days(slug, 1, 3, 5)
+        WorkoutLog.objects.create(
+            user=self.anna, done_on=self.today,
+            day=ProgramDay.objects.get(program__slug=slug, day=3))
+        self.assertEqual(self.shift(slug, 3, 7).json()['moved'], 1)
+        self.assertEqual(self.days(slug),
+                         {'День 1': 1, 'День 3': 3, 'День 5': 12})
+
+    def test_refusals(self):
+        slug = self.create()['slug']
+        self.write_days(slug, 1, 3)
+        for since, days in ((3, 0), (3, 'x'), (9, 7), (1, -1), (3, -2),
+                            (3, 730)):
+            self.assertEqual(self.shift(slug, since, days).status_code, 400,
+                             (since, days))
+        self.assertEqual(self.days(slug), {'День 1': 1, 'День 3': 3})
+        self.assertEqual(self.shift(slug, 3, 7, self.wolf).status_code, 404)
+        self.assertEqual(self.shift(slug, 3, 7, self.anna).status_code, 403)

@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, F, Max, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -49,6 +49,11 @@ bad_start_message = (f'Дата старта — не раньше чем {START
 empty_message = 'Напишите комментарий.'
 not_personal_message = 'Комментарии есть только у персональных программ.'
 not_yours_message = 'Это не ваша программа.'
+bad_shift_message = 'Выберите, с какого дня и на сколько дней сдвинуть план.'
+nothing_to_shift_message = ('С этого дня нет тренировок, которые можно '
+                            'сдвинуть.')
+shift_start_message = 'Раньше старта программы сдвинуть нельзя.'
+shift_far_message = 'Так далеко сдвинуть нельзя: программа — до двух лет.'
 
 
 def name_of(user):
@@ -359,6 +364,80 @@ def patch_errors(data, today):
     if 'title' in data and not title:
         errors['title'] = ['Напишите название программы.']
     return errors, start, title
+
+
+class ShiftPersonalView(APIView):
+    """POST /api/coach/personal/<slug>/shift/ {"from": "2026-12-21",
+    "days": 7} — the workouts from that date on move by so many days (an
+    illness, a trip; a minus — earlier). The ones the client has done stay
+    where they are, and so does everything before the date: the coach may
+    write something into the gap, then the client is back on the plan.
+    The diary and the talk go along with their workouts."""
+
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    def post(self, request, slug):
+        from programs.exercises import MAX_DAY
+
+        personal = get_object_or_404(led_by(request.user),
+                                     program__slug=slug)
+        today = local_today(request.user)
+        try:
+            since = date.fromisoformat(str(request.data.get('from')))
+            shift = int(request.data.get('days'))
+        except (TypeError, ValueError):
+            since, shift = None, 0
+        if since is None or not shift or abs(shift) > MAX_DAY:
+            return self.refuse(bad_shift_message)
+
+        program = personal.program
+        enrollment = enrollment_for(personal)
+        done = set(WorkoutLog.objects.filter(
+            user=personal.client, day__program=program,
+        ).values_list('day_id', flat=True))
+        first = day_number(enrollment, since)
+        with transaction.atomic():
+            days = list(program.days.select_for_update().order_by('day'))
+            moved = [d for d in days if d.day >= first and d.pk not in done]
+            if not moved:
+                return self.refuse(nothing_to_shift_message)
+            if moved[0].day + shift < 1:
+                return self.refuse(shift_start_message)
+            if moved[-1].day + shift > MAX_DAY:
+                return self.refuse(shift_far_message)
+            ids = {d.pk for d in moved}
+            taken = {d.day for d in days if d.pk not in ids}
+            clash = sorted(taken & {d.day + shift for d in moved})
+            if clash:
+                dates = ', '.join(f'{day_date(enrollment, n):%d-%m-%Y}'
+                                  for n in clash[:3])
+                return self.refuse(
+                    f'Не получится: на {dates} уже стоит другая тренировка. '
+                    'Выберите другой срок.')
+            # A day's number is unique in the program and checked row by
+            # row: first out of the way, then to their places.
+            rows = ProgramDay.objects.filter(pk__in=ids)
+            rows.update(day=F('day') + 2 * MAX_DAY)
+            rows.update(day=F('day') - 2 * MAX_DAY + shift)
+
+        old = day_date(enrollment, moved[0].day)
+        new = old + timedelta(days=shift)
+        if personal.status != PersonalProgram.Status.CLOSED:
+            transaction.on_commit(lambda: send_in_background(
+                personal.client,
+                f'🗓 План «{program.title}» сдвинут. Тренировка с '
+                f'{old:%d-%m-%Y} теперь стоит на {new:%d-%m-%Y}, '
+                'остальные — следом за ней.',
+                ('Открыть программу', path_of(program))))
+        data = detail(get_object_or_404(led_by(request.user),
+                                        program__slug=slug), request, today)
+        data['moved'] = len(moved)
+        return Response(data)
+
+    @staticmethod
+    def refuse(message):
+        return Response({'detail': message},
+                        status=status.HTTP_400_BAD_REQUEST)
 
 
 def comment_data(comment, viewer):

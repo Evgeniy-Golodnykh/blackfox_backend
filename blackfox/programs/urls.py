@@ -12,7 +12,8 @@ from programs.history import HistoryView
 from programs.own import OwnWorkoutsView, OwnWorkoutView
 from programs.tables import table_view
 from programs.personal import (
-    PersonalProgramsView, PersonalProgramView, WorkoutCommentsView,
+    PersonalProgramsView, PersonalProgramView, ShiftPersonalView,
+    WorkoutCommentsView,
 )
 from programs.views import (
     DiaryView, LeaveProgramView, MyProgramsView, ProgramCatalogView,
@@ -56,6 +57,8 @@ urlpatterns = [
          name='personal-programs'),
     path('coach/personal/<slug:slug>/', PersonalProgramView.as_view(),
          name='personal-program'),
+    path('coach/personal/<slug:slug>/shift/', ShiftPersonalView.as_view(),
+         name='personal-program-shift'),
     path('programs/<slug:slug>/days/<int:day>/comments/',
          WorkoutCommentsView.as_view(), name='workout-comments'),
     path('admin/programs/<slug:slug>/days/<int:day>/copy/',
