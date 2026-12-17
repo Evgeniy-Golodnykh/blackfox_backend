@@ -226,7 +226,11 @@ def offer_for(user, project, changes, today):
         return None
 
     from aicoach.context import latest_answers
+    from training.too_little import week_food
 
+    # Eats far below the plan this week: that first, not a new norm.
+    if week_food(user, project, today)['low']:
+        return None
     answers = latest_answers(user)
     pace = None if by_hand_only(answers) else pace_of(user, project, losing,
                                                       today)

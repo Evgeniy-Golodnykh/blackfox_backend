@@ -10,7 +10,7 @@ from rest_framework.views import APIView
 
 from api.permissions import IsAdminOrCoach
 from course.progress import local_today
-from training import calories
+from training import calories, too_little
 from training.models import Project
 
 stale_message = 'Цифры уже изменились. Откройте экран заново.'
@@ -85,3 +85,37 @@ class MyPlanChangeView(APIView):
             change.seen_at = timezone.now()
             change.save(update_fields=['seen_at'])
         return Response({'change': None})
+
+
+class TooLittleView(CalorieReviewView):
+    """GET /api/calories/<username>/too-little/ — the coach's «Слишком
+    мало». POST — asked or «Не сейчас»: quiet for a week."""
+
+    def get(self, request, username):
+        project = self.project(username)
+        return Response(too_little.review(
+            project.user, project, local_today(project.user)))
+
+    def post(self, request, username):
+        project = self.project(username)
+        too_little.pause(project, too_little.COACH,
+                         local_today(project.user))
+        return Response({'state': 'quiet'})
+
+
+class MyTooLittleView(APIView):
+    """GET /api/calories/mine/too-little/ — {show}. POST — closed."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        project = Project.objects.filter(user=request.user).first()
+        return Response({'show': too_little.client_hint(
+            request.user, project, local_today(request.user))})
+
+    def post(self, request):
+        project = Project.objects.filter(user=request.user).first()
+        if project:
+            too_little.pause(project, too_little.CLIENT,
+                             local_today(request.user))
+        return Response({'show': False})

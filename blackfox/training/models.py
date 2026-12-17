@@ -270,3 +270,30 @@ class PlanChange(models.Model):
 
     def __str__(self):
         return f'{self.project.user}: {self.calories} с {self.starts_on}'
+
+
+class HintPause(models.Model):
+    """«Слишком мало» was answered (the coach) or shown (the client): not
+    again for a week."""
+
+    class Side(models.TextChoices):
+        COACH = 'coach', 'Тренеру'
+        CLIENT = 'client', 'Клиенту'
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE,
+                                related_name='pauses', verbose_name='план')
+    side = models.CharField(max_length=6, choices=Side.choices,
+                            verbose_name='кому')
+    since = models.DateField(verbose_name='с какого дня')
+    closed = models.BooleanField(default=True, verbose_name='закрыта')
+
+    class Meta:
+        verbose_name = 'Пауза подсказки'
+        verbose_name_plural = 'Паузы подсказок'
+        constraints = [
+            models.UniqueConstraint(fields=('project', 'side'),
+                                    name='unique_hint_pause'),
+        ]
+
+    def __str__(self):
+        return f'{self.project.user}: {self.side} с {self.since}'

@@ -17,7 +17,9 @@ from checkins.views import (
 )
 from content.views import ArticleViewSet, VideoViewSet
 from questionnaire.views import QuestionnaireViewSet
-from training.calories_api import CalorieReviewView, MyPlanChangeView
+from training.calories_api import (
+    CalorieReviewView, MyPlanChangeView, MyTooLittleView, TooLittleView,
+)
 from training.manual import ManualFoodView
 from training.views import (
     BodyStatsDiaryViewSet, FoodDiaryViewSet, ProjectViewSet,
@@ -54,6 +56,10 @@ urlpatterns = [
     path('progress-photos/<int:pk>/image/', ProgressPhotoImageView.as_view(),
          name='progress-photo-image'),
     path('calories/mine/', MyPlanChangeView.as_view(), name='my-plan-change'),
+    path('calories/mine/too-little/', MyTooLittleView.as_view(),
+         name='my-too-little'),
+    path('calories/<str:username>/too-little/', TooLittleView.as_view(),
+         name='too-little'),
     path('calories/<str:username>/', CalorieReviewView.as_view(),
          name='calorie-review'),
     path('activity/', ActivityView.as_view(), name='activity'),

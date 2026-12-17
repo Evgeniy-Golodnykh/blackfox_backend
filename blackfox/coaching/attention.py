@@ -91,6 +91,18 @@ def calorie_reasons(user, project, today):
     return [reason('calories', 'Пора пересчитать калории', WATCH)]
 
 
+def too_little_reasons(user, project, today):
+    from training.too_little import signals
+
+    low, fast = signals(user, project, today)
+    reasons = []
+    if low:
+        reasons.append(reason('low', 'Ест намного меньше плана', URGENT))
+    if fast:
+        reasons.append(reason('fast', 'Вес уходит слишком быстро', URGENT))
+    return reasons
+
+
 def checkin_reasons(user, today):
     from checkins.models import DailyCheckin
 
@@ -163,13 +175,15 @@ def attention_for(coach, now=None):
         project = projects.get(user.pk)
         reasons = (waiting_reasons(user, project, joined.get(user.pk), now)
                    + food_reasons(user, project, today)
+                   + too_little_reasons(user, project, today)
                    + weight_reasons(user, project, today)
                    + checkin_reasons(user, today)
                    + training_reasons(sessions[user.pk], own[user.pk],
                                       today))
         calories = calorie_reasons(user, project, today)
         if calories:  # says the same and what to do about it
-            reasons = calories + [r for r in reasons if r['kind'] != 'stall']
+            reasons = calories + [r for r in reasons
+                                  if r['kind'] not in ('stall', 'fast')]
         if not reasons:
             continue
         reasons.sort(key=lambda r: -r['severity'])
