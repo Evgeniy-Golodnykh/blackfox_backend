@@ -3,6 +3,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from rest_framework.test import APIClient
 
 from fatsecret.tools import get_fooddiary_objects
 from training.models import FoodDiary, Project
@@ -21,8 +22,8 @@ def fake_fatsecret(calories):
     return answer
 
 
-class RecheckTests(TestCase):
-    """Food added in FatSecret to a day already stored."""
+class DiaryCase(TestCase):
+    """Ten stored days of 1000 kcal."""
 
     def setUp(self):
         self.user = User.objects.create_user(
@@ -42,17 +43,21 @@ class RecheckTests(TestCase):
                 user=self.user, date=TODAY - dt.timedelta(days=days_ago),
                 calories_actual=1000)
 
+    def calories(self, days_ago):
+        return FoodDiary.objects.get(
+            user=self.user,
+            date=TODAY - dt.timedelta(days=days_ago)).calories_actual
+
+
+class RecheckTests(DiaryCase):
+    """Food added in FatSecret to a day already stored."""
+
     def pull(self, **kwargs):
         fake = mock.patch('fatsecret.tools.get_fatsecret_data',
                           side_effect=fake_fatsecret(1800))
         with mock.patch('fatsecret.tools.fatsecret.get_session'), fake:
             FoodDiary.objects.bulk_create(
                 get_fooddiary_objects(self.user, **kwargs))
-
-    def calories(self, days_ago):
-        return FoodDiary.objects.get(
-            user=self.user,
-            date=TODAY - dt.timedelta(days=days_ago)).calories_actual
 
     def test_by_default_only_the_latest_day(self):
         self.pull()
@@ -65,3 +70,32 @@ class RecheckTests(TestCase):
         self.assertEqual(self.calories(7), 1000)
         self.assertEqual(FoodDiary.objects.filter(user=self.user).count(),
                          10)
+
+
+class LoneDishTests(DiaryCase):
+    """A day with one dish comes as the dish itself, not as a list."""
+
+    def session(self):
+        session = mock.Mock()
+        session.get.side_effect = lambda url, params: mock.Mock(json=lambda: (
+            {'month': {}} if params['method'] == 'weights.get_month.v2'
+            else {'food_entries': {'food_entry': {
+                'food_entry_name': 'Суп', 'calories': '300'}}}))
+        return mock.patch('fatsecret.tools.fatsecret.get_session',
+                          return_value=session)
+
+    def test_it_is_pulled(self):
+        with self.session():
+            FoodDiary.objects.bulk_create(get_fooddiary_objects(self.user))
+        self.assertEqual(self.calories(0), 300)
+
+    def test_the_app_gets_a_list(self):
+        self.user.fatsecret_token = self.user.fatsecret_secret = 't'
+        self.user.save()
+        client = APIClient()
+        client.force_authenticate(self.user)
+        with self.session():
+            day = client.get('/api/fatsecret/foods_daily/',
+                             {'date': TODAY.isoformat()}).json()
+        self.assertEqual(day['food_entries']['food_entry'][0][
+            'food_entry_name'], 'Суп')

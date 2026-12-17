@@ -78,6 +78,15 @@ def unique_food_nutrients_caclulator(daily_foods, sum_foods):
     return sum_foods
 
 
+def listed_entries(data):
+    """FatSecret sends a day's lone dish bare: always a list here."""
+
+    day = data.get('food_entries')
+    if isinstance(day, dict) and isinstance(day.get('food_entry'), dict):
+        day['food_entry'] = [day['food_entry']]
+    return data
+
+
 def get_fatsecret_data(session, params, date):
     """A function for obtaining FatSecret user data."""
 
@@ -87,7 +96,7 @@ def get_fatsecret_data(session, params, date):
         message = fatsecret_data.get('error').get('message')
         raise KeyError(message)
     if params['method'] is PARAMS_FOOD_DAILY['method']:
-        return fatsecret_data.get('food_entries')
+        return listed_entries(fatsecret_data).get('food_entries')
     monthly_weights = fatsecret_data['month'].get('day')
     return dict() if not monthly_weights else {
         unix_date_converter(int(daily_weight['date_int'])):

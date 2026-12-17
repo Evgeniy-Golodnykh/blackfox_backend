@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from coaching.access import target_user
 from fatsecret.tools import (
     CALLBACK_URL, PARAMS_FOOD_DAILY, PARAMS_FOOD_MONTHLY, PARAMS_WEIGHT,
-    fatsecret, get_weekly_food_nutrients, unix_date_converter,
+    fatsecret, get_weekly_food_nutrients, listed_entries, unix_date_converter,
 )
 from users.serializers import CustomUserSerializer
 
@@ -88,7 +88,8 @@ class FatsecretDataView(APIView):
                 )
         fatsecret_data = session.get(fatsecret.base_url, params=self.params)
         session.close()
-        return Response(fatsecret_data.json(), status=status.HTTP_200_OK)
+        return Response(listed_entries(fatsecret_data.json()),
+                        status=status.HTTP_200_OK)
 
 
 class FoodDiaryDailyView(FatsecretDataView):
