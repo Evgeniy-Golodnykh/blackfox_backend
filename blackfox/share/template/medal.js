@@ -336,6 +336,7 @@ function medalArt(id) {
 './draw': function (exports, require) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.GLOW_ROOM = void 0;
 exports.medalXml = medalXml;
 const art_1 = require("./art");
 const figures_1 = require("./figures");
@@ -348,6 +349,15 @@ const METALS = {
     gold: ['#FFF4C9', '#EBC25C', '#93671A', '#2A1F0B'],
     locked: ['#6A6F75', '#4A4F55', '#2E3236', '#151719'],
 };
+/** Around an earned one: the metal's own light. */
+const GLOWS = {
+    bronze: '#E8935A',
+    silver: '#DCE6EE',
+    mint: '#5FE3B0',
+    gold: '#F2C14E',
+};
+/** Room for the glow on every side, in the medal's 200 units. */
+exports.GLOW_ROOM = 40;
 const HUB = '#0C0D0E';
 const TOP = -Math.PI / 2;
 const TURN = 2 * Math.PI;
@@ -577,39 +587,49 @@ function medalXml(id, options) {
     if (!art)
         return '';
     const { uid, size, earned: on, progress = 0, font } = options;
+    const glow = on && !!options.glow;
     const [light, body, shade, dark] = METALS[on ? art.metal : 'locked'];
     const small = size <= 100;
+    // In a row a locked one steps back, so the earned ones are seen at once.
+    const lockedInk = small ? '#5C6268' : '#858B91';
+    const lockedRim = small ? '#272A2E' : '#34383D';
     const edge = edgeOf(art);
     const face = outline(edge);
     const inner = outline(edge, 0.93);
     const metal = `url(#${uid}m)`;
-    const ink = on ? `url(#${uid}i)` : '#858B91';
+    const ink = on ? `url(#${uid}i)` : lockedInk;
     const hub = (HUB_RADIUS[art.shape] ?? 43) + (small ? 17 : 15);
     const k = art.shape === 'macros' ? 0.6 : 0.68;
     const figure = art.figure === 'fox'
-        ? `<g transform="translate(64 68) scale(1.6)">${foxMark_1.FOX_MARK.map((d) => `<path d="${d}" fill="${on ? light : '#858B91'}"/>`).join('')}</g>`
+        ? `<g transform="translate(64 68) scale(1.6)">${foxMark_1.FOX_MARK.map((d) => `<path d="${d}" fill="${on ? light : lockedInk}"/>`).join('')}</g>`
         : `<g transform="translate(${n2(100 - 50 * k)} ${n2((small ? 95 : 96) - 50 * k)}) scale(${k})">${figureXml(figures_1.FIGURES[art.figure], ink)}</g>`;
     const letter = small ? 38 : 30;
     const plateW = Math.max(small ? 58 : 48, art.label.length * letter * 0.6 + (small ? 24 : 22));
     const plateH = small ? 50 : 40;
     const plateY = small ? 166 : 169;
     const plate = art.label
-        ? `<rect x="${n2(100 - plateW / 2)}" y="${plateY - plateH / 2}" width="${n2(plateW)}" height="${plateH}" rx="${plateH / 2}" fill="${HUB}" stroke="${on ? metal : '#34383D'}" stroke-width="3"/>` +
-            `<text x="100" y="${n2(plateY + letter * 0.35)}" text-anchor="middle" font-family="${font}" font-weight="600" font-size="${letter}" fill="${on ? '#FFFFFF' : '#8B9197'}">${art.label}</text>`
+        ? `<rect x="${n2(100 - plateW / 2)}" y="${plateY - plateH / 2}" width="${n2(plateW)}" height="${plateH}" rx="${plateH / 2}" fill="${HUB}" stroke="${on ? metal : lockedRim}" stroke-width="3"/>` +
+            `<text x="100" y="${n2(plateY + letter * 0.35)}" text-anchor="middle" font-family="${font}" font-weight="600" font-size="${letter}" fill="${on ? '#FFFFFF' : small ? '#767C82' : '#8B9197'}">${art.label}</text>`
         : '';
-    return (`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 200 200"><defs>` +
+    const room = glow ? exports.GLOW_ROOM : 0;
+    const full = (size * (200 + 2 * room)) / 200;
+    return (`<svg xmlns="http://www.w3.org/2000/svg" width="${n2(full)}" height="${n2(full)}" viewBox="${-room} ${-room} ${200 + 2 * room} ${200 + 2 * room}"><defs>` +
+        (glow
+            ? `<radialGradient id="${uid}g" gradientUnits="userSpaceOnUse" cx="100" cy="100" r="${100 + room}" fx="100" fy="100"><stop offset="0.5" stop-color="${GLOWS[art.metal]}" stop-opacity="0.34"/><stop offset="0.75" stop-color="${GLOWS[art.metal]}" stop-opacity="0.1"/><stop offset="1" stop-color="${GLOWS[art.metal]}" stop-opacity="0"/></radialGradient>`
+            : '') +
         `<linearGradient id="${uid}m" gradientUnits="userSpaceOnUse" x1="30" y1="15" x2="170" y2="185"><stop offset="0" stop-color="${light}"/><stop offset="0.38" stop-color="${body}"/><stop offset="0.62" stop-color="${shade}"/><stop offset="1" stop-color="${body}"/></linearGradient>` +
         `<linearGradient id="${uid}i" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="70" y2="105"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.45" stop-color="${light}"/><stop offset="1" stop-color="${body}"/></linearGradient>` +
-        `<radialGradient id="${uid}f" gradientUnits="userSpaceOnUse" cx="70" cy="52" r="165" fx="70" fy="52"><stop offset="0" stop-color="${shade}" stop-opacity="${on ? 0.75 : 0.35}"/><stop offset="0.6" stop-color="${dark}"/><stop offset="1" stop-color="#0B0C0D"/></radialGradient>` +
+        `<radialGradient id="${uid}f" gradientUnits="userSpaceOnUse" cx="70" cy="52" r="165" fx="70" fy="52"><stop offset="0" stop-color="${on && small ? body : shade}" stop-opacity="${on ? 0.75 : 0.35}"/><stop offset="0.6" stop-color="${on && small ? shade : dark}"/><stop offset="1" stop-color="#0B0C0D"/></radialGradient>` +
         `<radialGradient id="${uid}h" gradientUnits="userSpaceOnUse" cx="100" cy="100" r="${hub}" fx="100" fy="100"><stop offset="0" stop-color="${HUB}"/><stop offset="0.72" stop-color="${HUB}" stop-opacity="0.96"/><stop offset="1" stop-color="${HUB}" stop-opacity="0"/></radialGradient>` +
         `<clipPath id="${uid}c"><path d="${inner}"/></clipPath></defs>` +
+        (glow ? `<circle cx="100" cy="100" r="${100 + room}" fill="url(#${uid}g)"/>` : '') +
         `<path d="${face}" fill="url(#${uid}f)"/>` +
-        `<g clip-path="url(#${uid}c)">${engraving(art, edge, metal, on)}</g>` +
+        `<g clip-path="url(#${uid}c)"${!on && small ? ' opacity="0.45"' : ''}>${engraving(art, edge, metal, on)}</g>` +
         `<circle cx="100" cy="100" r="${hub}" fill="url(#${uid}h)"/>` +
         `<path d="${inner}" fill="none" stroke="${metal}" stroke-width="1" stroke-opacity="0.55"/>` +
-        `<path d="${face}" fill="none" stroke="${on ? metal : '#34383D'}" stroke-width="${on ? 4 : 3}" stroke-linejoin="round"/>` +
+        `<path d="${face}" fill="none" stroke="${on ? metal : lockedRim}" stroke-width="${on ? (small ? 6 : 4) : 3}" stroke-linejoin="round"/>` +
         (!on && progress > 0
-            ? `<path d="${outline(edge, 1, progress)}" fill="none" stroke="#E9ECEE" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`
+            ? `<path d="${outline(edge, 1, progress)}" fill="none" stroke="${small ? '#6C7278' : '#E9ECEE'}" stroke-width="${small ? 4 : 4.5}" stroke-linecap="round" stroke-linejoin="round"/>`
             : '') +
         figure +
         plate +
