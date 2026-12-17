@@ -546,3 +546,40 @@ class CoachExercise(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class LiftMax(models.Model):
+    """«Мои максимумы»: a hard set the client remembers — weight × reps.
+    The app turns it into an estimated one-rep maximum and shows kilos
+    next to the percentages in a workout. Each new set is a row of its
+    own, so the growth is kept; one row per exercise a day."""
+
+    MAX_REPS = 15
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,
+                             on_delete=models.CASCADE,
+                             related_name='lift_maxes',
+                             verbose_name='клиент')
+    exercise = models.CharField(
+        max_length=120, verbose_name='упражнение (код)',
+        help_text='Код известного упражнения или «own:название».')
+    name = models.CharField(max_length=120, verbose_name='название')
+    weight = models.DecimalField(
+        max_digits=5, decimal_places=2,
+        validators=[MinValueValidator(1), MaxValueValidator(600)],
+        verbose_name='вес, кг')
+    reps = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_REPS)],
+        verbose_name='повторов')
+    done_on = models.DateField(verbose_name='дата')
+
+    class Meta:
+        ordering = ['-done_on', '-id']
+        verbose_name = 'Максимум в упражнении'
+        verbose_name_plural = 'Максимумы в упражнениях'
+        constraints = [models.UniqueConstraint(
+            fields=['user', 'exercise', 'done_on'],
+            name='unique_lift_max_a_day')]
+
+    def __str__(self):
+        return f'{self.user} · {self.name} · {self.weight} × {self.reps}'
