@@ -151,6 +151,27 @@ def waiting_reasons(user, project, joined_at, now):
     return []
 
 
+def reasons_for(user, project, joined_at, sessions, own, now, today,
+                food=True):
+    """Why this client needs a word, most urgent first. Without `food` —
+    a coach who leads only their workouts — just the training ones."""
+
+    reasons = training_reasons(sessions, own, today)
+    if food:
+        reasons = (waiting_reasons(user, project, joined_at, now)
+                   + food_reasons(user, project, today)
+                   + too_little_reasons(user, project, today)
+                   + weight_reasons(user, project, today)
+                   + checkin_reasons(user, today)
+                   + reasons)
+        calories = calorie_reasons(user, project, today)
+        if calories:  # says the same and what to do about it
+            reasons = calories + [r for r in reasons
+                                  if r['kind'] not in ('stall', 'fast')]
+    reasons.sort(key=lambda r: -r['severity'])
+    return reasons
+
+
 def attention_for(coach, now=None):
     """[{user fields…, reasons: […]}] for the coach's clients that need a
     word, most urgent first."""
@@ -173,20 +194,11 @@ def attention_for(coach, now=None):
     rows = []
     for user in users.filter(pk__in=ids, is_active=True):
         project = projects.get(user.pk)
-        reasons = (waiting_reasons(user, project, joined.get(user.pk), now)
-                   + food_reasons(user, project, today)
-                   + too_little_reasons(user, project, today)
-                   + weight_reasons(user, project, today)
-                   + checkin_reasons(user, today)
-                   + training_reasons(sessions[user.pk], own[user.pk],
-                                      today))
-        calories = calorie_reasons(user, project, today)
-        if calories:  # says the same and what to do about it
-            reasons = calories + [r for r in reasons
-                                  if r['kind'] not in ('stall', 'fast')]
+        reasons = reasons_for(user, project,
+                              joined.get(user.pk), sessions[user.pk],
+                              own[user.pk], now, today)
         if not reasons:
             continue
-        reasons.sort(key=lambda r: -r['severity'])
         rows.append({
             'id': user.pk,
             'username': user.username,

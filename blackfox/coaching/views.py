@@ -158,6 +158,19 @@ class MyClientsView(APIView):
         return Response(rows)
 
 
+class ClientsPanelView(APIView):
+    """GET /api/clients/panel/ — the clients panel: one row a client with
+    the week, the weight, the food, the goal, the workouts and the
+    signals. The admin sees every client, a coach their own."""
+
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    def get(self, request):
+        from coaching.panel import panel_rows
+
+        return Response(panel_rows(request.user))
+
+
 class ClientQuestionnaireView(APIView):
     """GET /api/coach/clients/<username>/questionnaire/ — the client's
     latest application, for their coach (and admins)."""
