@@ -314,7 +314,7 @@ AI_MAX_TOKENS = int(os.getenv('AI_MAX_TOKENS') or '2000')
 AI_LIMITS = os.getenv('AI_LIMITS') or 'free:5,program:15,coach:30'
 # The month's spend cap in dollars (0 — none) and the model's prices per
 # million tokens in and out, to count it.
-AI_MONTHLY_BUDGET_USD = float(os.getenv('AI_MONTHLY_BUDGET_USD') or '50')
+AI_MONTHLY_BUDGET_USD = float(os.getenv('AI_MONTHLY_BUDGET_USD') or '15')
 AI_PRICE_IN = float(os.getenv('AI_PRICE_IN') or '0.10')
 AI_PRICE_OUT = float(os.getenv('AI_PRICE_OUT') or '0.50')
 
