@@ -267,9 +267,10 @@ def ask_ai(user, kind, data):
     part = pdf_part(data) if kind == 'pdf' else photo_part(data)
     messages = [{'role': 'user', 'content': [
         {'type': 'text', 'text': 'Бланк анализа.'}, part]}]
+    # Under gunicorn's 60 s per request, or the worker is killed mid-read.
     try:
         raw = coach.complete(user, 'labs', SYSTEM + keys_line(), messages,
-                             None, max_tokens=6000, timeout=120)
+                             None, max_tokens=6000, timeout=50)
     except providers.ProviderError as error:
         raise ReadError('Сейчас не получилось распознать — попробуйте '
                         'позже или загрузите PDF.') from error
