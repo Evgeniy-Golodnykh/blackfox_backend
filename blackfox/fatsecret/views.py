@@ -93,7 +93,38 @@ class FatsecretDataView(APIView):
 
 
 class FoodDiaryDailyView(FatsecretDataView):
+    """The day's dishes: FatSecret's diary plus those added in the app
+    that stay with us; without FatSecret — ours only."""
+
     params = PARAMS_FOOD_DAILY
+
+    def get(self, request):
+        from meals.services import day_entries
+
+        user = target_user(request)
+        date = request.query_params.get('date')
+        try:
+            day = (unix_date_converter(unix_date_converter(date))
+                   if date else None)
+        except ValueError:
+            return Response({'message': error_date_message},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if not user.fatsecret_token or not user.fatsecret_secret:
+            if day is None:
+                return Response(
+                    {'message': fatsecret_account_not_exists_message},
+                    status=status.HTTP_400_BAD_REQUEST)
+            own = day_entries(user, day, [])
+            return Response({'food_entries': {'food_entry': own}
+                             if own else None})
+        answer = super().get(request)
+        if day is None or answer.status_code != status.HTTP_200_OK:
+            return answer
+        data = answer.data
+        listed = ((data.get('food_entries') or {}).get('food_entry') or [])
+        entries = day_entries(user, day, listed)
+        data['food_entries'] = {'food_entry': entries} if entries else None
+        return Response(data)
 
 
 class FoodDiaryMonthlyView(FatsecretDataView):

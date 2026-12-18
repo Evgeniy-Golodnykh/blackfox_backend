@@ -93,7 +93,41 @@ class FakeProvider:
             return self.assist(system, messages[-1]['content'])
         if system.startswith('LABS.'):
             return self.labs()
+        if system.startswith('MEALS_'):
+            return self.meals(system, messages[-1]['content'])
         return None
+
+    @staticmethod
+    def meals(system, content):
+        """A plate of buckwheat, chicken and cucumber; a pack; a search."""
+
+        if system.startswith('MEALS_SEARCH.'):
+            return {'items': [
+                {'ru': 'Гречка отварная', 'en': 'buckwheat groats cooked'},
+                {'ru': 'Гречка сухая', 'en': 'buckwheat groats dry'},
+                {'ru': 'Лапша соба', 'en': 'soba noodles cooked'}]}
+        if system.startswith('MEALS_LABEL.'):
+            return {'barcode': None, 'name': 'Творог 5%',
+                    'per100': {'kcal': 121, 'protein': 17, 'fat': 5,
+                               'carbs': 1.8, 'fiber': 0, 'sugar': 1.8},
+                    'pack_grams': 200}
+        if system.startswith('MEALS_TEXT.'):
+            return {'fat': 'none', 'items': [
+                {'ru': 'Яйца варёные, 2 шт', 'en': 'egg boiled',
+                 'grams': 100, 'sure': True},
+                {'ru': 'Тост', 'en': 'toast white bread', 'grams': 30,
+                 'sure': True},
+                {'ru': 'Кофе с молоком', 'en': 'coffee with milk',
+                 'grams': 250, 'sure': True}]}
+        return {'fat': 'tsp', 'items': [
+            {'ru': 'Гречка отварная', 'en': 'buckwheat groats cooked',
+             'grams': 180, 'sure': True},
+            {'ru': 'Куриная грудка', 'en': 'chicken breast fried',
+             'grams': 150, 'sure': False, 'pick': 0, 'options': [
+                 {'ru': 'Жареная', 'en': 'chicken breast fried'},
+                 {'ru': 'Отварная', 'en': 'chicken breast boiled'},
+                 {'ru': 'Запечённая', 'en': 'chicken breast roasted'}]},
+            {'ru': 'Огурец', 'en': 'cucumber', 'grams': 80, 'sure': True}]}
 
     @staticmethod
     def labs():

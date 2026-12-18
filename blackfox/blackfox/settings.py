@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     'cycles',
     'fatsecret',
     'labs',
+    'meals',
     'programs',
     'supplements',
     'questionnaire',
