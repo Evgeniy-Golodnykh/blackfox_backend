@@ -166,11 +166,11 @@ def change_row(change):
 
 
 def direction(project):
-    """True — losing, False — gaining, None — keeping."""
+    """True — losing, False — gaining, None — keeping: the plan's goal."""
 
-    if project.target_weight == project.start_weight:
-        return None
-    return project.target_weight < project.start_weight
+    from training.goals import GAIN, LOSE, goal_of
+
+    return {LOSE: True, GAIN: False}.get(goal_of(project))
 
 
 def too_early(project, changes, today):

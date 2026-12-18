@@ -88,8 +88,9 @@ def weight_reasons(user, today):
                                   f'неделю — почти наверняка это вода, а '
                                   f'не жир.'))
     project = Project.objects.filter(user=user).first()
-    losing = (project and project.target_weight and project.start_weight
-              and project.target_weight < project.start_weight)
+    from training.goals import LOSE, goal_of
+
+    losing = project is not None and goal_of(project) == LOSE
     recent = [w for d, w in weights.items() if d >= today - timedelta(days=7)]
     earlier = [w for d, w in weights.items() if d < today - timedelta(days=14)]
     if losing and len(recent) >= 3 and len(earlier) >= 3:

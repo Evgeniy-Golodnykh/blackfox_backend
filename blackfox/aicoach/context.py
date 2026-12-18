@@ -91,6 +91,9 @@ def plan_lines(user):
         parts.append(f'углеводы {project.target_carbohydrate} г')
     lines = ['Нормы на день: ' + ', '.join(parts) + '.' if parts
              else 'Нормы в плане не заданы.']
+    from training.goals import LABELS, goal_of
+
+    lines.append(f'Цель: {LABELS[goal_of(project)].lower()}.')
     if project.start_weight and project.target_weight:
         lines.append(f'Вес на старте {kg(project.start_weight)} кг, '
                      f'цель {kg(project.target_weight)} кг.')
@@ -116,6 +119,59 @@ def diary_lines(user, today):
             f'{d.fat_target or "?"}, углеводы '
             f'{num(d.carbohydrate_actual or 0)}/'
             f'{d.carbohydrate_target or "?"}')
+    return lines
+
+
+YESTERDAY_FIELDS = (
+    ('calories', 'Калории', 'ккал'), ('protein', 'Белок', 'г'),
+    ('fiber', 'Клетчатка', 'г'), ('sugar', 'Сахар', 'г'),
+)
+
+
+def yesterday_stats(user, today):
+    """Yesterday's numbers for the plan's bars — from the diary, not the
+    AI: [{key, label, unit, actual, target}]. Empty without a diary day
+    or when the client turned the diary off for Фокс."""
+
+    from training.models import FoodDiary
+
+    if not prefs_of(user).use_diary:
+        return []
+    day = FoodDiary.objects.filter(
+        user=user, date=today - timedelta(days=1),
+        calories_actual__gt=0).first()
+    if day is None:
+        return []
+    stats = []
+    for key, label, unit in YESTERDAY_FIELDS:
+        target = getattr(day, f'{key}_target', None)
+        if not target:
+            continue
+        stats.append({'key': key, 'label': label, 'unit': unit,
+                      'actual': round(getattr(day, f'{key}_actual') or 0),
+                      'target': round(target)})
+    return stats
+
+
+def yesterday_lines(user, today):
+    """Yesterday for the plan's review: fibre and sugar on top of the
+    diary's totals, and calories by meal from FatSecret — meal names
+    only, never the dishes."""
+
+    from tgbot.cards import meals_for
+
+    stats = yesterday_stats(user, today)
+    if not stats:
+        return ['Вчера дневник пустой.']
+    lines = ['Вчера (факт из нормы): ' + ', '.join(
+        f'{s["label"].lower()} {s["actual"]}/{s["target"]} {s["unit"]}'
+        for s in stats) + '.']
+    meals = meals_for(user, today - timedelta(days=1))
+    total = sum(m['calories'] for m in meals)
+    if total:
+        lines.append('Вчера по приёмам пищи: ' + ', '.join(
+            f'{m["name"].lower()} {m["calories"]} ккал '
+            f'({round(m["calories"] * 100 / total)}%)' for m in meals) + '.')
     return lines
 
 

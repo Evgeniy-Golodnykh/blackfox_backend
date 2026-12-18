@@ -137,10 +137,26 @@ class BlackTests(APITestCase):
         first = self.client.get('/api/ai/plan/').json()
         self.assertIn('Мария', first['greeting'])
         self.assertEqual(len(first['todo']), 3)
+        self.assertEqual(first['fixes'][0]['fix'],
+                         'Творог 200 г на ужин — +34 г белка.')
+        self.assertEqual(
+            [x['key'] for x in first['stats']],
+            ['calories', 'protein', 'fiber', 'sugar'])
         with mock.patch('aicoach.providers.FakeProvider.complete') as call:
             self.assertEqual(self.client.get('/api/ai/plan/').json(), first)
             call.assert_not_called()
         self.assertEqual(AiPlan.objects.count(), 1)
+
+    def test_fixes_are_cleaned(self):
+        from aicoach.coach import clean_fixes
+
+        self.assertEqual(clean_fixes('нет'), [])
+        self.assertEqual(clean_fixes(
+            [{'title': 'a', 'fix': 'b'}, {'title': 'без замены'}, 'x',
+             {'title': 'c', 'fix': 'd'}, {'title': 'e', 'fix': 'f'},
+             {'title': 'g', 'fix': 'h'}]),
+            [{'title': 'a', 'fix': 'b'}, {'title': 'c', 'fix': 'd'},
+             {'title': 'e', 'fix': 'f'}])
 
     def test_memory_and_switches(self):
         fact = AiMemory.objects.create(user=self.maria, text='Не ест рыбу')

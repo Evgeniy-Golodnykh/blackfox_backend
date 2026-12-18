@@ -193,6 +193,10 @@ class FakeProvider:
             'greeting': f'Доброе утро, {name} 👋' if name else 'Доброе утро 👋',
             'yesterday': (f'Белок **{protein[0]} из {protein[1]} г**.'
                           if protein else 'Вчера дневник пустой.'),
+            'fixes': [{'title': f'Белок {protein[0]} из {protein[1]} г',
+                       'fix': 'Творог 200 г на ужин — +34 г белка.'}]
+            if protein and protein[0] < protein[1] else [],
+            'good': 'Вчера дневник заполнен.' if protein else '',
             'workout': None,
             'todo': ['Белок в каждый приём пищи.', 'Вода — 2 литра.',
                      'Сон с 23:00.'],

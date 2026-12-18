@@ -54,7 +54,8 @@ class PanelTests(APITestCase):
         self.assertEqual(row['food']['weight_week'], -1.0)
         self.assertEqual(row['food']['last_food'], day(1).isoformat())
         self.assertEqual(row['food']['source'], 'fatsecret')
-        self.assertEqual(row['food']['goal'], {'target': 70, 'left': 8.0})
+        self.assertEqual(row['food']['goal'],
+                         {'target': 70, 'left': 8.0, 'kind': 'lose'})
         self.assertIsNone(row['personal'])
 
     def test_food_typed_in_by_hand_and_none_at_all(self):

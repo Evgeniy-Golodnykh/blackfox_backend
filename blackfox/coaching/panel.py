@@ -57,6 +57,7 @@ def weight_week(weights, today):
 
 def food_of(user, project, today):
     from tgbot.digest import diary_by_date, weights_by_date
+    from training.goals import goal_of
     from training.models import FoodDiary
 
     diary = diary_by_date(user, today - timedelta(days=WEEK), today)
@@ -77,8 +78,9 @@ def food_of(user, project, today):
                                               else None),
         'goal': ({'target': target,
                   'left': (round(current - target, 1)
-                           if current is not None else None)}
-                 if target else None),
+                           if current is not None and target else None),
+                  'kind': goal_of(project)}
+                 if project else None),
     }
 
 

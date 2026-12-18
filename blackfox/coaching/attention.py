@@ -14,6 +14,7 @@ OVER_DAYS = 3
 OVER_SHARE = 1.10          # more than 10 % above the calories target
 STALL_DAYS = 14
 STALL_KG = 0.2
+FAST_GAIN = 0.005         # a share of the weight a week
 NO_WEIGHT_DAYS = 7
 WAITING_HOURS = 24
 MISSED_URGENT = 3          # workouts skipped in a row
@@ -69,14 +70,23 @@ def weight_reasons(user, project, today):
     if (today - last).days >= NO_WEIGHT_DAYS:
         return [reason('no_weight',
                        f'Не взвешивался {(today - last).days} дн.', WATCH)]
-    # The plan's direction: losing unless the target is above the start.
-    losing = (project.target_weight or 0) <= (project.start_weight or 0)
+    # The plan's goal; keeping the weight has no stall to watch.
+    from training.goals import GAIN, KEEP, goal_of
+
+    goal = goal_of(project)
+    if goal == KEEP:
+        return []
+    losing = goal != GAIN
     now_week = [w for d, w in weights.items() if d > today - timedelta(7)]
     then_week = [w for d, w in weights.items()
                  if today - timedelta(STALL_DAYS + 7) < d
                  <= today - timedelta(STALL_DAYS)]
     if len(now_week) >= 2 and len(then_week) >= 2:
         change = average(now_week) - average(then_week)
+        # Gaining faster than about 0,5 % a week is mostly fat.
+        per_week = change / (STALL_DAYS / 7)
+        if not losing and per_week > average(then_week) * FAST_GAIN:
+            return [reason('fast_gain', 'Набирает слишком быстро', WATCH)]
         stalled = (change > -STALL_KG) if losing else (change < STALL_KG)
         if stalled and (today - project.start_date).days >= STALL_DAYS + 7:
             return [reason('stall', 'Вес стоит 2 недели', WATCH)]

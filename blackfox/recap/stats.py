@@ -66,14 +66,9 @@ def best_streak(entries):
 
 
 def goal_of(user):
-    project = Project.objects.filter(user=user).first()
-    if not project or not project.target_weight or not project.start_weight:
-        return 'keep'
-    if project.target_weight < project.start_weight:
-        return 'lose'
-    if project.target_weight > project.start_weight:
-        return 'gain'
-    return 'keep'
+    from training.goals import goal_of as plan_goal
+
+    return plan_goal(Project.objects.filter(user=user).first())
 
 
 def bucket_of(kind, day):

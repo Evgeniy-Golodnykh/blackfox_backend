@@ -2,6 +2,8 @@ from django.contrib.auth import get_user_model
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+from training.goals import CHOICES as GOAL_CHOICES
+
 User = get_user_model()
 
 
@@ -223,6 +225,13 @@ class Project(models.Model):
     target_weight = models.FloatField(
         verbose_name='целевой вес',
         validators=[MinValueValidator(30), MaxValueValidator(250)],
+    )
+    goal = models.CharField(
+        max_length=4,
+        choices=GOAL_CHOICES,
+        blank=True,
+        default='',
+        verbose_name='цель',
     )
 
     class Meta:

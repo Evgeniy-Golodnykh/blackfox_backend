@@ -102,3 +102,20 @@ class CreateUpdateProjectSerializer(ProjectSerializer):
 
     def to_representation(self, instance):
         return ProjectSerializer(instance, context=self.context).data
+
+    def save(self, **kwargs):
+        # No goal chosen: the questionnaire's, checked against the weights.
+        from training.goals import answer_of, initial
+
+        data = self.validated_data
+        if not data.get('goal') and not (self.instance
+                                         and self.instance.goal
+                                         and 'goal' not in data):
+            user = data.get('user') or self.instance.user
+            data['goal'] = initial(
+                answer_of(user),
+                data.get('start_weight', getattr(self.instance,
+                                                 'start_weight', None)),
+                data.get('target_weight', getattr(self.instance,
+                                                  'target_weight', None)))
+        return super().save(**kwargs)

@@ -135,10 +135,23 @@ DYNAMICS = """Клиент просит разбор динамики. Начн�
 неделю. Здесь можно длиннее: до 8 предложений, можно короткий список."""
 
 PLAN = """PLAN. Составь «План на день». Строго JSON:
-{{"greeting": "приветствие по имени", "yesterday": "1–2 предложения об
-итогах вчера с цифрами", "workout": {workout},
+{{"greeting": "приветствие по имени", "yesterday": "1 предложение —
+главный вывод о вчерашнем дне", "fixes": [{{"title": "что не так, с
+цифрой", "fix": "конкретная замена на сегодня и что она даст, с
+цифрой"}}], "good": "одна строка — что вчера получилось",
+"workout": {workout},
 "todo": ["2–3 конкретных пункта на сегодня"], "question":
 "короткий вопрос клиенту", "chips": ["до 3 ответов"]}}
+
+«fixes» — разбор вчерашнего дня по блоку «Вчера»: не больше 3 пунктов,
+самый важный первым. Только то, что реально выбилось из нормы: белок,
+калории, клетчатка, сахар, перекос калорий в один приём пищи. Замена —
+обычная еда и граммы («творог 200 г на ужин, +34 г белка»), без
+названий блюд клиента. Учитывай цель: на снижении — не урезать белок и
+не голодать; на наборе — добрать калории и белок, а не урезать. Если
+всё в норме — пустой список. Если вчера дневник пустой — пустой список,
+а в «yesterday» мягко предложи внести еду сегодня. «good» — только
+правда из данных, иначе пустая строка.
 
 Данные клиента:
 {brief}
@@ -270,6 +283,22 @@ def parse(raw):
         except ValueError:
             pass
     return {'text': raw}
+
+
+def clean_fixes(fixes):
+    """At most three {title, fix} pairs, both present, of a sane length."""
+
+    if not isinstance(fixes, list):
+        return []
+    kept = []
+    for item in fixes:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get('title') or '').strip()[:120]
+        fix = str(item.get('fix') or '').strip()[:240]
+        if title and fix:
+            kept.append({'title': title, 'fix': fix})
+    return kept[:3]
 
 
 def clean_chips(chips):
@@ -478,6 +507,9 @@ def plan(user):
     if kept:
         return kept.data
     brief = context.build(user, today)
+    if brief['diary']:
+        brief = {**brief, 'text': '\n'.join(
+            [brief['text'], *context.yesterday_lines(user, today)])}
     raw = complete(user, AiUsage.Kind.PLAN, system_for(brief, PLAN), [],
                    brief)
     data = parse(raw)
@@ -485,6 +517,9 @@ def plan(user):
         'greeting': str(data.get('greeting') or 'Доброе утро 👋')[:120],
         'yesterday': str(data.get('yesterday') or data.get('text') or '')[
             :600],
+        'fixes': clean_fixes(data.get('fixes')),
+        'good': str(data.get('good') or '')[:160],
+        'stats': context.yesterday_stats(user, today),
         'workout': str(data['workout'])[:300]
         if data.get('workout') and context.training() else None,
         'todo': [str(t)[:200] for t in data.get('todo') or []][:3]
