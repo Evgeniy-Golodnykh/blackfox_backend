@@ -28,6 +28,10 @@ LIMITS = {'kcal': 900, 'protein': 100, 'fat': 100, 'carbs': 100,
           'fiber': 100, 'sugar': 100}
 
 
+class FatSecretError(Exception):
+    """FatSecret didn't do it; the message is for the client."""
+
+
 class BadEntryError(Exception):
     """The dishes can't be saved; the message is for the client."""
 
@@ -144,6 +148,13 @@ def to_fatsecret(user, entries):
                     (answer.get('food_entry_id') or {}).get('value', ''))
                 entry.save(update_fields=['fatsecret_entry_id'])
             except Exception as error:  # noqa: B902 — stays here instead
+                # A slow answer may still have written it: look before
+                # keeping a copy here, or the day shows it twice.
+                found = written(session, entry)
+                if found:
+                    entry.fatsecret_entry_id = found
+                    entry.save(update_fields=['fatsecret_entry_id'])
+                    continue
                 missed += 1
                 logger.warning('FatSecret food_entry.create for %s failed: '
                                '%s', user.pk, error)
@@ -152,24 +163,73 @@ def to_fatsecret(user, entries):
     return missed
 
 
+def fatsecret_day(session, date):
+    """The day's entries in the client's FatSecret diary; None when
+    FatSecret doesn't answer."""
+
+    from fatsecret.tools import BASE_URL, PARAMS_FOOD_DAILY, listed_entries
+
+    try:
+        data = session.get(BASE_URL, params={
+            **PARAMS_FOOD_DAILY, 'date': epoch_day(date)}, timeout=15).json()
+    except Exception:  # noqa: B902
+        return None
+    if not isinstance(data, dict) or data.get('error'):
+        return None
+    day = listed_entries(data).get('food_entries') or {}
+    return day.get('food_entry') or []
+
+
+def written(session, entry):
+    """The FatSecret id of this dish if it got into the diary after all,
+    one no other dish of ours has claimed."""
+
+    day = fatsecret_day(session, entry.date) or []
+    taken = set(FoodEntry.objects.filter(
+        user=entry.user, date=entry.date).exclude(
+        fatsecret_entry_id='').values_list('fatsecret_entry_id', flat=True))
+    for item in day:
+        item_id = str(item.get('food_entry_id', ''))
+        if (item_id and item_id not in taken
+                and item.get('food_entry_name') == entry.name
+                and str(item.get('food_id', entry.base_id)) == entry.base_id):
+            return item_id
+    return ''
+
+
+def remove_from_fatsecret(user, entry):
+    """Takes the dish out of the FatSecret diary. Ours goes only once
+    FatSecret's is gone: otherwise the next sync brings it back."""
+
+    from fatsecret.tools import BASE_URL
+
+    session = fatsecret_session(user)
+    try:
+        try:
+            answer = session.post(BASE_URL, data={
+                'method': 'food_entry.delete', 'format': 'json',
+                'food_entry_id': entry.fatsecret_entry_id}, timeout=15).json()
+        except Exception as error:  # noqa: B902 — checked below
+            answer = {'error': {'message': type(error).__name__}}
+        if isinstance(answer, dict) and answer.get('error'):
+            logger.warning('FatSecret food_entry.delete for %s failed: %s',
+                           user.pk, answer['error'].get('message', ''))
+        day = fatsecret_day(session, entry.date)
+    finally:
+        session.close()
+    ids = {str(item.get('food_entry_id')) for item in day or []}
+    if day is None or entry.fatsecret_entry_id in ids:
+        raise FatSecretError('FatSecret не удалил блюдо — попробуйте ещё '
+                             'раз чуть позже.')
+
+
 def delete(user, entry):
     if not linked(user):
         with diary.local_change(user, entry.date):
             entry.delete()
         return
     if entry.fatsecret_entry_id:
-        from fatsecret.tools import BASE_URL
-
-        session = fatsecret_session(user)
-        try:
-            session.post(BASE_URL, data={
-                'method': 'food_entry.delete', 'format': 'json',
-                'food_entry_id': entry.fatsecret_entry_id}, timeout=15)
-        except Exception as error:  # noqa: B902
-            logger.warning('FatSecret food_entry.delete for %s failed: %s',
-                           user.pk, type(error).__name__)
-        finally:
-            session.close()
+        remove_from_fatsecret(user, entry)
     date = entry.date
     entry.delete()
     refresh(user, date)

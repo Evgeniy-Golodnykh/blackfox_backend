@@ -370,3 +370,71 @@ class FatSecretTests(TestCase):
         self.assertEqual(services.extras(self.user, self.today).count(), 1)
         day = FoodDiary.objects.get(user=self.user, date=self.today)
         self.assertEqual(day.calories_actual, 92)
+
+
+@mock.patch('meals.base.CONSUMER_KEY', '')
+class FatSecretFailureTests(TestCase):
+    """A dish removed here comes back on the next sync if FatSecret still
+    has it; a slow answer must not leave a second copy here."""
+
+    def setUp(self):
+        cache.clear()
+        self.user = make('linked2', fatsecret_token='t',
+                         fatsecret_secret='s')
+        Project.objects.create(user=self.user, coach=make(
+            'coach2', role=User.Roles.COACH), start_date=local_today(
+            self.user) - timedelta(3), **TARGETS)
+        self.api = APIClient()
+        self.api.force_authenticate(self.user)
+        self.today = local_today(self.user)
+        self.fs = FakeSession([])
+        patcher = mock.patch('fatsecret.tools.fatsecret.get_session',
+                             return_value=self.fs)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def add(self):
+        return self.api.post('/api/meals/', {
+            'date': self.today.isoformat(), 'meal': 'lunch',
+            'items': [item('1', 200)]}, format='json')
+
+    def test_fatsecret_keeps_it_so_we_keep_it(self):
+        self.add()
+        entry = FoodEntry.objects.get()
+        real_post = self.fs.post
+
+        def refuse(url, data, timeout=None):
+            if data['method'] == 'food_entry.delete':
+                answer = mock.Mock()
+                answer.json.return_value = {'error': {'code': 8,
+                                                      'message': 'sig'}}
+                return answer
+            return real_post(url, data, timeout)
+
+        with mock.patch.object(self.fs, 'post', side_effect=refuse):
+            answer = self.api.delete(f'/api/meals/{entry.id}/')
+        self.assertEqual(answer.status_code, 502)
+        self.assertTrue(FoodEntry.objects.filter(pk=entry.pk).exists())
+        # Once FatSecret takes it out, ours goes too.
+        answer = self.api.delete(f'/api/meals/{entry.id}/')
+        self.assertEqual(answer.status_code, 204)
+        self.assertEqual(self.fs.diary, [])
+        self.assertFalse(FoodEntry.objects.exists())
+
+    def test_slow_answer_but_written_is_not_doubled(self):
+        real_post = self.fs.post
+
+        def slow(url, data, timeout=None):
+            real_post(url, data, timeout)  # FatSecret wrote it…
+            raise OSError('timed out')     # …but we never heard back
+
+        with mock.patch.object(self.fs, 'post', side_effect=slow):
+            answer = self.add()
+        self.assertEqual(answer.data['missed'], 0)
+        entry = FoodEntry.objects.get()
+        self.assertEqual(entry.fatsecret_entry_id, '100')
+        day = self.api.get('/api/fatsecret/foods_daily/',
+                           {'date': self.today.isoformat()})
+        entries = day.data['food_entries']['food_entry']
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]['bfn_id'], entry.id)

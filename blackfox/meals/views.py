@@ -131,7 +131,10 @@ class EntryView(ClientView):
         entry = FoodEntry.objects.filter(user=request.user, pk=pk).first()
         if entry is None:
             return refused('Нет такого блюда.', http.HTTP_404_NOT_FOUND)
-        services.delete(request.user, entry)
+        try:
+            services.delete(request.user, entry)
+        except services.FatSecretError as error:
+            return refused(str(error), http.HTTP_502_BAD_GATEWAY)
         return Response(status=http.HTTP_204_NO_CONTENT)
 
 
