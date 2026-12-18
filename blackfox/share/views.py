@@ -88,6 +88,10 @@ class LinkView(APIView):
 
     def post(self, request):
         variant, params = params_of(request.data)
+        from users.milestones import record
+
+        record(request.user, 'share',
+               f'{variant}:{local_today(request.user)}')
         token = signing.dumps({'u': request.user.pk, 'v': variant,
                                'p': params}, salt=LINK_SALT)
         url = request.build_absolute_uri(f'/api/share/file/{token}/')

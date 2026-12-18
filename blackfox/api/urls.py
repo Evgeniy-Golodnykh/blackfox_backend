@@ -4,6 +4,7 @@ from django.urls import include, path
 
 from users.admin_api import AdminUserView
 from users.analytics import AnalyticsView
+from users.milestones import EventView, FactsView
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import (
     TokenObtainPairView, TokenRefreshView,
@@ -65,6 +66,8 @@ urlpatterns = [
     path('activity/', ActivityView.as_view(), name='activity'),
     path('client-errors/', ClientErrorView.as_view(), name='client-errors'),
     path('admin/analytics/', AnalyticsView.as_view(), name='admin-analytics'),
+    path('milestones/facts/', FactsView.as_view(), name='milestone-facts'),
+    path('milestones/event/', EventView.as_view(), name='milestone-event'),
     path('users/me/linked/', LinkedAccountsView.as_view(),
          name='linked-accounts'),
     path('users/me/linked/coach/', AddCoachAccountView.as_view(),

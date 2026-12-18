@@ -171,6 +171,23 @@ class ClientsPanelView(APIView):
         return Response(panel_rows(request.user))
 
 
+class SummaryView(APIView):
+    """GET /api/coach/summary/?days=30 — «Сводка»: the coach's clients as
+    a whole, on nutrition and on training."""
+
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    def get(self, request):
+        from coaching.summary import PERIODS, summary
+
+        try:
+            days = int(request.query_params.get('days', 30))
+        except ValueError:
+            days = 30
+        return Response(summary(request.user,
+                                days if days in PERIODS else 30))
+
+
 class ClientQuestionnaireView(APIView):
     """GET /api/coach/clients/<username>/questionnaire/ — the client's
     latest application, for their coach (and admins)."""

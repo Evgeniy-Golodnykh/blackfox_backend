@@ -7,7 +7,7 @@ from coaching.views import (
     FriendsView,
     InviteCardView, JoinView, MyApplicationInviteSentView,
     MyApplicationInviteView, MyApplicationLinkView, MyApplicationsView,
-    MyApplicationView, MyClientsView, MyInviteView,
+    MyApplicationView, MyClientsView, MyInviteView, SummaryView,
 )
 
 urlpatterns = [
@@ -22,6 +22,7 @@ urlpatterns = [
     path('coach/assign/', AssignCoachView.as_view(), name='coach-assign'),
     path('coach/clients/', MyClientsView.as_view(), name='coach-clients'),
     path('clients/panel/', ClientsPanelView.as_view(), name='clients-panel'),
+    path('coach/summary/', SummaryView.as_view(), name='coach-summary'),
     path('coach/attention/', AttentionView.as_view(),
          name='coach-attention'),
     path('coach/clients/<str:username>/questionnaire/',

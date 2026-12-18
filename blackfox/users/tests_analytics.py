@@ -49,7 +49,8 @@ class AnalyticsTests(APITestCase):
     def test_clients_and_engagement(self):
         data = self.get()
         self.assertEqual(data['clients'],
-                         {'total': 3, 'active': 1, 'waiting': 1, 'new': 3})
+                         {'total': 3, 'active': 1, 'waiting': 1, 'new': 3,
+                          'waiting_long': 0})
         self.assertEqual(data['engagement']['food_days_per_week'], 7.0)
         self.assertEqual(data['engagement']['active_week_percent'], 100)
         self.assertIsNone(data['payments'])
@@ -78,6 +79,33 @@ class AnalyticsTests(APITestCase):
         self.assertEqual((coach['username'], coach['clients'],
                           coach['waiting'], coach['comments_week']),
                          ('fox', 2, 1, 1))
+        self.assertEqual(coach['comments_days'], [0, 0, 0, 0, 0, 0, 1])
+
+    def test_weeks_previous_funnel_and_fox(self):
+        from aicoach.models import AiMessage
+        from coaching.models import CoachClient as Link
+
+        food(self.anna, 30)
+        Link.objects.filter(client=self.olga).update(
+            joined_at=timezone.now() - timedelta(days=2))
+        AiMessage.objects.create(user=self.anna, role='coach', text='Привет',
+                                 feedback=1)
+        AiMessage.objects.create(user=self.anna, role='coach', text='Ещё')
+        data = self.get()
+        weeks = data['weeks']
+        self.assertEqual(len(weeks), 12)
+        self.assertEqual(weeks[-1]['active'], 1)
+        self.assertEqual(sum(w['new'] for w in weeks), 3)
+        self.assertEqual(data['clients']['waiting_long'], 1)
+        # A month ago Anna logged one day of that week.
+        self.assertEqual(data['engagement']['previous']['food_days_per_week'],
+                         1.0)
+        self.assertEqual(data['fox']['answers'], 2)
+        self.assertEqual(data['fox']['liked_percent'], 100)
+        funnel = data['applications']
+        self.assertEqual([funnel[k] for k in ('received', 'contacted',
+                                              'assigned', 'active')],
+                         [0, 0, 0, 0])
 
     def test_only_admin(self):
         self.client.force_authenticate(self.fox)

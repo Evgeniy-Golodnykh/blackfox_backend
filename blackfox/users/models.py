@@ -114,3 +114,26 @@ class CoachProfile(models.Model):
 
     def __str__(self):
         return f'Профиль тренера: {self.user.get_full_name()}'
+
+
+class MilestoneEvent(models.Model):
+    """Things a medal counts that nothing else keeps: a «Знание дня» read,
+    a library video opened, a share picture made. One a key — reading the
+    same fact twice counts once."""
+
+    class Kind(models.TextChoices):
+        TIP = 'tip', 'знание дня'
+        VIDEO = 'video', 'видео лектория'
+        SHARE = 'share', 'карточка'
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE,
+                             related_name='milestone_events')
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    key = models.CharField(max_length=80)
+    date = models.DateField()
+
+    class Meta:
+        verbose_name = 'событие для достижений'
+        verbose_name_plural = 'события для достижений'
+        constraints = [models.UniqueConstraint(
+            fields=('user', 'kind', 'key'), name='milestone_event_once')]
