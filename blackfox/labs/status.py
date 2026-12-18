@@ -5,7 +5,9 @@ Without a printed norm — no verdict; we don't invent «optimal» ranges."""
 EDGE = 0.1
 
 
-def status(value, low, high):
+def status(value, low, high, sign=''):
+    if sign:
+        return 'none'
     if value is None or (low is None and high is None):
         return 'none'
     if (low is not None and value < low) or (
@@ -24,7 +26,7 @@ def status(value, low, high):
 
 def ref_text(low, high):
     def num(x):
-        text = f'{x:.2f}'.rstrip('0').rstrip('.')
+        text = f'{x:g}'
         return text.replace('.', ',')
 
     if low is not None and high is not None:

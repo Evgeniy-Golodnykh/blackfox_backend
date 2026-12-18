@@ -30,7 +30,7 @@ class LabReport(models.Model):
 
 
 class LabResult(models.Model):
-    """One marker of a form, in the marker's own unit when we know it; the
+    """One marker of a form, in the unit checked by the client; the
     norm is the lab's, as printed."""
 
     report = models.ForeignKey(LabReport, on_delete=models.CASCADE,
@@ -39,6 +39,7 @@ class LabResult(models.Model):
                            verbose_name='показатель')
     name = models.CharField(max_length=120, verbose_name='как в бланке')
     value = models.FloatField()
+    sign = models.CharField(max_length=1, blank=True, default='')
     unit = models.CharField(max_length=30, blank=True)
     ref_low = models.FloatField(null=True, blank=True)
     ref_high = models.FloatField(null=True, blank=True)

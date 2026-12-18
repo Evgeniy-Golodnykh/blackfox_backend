@@ -7,12 +7,14 @@ its sync takes over from the latest day onwards.
 
 import datetime as dt
 
+from django.db import transaction
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from course.progress import local_today
+from meals.diary import dishes, lock_diary
 from training.models import FoodDiary, Project
 
 LOOKBACK_DAYS = 90
@@ -65,6 +67,7 @@ class ManualFoodView(APIView):
 
     permission_classes = (IsAuthenticated,)
 
+    @transaction.atomic
     def post(self, request):
         user = request.user
         if user.fatsecret_token and user.fatsecret_secret:
@@ -74,13 +77,18 @@ class ManualFoodView(APIView):
                                           context={'user': user})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        values = {
-            'calories_actual': data['calories'],
-            'protein_actual': data.get('protein'),
-            'fat_actual': data.get('fat'),
-            'carbohydrate_actual': data.get('carbohydrate'),
-            **targets_of(user, data['date']),
-        }
+        lock_diary(user)
+        minimum = dishes(user, data['date'])
+        values = targets_of(user, data['date'])
+        for key in ('calories', 'protein', 'fat', 'carbohydrate'):
+            value = data.get(key)
+            if value is not None and value < minimum.get(key, 0):
+                return Response(
+                    {'detail': 'Итог дня не может быть меньше суммы '
+                               'записанных блюд. Проверьте калории и БЖУ.'},
+                    status=status.HTTP_400_BAD_REQUEST)
+            values[key + '_actual'] = (minimum.get(key) if value is None
+                                       else value)
         row, created = FoodDiary.objects.update_or_create(
             user=user, date=data['date'], defaults=values)
         return Response(

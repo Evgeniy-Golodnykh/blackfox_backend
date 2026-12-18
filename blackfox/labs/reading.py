@@ -61,6 +61,25 @@ def kind_of(upload):
 
 # ── A PDF's text ──
 
+TABLE = re.compile(
+    r'Наименование исследования\s+Результат'
+    r'\s+Ед\. измерения\s+Норм\. значения',
+    re.I)
+
+
+def page_text(page):
+    plain = page.extract_text() or ''
+    if 'наименование исследования' in plain.lower():
+        try:
+            layout = page.extract_text(extraction_mode='layout')
+            if TABLE.search(layout):
+                return layout
+        except (ValueError, KeyError, TypeError, IndexError,
+                ZeroDivisionError):
+            pass
+    return plain
+
+
 def pdf_text(data):
     from pypdf import PdfReader
     from pypdf.errors import PdfReadError
@@ -69,7 +88,7 @@ def pdf_text(data):
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
             reader.decrypt('')
-        return '\n'.join((page.extract_text() or '')
+        return '\f'.join(page_text(page)
                          for page in reader.pages[:10])
     except (PdfReadError, ValueError, KeyError, TypeError) as error:
         raise ReadError('Не получилось открыть PDF.') from error
@@ -125,7 +144,7 @@ def split_unit(rest):
 
 
 def find_ref(rest):
-    text = rest.replace('—', '-').replace('–', '-')
+    text = re.sub('[—–−]', '-', rest)
     match = re.search(rf'({NUM})\s*-\s*({NUM})', text)
     if match:
         return number(match.group(1)), number(match.group(2))
@@ -154,7 +173,7 @@ def alias_end(line):
     return key, ''
 
 
-def row(key, name, value, token, label, low, high, sure=True):
+def row(key, name, value, token, label, low, high, sure=True, sign=''):
     """One row in the marker's own unit; unsure when the unit is unknown
     or the number is out of what's possible."""
 
@@ -162,22 +181,25 @@ def row(key, name, value, token, label, low, high, sure=True):
     if marker is None:
         return {'key': '', 'name': name[:120], 'value': value,
                 'unit': label[:30], 'ref_low': low, 'ref_high': high,
-                'status': status(value, low, high), 'sure': False}
+                'sign': sign, 'status': status(value, low, high, sign),
+                'sure': sure and bool(label)}
+    raw = {'value': value, 'unit': label, 'ref_low': low, 'ref_high': high}
     converted = convert(key, value, token)
-    if converted is None:
+    if converted is None or (label and not token):
         converted, unit, sure = value, label or marker['label'], False
     else:
         unit = marker['label']
         low, high = convert(key, low, token), convert(key, high, token)
-        if not token:
+        if not token and marker['label']:
             sure = False
     lo, hi = marker['plaus']
     if not lo <= converted <= hi:
         sure = False
-    return {'key': key, 'name': marker['name'], 'value': round(converted, 3),
-            'unit': unit, 'ref_low': None if low is None else round(low, 3),
-            'ref_high': None if high is None else round(high, 3),
-            'status': status(converted, low, high), 'sure': sure}
+    return {'key': key, 'name': marker['name'], 'value': converted,
+            'sign': sign, 'raw': raw if label else None,
+            'unit': unit, 'ref_low': low,
+            'ref_high': high,
+            'status': status(converted, low, high, sign), 'sure': sure}
 
 
 def clean_lines(text):
@@ -200,7 +222,78 @@ def clean_lines(text):
     return lines
 
 
+def table_key(name, label):
+    text = norm_name(name)
+    if '(mcv)' in name.lower():
+        return 'mcv'
+    if 'не-лпвп' in text or 'билирубин прямой' in text:
+        return ''
+    for phrase, key in [('высокой плотности', 'hdl'),
+                        ('низкой плотности', 'ldl')]:
+        if text.startswith('холестерин') and phrase in text:
+            return key
+    key = find_marker(name)
+    if key in ('neut', 'lymph') and label != '%':
+        return ''
+    return key
+
+
+def table_row(line, column):
+    # A centered number must be in the result column, never in the
+    # patient header, a footnote or the name (e.g. 25-OH vitamin D).
+    parts = re.split(r'\s{2,}', line.strip(), maxsplit=2)
+    if len(parts) != 3 or not re.match(r'[A-Za-zА-Яа-яЁё0-9]', parts[0]):
+        return None
+    name, raw, tail = parts
+    match = re.fullmatch(rf'([<>≤≥]?)\s*({NUM})', raw)
+    offset = line.find(raw, line.index(name) + len(name))
+    if not match or abs(offset + len(raw) / 2 - column) > 6:
+        return None
+    return table_result(name, match, tail)
+
+
+def table_result(name, match, tail):
+    tail = re.sub(r'^[+–-]\s+', '', tail)
+    fields = re.split(r'\s{2,}', tail, maxsplit=1)
+    low, high = find_ref(fields[-1])
+    only_ref = len(fields) == 1 and (low, high) != (None, None)
+    label = '' if only_ref else fields[0]
+    key = table_key(name, label)
+    token = unit_token(label)
+    result = row(key, name, number(match[2]), token, label, low, high,
+                 sign=match[1])
+    if key and token in MARKERS[key]['conv']:
+        result['original'] = match[0] + ' ' + label
+    return result
+
+
+def table_rows(page):
+    rows = []
+    header = TABLE.search(page)
+    if header:
+        column = header.start() - page.rfind('\n', 0, header.start()) - 1
+        column += header[0].lower().index('результат') + 4.5
+        for line in page.splitlines():
+            item = table_row(line, column)
+            if item:
+                rows.append(item)
+    return rows
+
+
 def parse_text(text):
+    if not TABLE.search(text):
+        return parse_lines(text)
+    rows = []
+    for page in text.split('\f'):
+        table = table_rows(page)
+        if table:
+            rows.extend(table)
+        elif not TABLE.search(page):
+            rows.extend(parse_lines(page))
+    return rows
+
+
+def parse_lines(text):
     rows, seen = [], set()
     lines = clean_lines(text)
     for i, line in enumerate(lines):
@@ -208,8 +301,10 @@ def parse_text(text):
         if not key or key in seen:
             continue
         if not re.search(NUM, rest) and i + 1 < len(lines):
-            rest = rest + ' ' + norm_name(lines[i + 1])
-        match = re.search(rf'([<>]?)\s*({NUM})', rest)
+            if not re.match(rf'^[<>≤≥]?\s*{NUM}(?:\s|$)', lines[i + 1]):
+                continue
+            rest = ' ' + norm_name(lines[i + 1])
+        match = re.search(rf'([<>≤≥]?)\s*({NUM})', rest)
         if not match:
             continue
         value = number(match.group(2))
@@ -218,7 +313,7 @@ def parse_text(text):
         low, high = find_ref(after)
         seen.add(key)
         rows.append(row(key, line, value, token, label, low, high,
-                        sure=not match.group(1)))
+                        sign=match.group(1)))
     return rows
 
 
@@ -334,7 +429,7 @@ def read(user, upload, consent):
     if kind == 'pdf':
         text = pdf_text(data)
         rows = parse_text(text)
-        if len(rows) >= MIN_ROWS:
+        if len(rows) >= MIN_ROWS or (rows and TABLE.search(text)):
             taken = find_date(text)
             return {'lab': find_lab(text), 'source': 'pdf', 'rows': rows,
                     'taken': taken.isoformat() if taken else None}

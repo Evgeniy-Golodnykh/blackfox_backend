@@ -4,7 +4,7 @@ With FatSecret linked: a dish from its base goes into the client's
 FatSecret diary under its Russian name, then that day is pulled again as
 usual; anything else stays here and is added to the day on top (see
 fatsecret.tools.get_fooddiary_objects). Without FatSecret: the day's
-totals are summed from here."""
+totals include dishes and the manual balance."""
 
 import datetime as dt
 import logging
@@ -12,7 +12,7 @@ import logging
 from django.db import transaction
 
 from course.progress import local_today
-from meals import base
+from meals import base, diary
 from meals.models import FoodEntry, Meal, OwnFood
 from training.models import FoodDiary
 
@@ -90,12 +90,17 @@ def save(user, data):
     items = [clean_item(i) for i in (data.get('items') or [])[:20]]
     if not items:
         raise BadEntryError('Добавьте хотя бы одно блюдо.')
-    entries = [FoodEntry.objects.create(user=user, date=date, meal=meal,
-                                        source=source, **item)
-               for item in items]
-    missed = 0
-    if linked(user):
-        missed = to_fatsecret(user, entries)
+
+    def create_entries():
+        return [FoodEntry.objects.create(user=user, date=date, meal=meal,
+                                         source=source, **item)
+                for item in items]
+
+    if not linked(user):
+        with diary.local_change(user, date):
+            return create_entries(), 0
+    entries = create_entries()
+    missed = to_fatsecret(user, entries)
     refresh(user, date)
     return entries, missed
 
@@ -148,7 +153,11 @@ def to_fatsecret(user, entries):
 
 
 def delete(user, entry):
-    if entry.fatsecret_entry_id and linked(user):
+    if not linked(user):
+        with diary.local_change(user, entry.date):
+            entry.delete()
+        return
+    if entry.fatsecret_entry_id:
         from fatsecret.tools import BASE_URL
 
         session = fatsecret_session(user)
@@ -167,44 +176,18 @@ def delete(user, entry):
 
 
 def refresh(user, date):
-    """The day in FoodDiary again: from FatSecret (plus what stays here) or
-    summed from here."""
+    """Refresh a linked diary after an external write."""
 
-    if linked(user):
-        from fatsecret.tools import get_fooddiary_objects
+    from fatsecret.tools import get_fooddiary_objects
 
-        days = (local_today(user) - date).days + 1
-        try:
-            with transaction.atomic():
-                FoodDiary.objects.bulk_create(
-                    get_fooddiary_objects(user, recheck_days=max(days, 1)))
-        except Exception as error:  # noqa: B902 — the nightly sync retries
-            logger.warning('FatSecret refresh for %s failed: %s', user.pk,
-                           type(error).__name__)
-        return
-    from training.manual import targets_of
-
-    entries = FoodEntry.objects.filter(user=user, date=date)
-    if not entries.exists():
-        return
-    totals = day_totals(entries)
-    FoodDiary.objects.update_or_create(user=user, date=date, defaults={
-        'calories_actual': round(totals['kcal']),
-        'protein_actual': totals['protein'],
-        'fat_actual': totals['fat'],
-        'carbohydrate_actual': totals['carbs'],
-        'fiber_actual': totals['fiber'],
-        'sugar_actual': totals['sugar'],
-        **targets_of(user, date),
-    })
-
-
-def day_totals(entries):
-    totals = dict.fromkeys(base.FIELDS, 0.0)
-    for entry in entries:
-        for field in base.FIELDS:
-            totals[field] = round(totals[field] + getattr(entry, field), 2)
-    return totals
+    days = (local_today(user) - date).days + 1
+    try:
+        with transaction.atomic():
+            FoodDiary.objects.bulk_create(
+                get_fooddiary_objects(user, recheck_days=max(days, 1)))
+    except Exception as error:  # noqa: B902 — the nightly sync retries
+        logger.warning('FatSecret refresh for %s failed: %s', user.pk,
+                       type(error).__name__)
 
 
 def extras(user, date):

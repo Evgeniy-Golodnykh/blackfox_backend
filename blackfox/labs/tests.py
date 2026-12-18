@@ -125,6 +125,27 @@ class ApiTests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         return response.json()
 
+    def test_harmonized_history(self):
+        self.save('2023-02-01', [ROWS[2]])
+        parsed = parse_text('Глюкоза 90 mg/dL 70 - 100')[0]
+        self.assertEqual(parsed['raw']['value'], 90)
+        source = dict(parsed, **parsed['raw'])
+        self.save('2024-01-01', [source])
+        data = self.api.get('/api/labs/markers/glucose/').json()
+        first, second = data['points']
+        self.assertEqual(first['ref_low'], 3.9)
+        self.assertEqual(second['unit'], first['unit'])
+        self.assertAlmostEqual(second['value'], 90 / 18.016)
+        self.assertAlmostEqual(second['ref_low'], 70 / 18.016)
+        self.assertAlmostEqual(second['ref_high'], 100 / 18.016)
+        self.assertEqual(second['raw'], parsed['raw'])
+        data = self.save('2025-01-01', [dict(ROWS[2], value=5.1)])
+        previous = data['markers'][0]['previous']
+        self.assertAlmostEqual(previous['value'], second['value'])
+        data = self.save('2025-02-01', [dict(ROWS[2], unit='unknown')])
+        self.assertFalse(data['markers'][0]['comparable'])
+        self.assertIsNone(data['markers'][0]['previous'])
+
     def test_save_overview_history_and_hint(self):
         from training.models import FoodDiary
 
@@ -232,3 +253,44 @@ class NudgeTests(TestCase):
         self.assertEqual(card['kind'], 'retest')
         self.assertEqual([i['name'] for i in card['items']],
                          ['ЛПНП', 'Ферритин'])
+
+
+class TableTests(TestCase):
+    def test_columns_and_qualifier(self):
+        text = (
+            'Наименование исследования   Результат   Ед. измерения   '
+            'Норм. значения\n'
+            'Глюкоза                        5.18       ммоль/л       4–6\n'
+            'Липопротеин (а)                <3.00      мг/дл         <30\n'
+            'Лимфоциты                      2.45       10*9/л        1-3\n'
+            'Лимфоциты %                    40.3       %             12-47\n'
+            '                            1-2 года      10-20\n'
+        )
+        rows = parse_text(text)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(rows[0]['ref_high'], 6)
+        self.assertEqual(rows[1]['sign'], '<')
+        self.assertEqual(rows[1]['ref_high'], 30)
+        self.assertNotEqual(rows[2]['key'], rows[3]['key'])
+
+    def test_no_borrowed_numbers(self):
+        rows = parse_text('Глюкоза\n№ направления: 123456\n'
+                          'ГГТ\n25-OH витамин D 35 нг/мл\n'
+                          'ТТГ 1.1163 мкМЕ/мл 0.35−4.94')
+        self.assertEqual([r['key'] for r in rows], ['vitd', 'tsh'])
+        self.assertEqual(rows[-1]['value'], 1.1163)
+        self.assertEqual(rows[-1]['ref_high'], 4.94)
+
+    def test_limit_round_trip(self):
+        client = APIClient()
+        client.force_authenticate(make('lab_limits'))
+        item = {'name': 'Показатель', 'sign': '<', 'value': 3,
+                'ref_high': 30, 'unit': 'мг/дл'}
+        response = client.post('/api/labs/', {
+            'taken': timezone.localdate().isoformat(), 'rows': [item],
+        }, format='json')
+        self.assertEqual(response.status_code, 201)
+        marker = response.json()['markers'][0]
+        self.assertEqual(marker['sign'], '<')
+        self.assertEqual(marker['value'], 3)
+        self.assertEqual(marker['status'], 'none')

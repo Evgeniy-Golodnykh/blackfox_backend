@@ -192,6 +192,56 @@ class DiaryTests(TestCase):
         day.refresh_from_db()
         self.assertEqual(day.calories_actual, 184 + 297)
 
+    def manual(self, kcal, **macros):
+        return self.api.post('/api/fooddiary/manual/', {
+            'date': self.today.isoformat(), 'calories': kcal, **macros},
+            format='json')
+
+    def test_delete_last_dish(self):
+        self.save(item(), date=self.today - timedelta(1))
+        pk = self.save(item()).data['saved'][0]
+        self.assertEqual(self.api.delete(f'/api/meals/{pk}/').status_code,
+                         204)
+        self.assertFalse(FoodDiary.objects.filter(date=self.today).exists())
+        self.assertEqual(FoodDiary.objects.count(), 1)
+
+    def test_manual_then_dishes_then_delete(self):
+        self.manual(800, protein=40)
+        a = self.save(item()).data['saved'][0]
+        b = self.save(item()).data['saved'][0]
+        day = FoodDiary.objects.get()
+        self.assertEqual(day.calories_actual, 1168)
+        self.assertAlmostEqual(day.protein_actual, 53.6)
+        for pk in (a, b):
+            self.api.delete(f'/api/meals/{pk}/')
+        day.refresh_from_db()
+        self.assertEqual(day.calories_actual, 800)
+        self.assertEqual(day.protein_actual, 40)
+        self.assertIsNone(day.fat_actual)
+
+    def test_manual_is_whole_day_not_an_extra_meal(self):
+        a = self.save(item()).data['saved'][0]
+        self.assertEqual(self.manual(100).status_code, 400)
+        self.assertEqual(self.manual(500, protein=2).status_code, 400)
+        self.assertEqual(FoodDiary.objects.get().calories_actual, 184)
+        for _ in range(2):
+            self.assertEqual(self.manual(500).status_code, 200)
+        day = FoodDiary.objects.get()
+        self.assertEqual(day.calories_actual, 500)
+        self.assertAlmostEqual(day.protein_actual, 6.8)
+        self.save(item())
+        day.refresh_from_db()
+        self.assertEqual(day.calories_actual, 684)
+        self.api.delete(f'/api/meals/{a}/')
+        day.refresh_from_db()
+        self.assertEqual(day.calories_actual, 500)
+
+    def test_no_project_cleanup_based_on_food(self):
+        from django.conf import settings
+
+        self.assertNotIn('api.cron.delete_inactive_projects',
+                         [job[1] for job in settings.CRONJOBS])
+
     def test_empty_day(self):
         answer = self.api.get('/api/fatsecret/foods_daily/',
                               {'date': self.today.isoformat()})

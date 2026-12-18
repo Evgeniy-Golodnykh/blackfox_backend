@@ -4,6 +4,7 @@ means, in our own words. Never a diagnosis: the norm is always the one the
 lab printed on the form."""
 
 import re
+from decimal import Decimal
 
 # Groups, in the order the app shows them.
 GROUPS = [
@@ -634,7 +635,9 @@ def convert(key, value, token):
     if not token or token == marker['unit']:
         return value
     factor = marker['conv'].get(token)
-    return None if factor is None else value * factor
+    if factor is None:
+        return None
+    return float(Decimal(str(value)) * Decimal(str(factor)))
 
 
 def group_name(group):

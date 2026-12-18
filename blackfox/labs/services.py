@@ -7,7 +7,7 @@ from django.db import transaction
 from django.db.models import Avg
 from django.utils import timezone
 
-from .catalog import MARKERS, group_name
+from .catalog import MARKERS, convert, group_name, unit_token
 from .models import LabNudge, LabReport, LabResult
 from .status import ref_text, status
 
@@ -25,6 +25,13 @@ def num(value):
     except (TypeError, ValueError):
         return None
     return number if number == number and abs(number) < 1e9 else None
+
+
+def result_sign(item):
+    sign = item.get('sign') or ''
+    if sign not in ('', '<', '>', '≤', '≥'):
+        raise BadForm('Проверьте знак перед результатом.')
+    return sign
 
 
 def other_key(name):
@@ -60,7 +67,7 @@ def save(user, data):
         marker = MARKERS.get(key)
         LabResult.objects.create(
             report=report, key=key, name=marker['name'] if marker else name,
-            value=value,
+            value=value, sign=result_sign(item),
             unit=str(item.get('unit') or (marker or {}).get('label', ''))[:30],
             ref_low=num(item.get('ref_low')) if item.get(
                 'ref_low') is not None else None,
@@ -73,17 +80,35 @@ def save(user, data):
     return report
 
 
+def normalized(result, marker):
+    # Store the reviewed numbers as printed. Normalize on read so that
+    # older uploads benefit from the same mappings without a data rewrite.
+    raw = {'value': result.value, 'unit': result.unit,
+           'ref_low': result.ref_low, 'ref_high': result.ref_high}
+    if not marker:
+        return dict(raw, comparable=bool(result.unit))
+    if result.unit == marker['label']:
+        return dict(raw, comparable=True)
+    token = unit_token(result.unit)
+    if not token or convert(result.key, result.value, token) is None:
+        return dict(raw, comparable=False)
+    values = {k: convert(result.key, raw[k], token)
+              for k in ('value', 'ref_low', 'ref_high')}
+    return dict(values, unit=marker['label'], raw=raw, comparable=True)
+
+
 def result_data(result):
     marker = MARKERS.get(result.key) or {}
+    data = normalized(result, marker)
     return {
         'key': result.key, 'name': result.name,
         'group': marker.get('group', 'other'),
         'group_name': group_name(marker.get('group', '')),
         'short': marker.get('short', ''),
-        'value': result.value, 'unit': result.unit,
-        'ref_low': result.ref_low, 'ref_high': result.ref_high,
-        'ref': ref_text(result.ref_low, result.ref_high),
-        'status': status(result.value, result.ref_low, result.ref_high),
+        **data, 'sign': result.sign,
+        'ref': ref_text(data['ref_low'], data['ref_high']),
+        'status': status(result.value, result.ref_low, result.ref_high,
+                         result.sign),
         'taken': result.report.taken.isoformat(), 'lab': result.report.lab,
     }
 
@@ -112,23 +137,39 @@ def changed(before, after):
     return abs(after['value'] - before['value']) / base >= 0.1
 
 
+def previous_result(item, results):
+    if item['sign'] or not item['comparable']:
+        return None
+    for result in results:
+        before = result_data(result)
+        if (before['comparable'] and not before['sign']
+                and before['unit'] == item['unit']):
+            return before
+    return None
+
+
+def change_number(point):
+    if 'raw' in point and point['raw']['value'] != point['value']:
+        return float(format(point['value'], '.4g'))
+    return point['value']
+
+
 def overview(user):
     by_key = latest_by_key(user)
     markers, changes = [], []
     counts = {'ok': 0, 'edge': 0, 'out': 0, 'none': 0}
     for results in by_key.values():
         item = result_data(results[0])
-        previous = next((r for r in results[1:]
-                         if r.report_id != results[0].report_id), None)
+        before = previous_result(item, results[1:])
         item['previous'] = None
-        if previous is not None:
-            before = result_data(previous)
+        if before is not None:
             item['previous'] = {'value': before['value'],
                                 'taken': before['taken']}
             if changed(before, item):
                 changes.append({
                     'key': item['key'], 'name': item['name'],
-                    'before': before['value'], 'after': item['value'],
+                    'before': change_number(before),
+                    'after': change_number(item),
                     'unit': item['unit'], 'status': item['status']})
         counts[item['status']] += 1
         markers.append(item)

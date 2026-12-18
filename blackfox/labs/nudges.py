@@ -58,7 +58,8 @@ def card(nudge, items=None):
 def retest_items(report):
     items = []
     for result in report.results.all():
-        state = status(result.value, result.ref_low, result.ref_high)
+        state = status(result.value, result.ref_low, result.ref_high,
+                       result.sign)
         if state in ('out', 'edge'):
             items.append({'name': result.name, 'status': state})
     items.sort(key=lambda i: i['status'] != 'out')
