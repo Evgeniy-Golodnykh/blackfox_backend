@@ -2,7 +2,10 @@ from contextlib import ExitStack
 from datetime import timedelta
 from unittest import mock
 
+from django.test import override_settings
 from rest_framework.test import APITestCase
+
+from aicoach import coach as fox
 
 from programs.models import (
     PersonalProgram, ProgramDay, WorkoutComment, WorkoutLog,
@@ -297,3 +300,39 @@ class ShiftTests(PersonalCase):
         self.assertEqual(self.days(slug), {'День 1': 1, 'День 3': 3})
         self.assertEqual(self.shift(slug, 3, 7, self.wolf).status_code, 404)
         self.assertEqual(self.shift(slug, 3, 7, self.anna).status_code, 403)
+
+
+@override_settings(AI_PROVIDER='fake')
+class AssistTests(PersonalCase):
+    """«Фокс в редакторе»: the client's past days for the app's checks,
+    and Фокс's word on a day."""
+
+    def test_history_and_ask(self):
+        slug = self.create()['slug']
+        self.write_days(slug, 1, 2)
+        day = ProgramDay.objects.get(program__slug=slug, day=1)
+        WorkoutLog.objects.create(user=self.anna, day=day, done_on=START,
+                                  effort=8, note='болит колено')
+        self.as_(self.fox)
+        url = f'/api/admin/programs/{slug}/assist/'
+        data = self.client.get(f'{url}?day=3').json()
+        self.assertEqual(data['client'], 'anna')
+        self.assertEqual([d['day'] for d in data['days']], [1, 2])
+        self.assertEqual(data['days'][0]['log']['effort'], 8)
+        self.assertNotIn('note', data['days'][0]['log'])
+        with mock.patch('aicoach.coach.complete', wraps=fox.complete) as c:
+            answer = self.client.post(url, {
+                'day': 3, 'title': 'Сила', 'text': 'Присед 5×5 80 кг',
+            }, format='json')
+        self.assertEqual(answer.status_code, 200, answer.content)
+        self.assertEqual(answer.json()['points'][0]['fix'],
+                         'Присед 5×5 75 кг')
+        sent = c.call_args.args[3][0]['content']
+        self.assertIn('тяжесть клиента 8', sent)
+        self.assertNotIn('колено', sent)
+        week = self.client.post(url, {'day': 8, 'kind': 'week'},
+                                format='json').json()
+        self.assertIn('# День', week['text'])
+        # Another coach's client: no.
+        self.as_(self.wolf)
+        self.assertEqual(self.client.get(f'{url}?day=3').status_code, 403)

@@ -4,7 +4,9 @@ topic. The pick holds for the whole day and changes the next; a fact the
 bot already sent today isn't repeated. With nothing to fit, one fact of
 the day for everyone."""
 
-from tgbot.facts import KIND, ORDER, TOPICS, fact
+from tgbot.facts import (
+    ALIASES, KIND, ORDER, TOPICS, fact, fits, goal_of_user,
+)
 
 LIMIT = 3
 
@@ -23,6 +25,10 @@ TAGS = {
     'sleep': 'Сон',
     'habits': 'Привычки',
     'health': 'Здоровье',
+    'hunger': 'Голод и сытость',
+    'gain': 'Набор массы',
+    'keep': 'Поддержание',
+    'body': 'Как устроено тело',
 }
 
 
@@ -56,10 +62,13 @@ def day_tips(user, today):
     from tgbot.situations import situations
 
     skip = sent_today(user, today)
+    goal = goal_of_user(user)
     day = today.toordinal()
     tips, topics = [], set()
     for topic, reason in situations(user, today):
-        if topic in topics or topic not in TOPICS:
+        topic = ALIASES.get(topic, topic)
+        if topic in topics or topic not in TOPICS or not fits(
+                f'{topic}-1', goal):
             continue
         topics.add(topic)
         keys = [f'{topic}-{n}' for n in range(1, len(TOPICS[topic]) + 1)]
@@ -67,5 +76,6 @@ def day_tips(user, today):
         if len(tips) == LIMIT:
             break
     if not tips:
-        tips.append(tip(first_fresh(ORDER, day, skip), None))
+        order = [k for k in ORDER if fits(k, goal)]
+        tips.append(tip(first_fresh(order, day, skip), None))
     return tips

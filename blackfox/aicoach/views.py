@@ -8,7 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from aicoach import coach, context, programs, providers
+from aicoach import assist, coach, context, programs, providers
 from aicoach.models import AiMemory, AiMessage
 from aicoach.providers import ProviderError
 from programs.admin_api import CanManageProgram
@@ -113,6 +113,77 @@ class HandoffView(APIView):
                             status=status.HTTP_400_BAD_REQUEST)
         return Response(coach.message_data(message),
                         status=status.HTTP_201_CREATED)
+
+
+class FoodHintView(APIView):
+    """GET /api/ai/food-hint/ — «Подсказка к еде» for today, by rules
+    (no AI): null until the diary has food."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        from aicoach.food_hint import hint_for
+
+        if request.user.role != 'user':
+            return Response(None)
+        return Response(hint_for(request.user, coach.today_of(request.user)))
+
+
+class AssistView(APIView):
+    """«Фокс в редакторе» of a personal program.
+    GET ?day=N → the client's days before it (for the app's own checks);
+    POST {"day", "title", "text", "kind": "day"|"week"} → Фокс's word on
+    the day ({"points"}) or a draft of the next week ({"why", "text"})."""
+
+    permission_classes = (IsAuthenticated, CanManageProgram)
+
+    def program(self, slug):
+        from programs.models import TrainingProgram
+
+        program = get_object_or_404(TrainingProgram, slug=slug)
+        if getattr(program, 'personal', None) is None:
+            return None
+        return program
+
+    def day_of(self, raw):
+        try:
+            return max(int(raw), 1)
+        except (TypeError, ValueError):
+            return None
+
+    def get(self, request, slug):
+        program, day = self.program(slug), self.day_of(
+            request.query_params.get('day'))
+        if program is None or day is None:
+            return Response({'detail': 'Только для персональной программы.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(assist.history(program, day))
+
+    def post(self, request, slug):
+        program, day = self.program(slug), self.day_of(request.data.get('day'))
+        if program is None or day is None:
+            return Response({'detail': 'Только для персональной программы.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if not providers.name():
+            return unavailable()
+        kind = 'week' if request.data.get('kind') == 'week' else 'day'
+        text = str(request.data.get('text') or '').strip()
+        if kind == 'day' and not text:
+            return Response({'detail': empty_program_message},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            found = assist.ask(request.user, program, day,
+                               str(request.data.get('title') or ''), text,
+                               kind)
+        except programs.LimitError:
+            return Response({'detail': program_limit_message},
+                            status=status.HTTP_429_TOO_MANY_REQUESTS)
+        except ProviderError:
+            found = None
+        if found is None:
+            return Response({'detail': busy_message},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(found)
 
 
 class PlanView(APIView):

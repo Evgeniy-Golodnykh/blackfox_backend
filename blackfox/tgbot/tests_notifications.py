@@ -504,3 +504,57 @@ class CardDeliveryTests(TestCase):
             scheduler.run(now=moscow(TODAY, '08:05'))
         photo.assert_not_called()
         text.assert_called_once()
+
+
+class FoodHintTests(TestCase):
+    """«Подсказка к еде» in the app and «как закрыть день» in the bot."""
+
+    def setUp(self):
+        self.user = make_client('vera')
+        self.day = date(2026, 12, 17)
+
+    def test_protein_short_gives_plain_food_that_fits(self):
+        from aicoach.food_hint import hint_for
+
+        eat(self.user, self.day, calories=1200, protein=78)
+        meals = [{'name': 'Обед', 'calories': 610}]
+        with mock.patch('tgbot.cards.meals_for', return_value=meals):
+            found = hint_for(self.user, self.day)
+        hint = found['hint']
+        self.assertEqual(hint['kind'], 'protein')
+        self.assertTrue(hint['title'].startswith('Обед учтён — белок 78'))
+        self.assertTrue(all(o['kcal'] <= 800 for o in found['options']))
+        self.assertEqual(found['options'][0]['gain'], '+45 г')
+
+    def test_gaining_short_asks_for_calories(self):
+        from aicoach.food_hint import hint_for
+
+        Project.objects.filter(user=self.user).update(goal='gain')
+        eat(self.user, self.day, calories=900, protein=150)
+        with mock.patch('tgbot.cards.meals_for', return_value=[]):
+            hint = hint_for(self.user, self.day)['hint']
+        self.assertEqual(hint['kind'], 'calories')
+        self.assertIn('добрать', hint['text'])
+
+    def test_nothing_before_food(self):
+        from aicoach.food_hint import hint_for
+
+        self.assertIsNone(hint_for(self.user, self.day))
+
+    def test_evening_close_day(self):
+        eat(self.user, self.day, calories=1240, protein=86)
+        with mock.patch('tgbot.cards.meals_for', return_value=[]):
+            message = digest.close_day(self.user, self.day)
+        self.assertEqual(message.kind, 'close_day')
+        self.assertIn('белок 86 из 140 г — до нормы 54 г', message.text)
+        self.assertIn('На вечер:', message.text)
+
+    def test_gain_meal_and_week_plan(self):
+        Project.objects.filter(user=self.user).update(goal='gain')
+        eat(self.user, self.day, calories=700)
+        self.assertEqual(digest.gain_meal(self.user, self.day).kind,
+                         'gain_meal')
+        Project.objects.filter(user=self.user).update(goal='lose')
+        self.assertIsNone(digest.gain_meal(self.user, self.day))
+        self.assertIn('меню на неделю',
+                      digest.week_plan(self.user, self.day).text)

@@ -147,6 +147,15 @@ class BlackTests(APITestCase):
             call.assert_not_called()
         self.assertEqual(AiPlan.objects.count(), 1)
 
+    def test_rules_follow_the_goal(self):
+        from training.models import Project
+
+        Project.objects.filter(user=self.maria).update(goal='gain')
+        text = context.build(self.maria, date.today())['text']
+        self.assertIn('Правила BFN', text)
+        self.assertIn('Цель — набор массы', text)
+        self.assertNotIn('Цель — снижение', text)
+
     def test_fixes_are_cleaned(self):
         from aicoach.coach import clean_fixes
 

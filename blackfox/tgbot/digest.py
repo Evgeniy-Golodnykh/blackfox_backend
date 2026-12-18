@@ -315,9 +315,10 @@ WEIGH_IN_EVERY_DAYS = 2
 
 
 def evening_reminder(user, date, last_sent=None):
-    """At most one, most useful first: streak > food > weigh-in >
-    measurements. last_sent: {kind: date it was last sent}, so a weigh-in
-    or measurements nudge doesn't come back every evening."""
+    """At most one, most useful first: food > streak > weigh-in > how to
+    close the day > measurements. last_sent: {kind: date it was last
+    sent}, so a weigh-in or measurements nudge doesn't come back every
+    evening."""
 
     last_sent = last_sent or {}
 
@@ -359,6 +360,10 @@ def evening_reminder(user, date, last_sent=None):
             button=('Внести вес', '/quick-add'),
         )
 
+    close = close_day(user, date)
+    if close:
+        return close
+
     last = BodyStatsDiary.objects.filter(user=user).order_by('-date').first()
     due = last is None or (date - last.date).days >= MEASUREMENTS_EVERY_DAYS
     if due and rested('measurements'):
@@ -371,4 +376,70 @@ def evening_reminder(user, date, last_sent=None):
     return None
 
 
-REMINDER_KINDS = ('food', 'streak', 'weigh_in', 'measurements')
+REMINDER_KINDS = ('food', 'streak', 'close_day', 'weigh_in', 'measurements')
+
+
+def close_day(user, date):
+    """«Как закрыть день»: the evening's numbers and one plain food that
+    closes what is short — the app's «Подсказка к еде», by the same rules.
+    None when there is nothing worth saying."""
+
+    from aicoach.food_hint import hint_for, num as fmt
+
+    found = hint_for(user, date)
+    hint = found and found['hint']
+    if not hint or hint['kind'] == 'over' or not found['options']:
+        return None
+    diary = FoodDiary.objects.get(user=user, date=date)
+    lines = ['Вечер 🌙 По дневнику:',
+             f'• калории {fmt(diary.calories_actual)} из '
+             f'{fmt(diary.calories_target or 0)}']
+    if diary.protein_target:
+        left = diary.protein_target - (diary.protein_actual or 0)
+        tail = f' — до нормы {fmt(left)} г' if left >= 1 else ''
+        lines.append(f'• белок {fmt(diary.protein_actual or 0)} из '
+                     f'{fmt(diary.protein_target)} г{tail}')
+    if diary.sugar_target:
+        lines.append(f'• сладкое {fmt(diary.sugar_actual or 0)} из '
+                     f'{fmt(diary.sugar_target)} г')
+    first = found['options'][0]
+    lines += ['', f'На вечер: {first["name"].lower()} — {first["gain"]}.']
+    return Message(kind='close_day', text='\n'.join(lines),
+                   button=('Чем закрыть день', '/stats'))
+
+
+def week_plan(user, date):
+    """Sunday: plan the week's meals and the shopping — fewer decisions,
+    fewer slips."""
+
+    return Message(
+        kind='week_plan',
+        text='Воскресенье — день плана 🗓 Набросайте меню на неделю и список '
+             'покупок: с готовым планом меньше решений и срывов, а '
+             'повторять удачные дни — нормально.',
+    )
+
+
+def gain_meal(user, date):
+    """Gaining, and by 18:00 under half the day's calories: one more
+    meal."""
+
+    from training.goals import GAIN, goal_of
+    from training.models import Project
+
+    if goal_of(Project.objects.filter(user=user).first()) != GAIN:
+        return None
+    today = FoodDiary.objects.filter(user=user, date=date).first()
+    if not today or not today.calories_target:
+        return None
+    if today.calories_actual >= today.calories_target * 0.5:
+        return None
+    left = today.calories_target - today.calories_actual
+    return Message(
+        kind='gain_meal',
+        text=f'К вечеру съедено {num(today.calories_actual)} из '
+             f'{num(today.calories_target)} ккал. На наборе важно '
+             f'добирать: ещё один приём — до нормы {num(left)} ккал. '
+             f'Молоко с бананом или овсянка — плюс 350 ккал без тяжести.',
+        button=('Открыть день', f'/stats?day={date.isoformat()}'),
+    )

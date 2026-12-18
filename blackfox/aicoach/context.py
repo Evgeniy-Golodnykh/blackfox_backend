@@ -386,6 +386,8 @@ def build(user, today):
              coach_text]
     lines += answers_lines(answers)
     lines += plan_lines(user)
+    from aicoach.knowledge import rules_lines
+    lines += rules_lines(user)
     if prefs.use_diary:
         lines += diary_lines(user, today) + weight_lines(user, today)
         lines += dynamics_lines(user, today)

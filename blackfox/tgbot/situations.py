@@ -20,6 +20,10 @@ WEIGHT_JUMP = 0.7
 PLATEAU = 0.2
 # Check-in days with a bad score, as in the app's «Самочувствие за неделю».
 BAD_DAYS = 3
+# Gaining, and eating under this share of the norm: the main risk.
+GAIN_SHORT = 0.9
+# Losing faster than this share of the weight a week (two weeks' average).
+FAST_LOSS = 0.01
 
 
 def kg(value):
@@ -31,7 +35,15 @@ def average(values):
     return sum(values) / len(values) if values else None
 
 
+def goal(user):
+    from training.goals import goal_of
+    from training.models import Project
+
+    return goal_of(Project.objects.filter(user=user).first())
+
+
 def diary_reasons(user, today):
+    from training.goals import GAIN
     from training.models import FoodDiary
 
     days = list(FoodDiary.objects.filter(
@@ -54,7 +66,14 @@ def diary_reasons(user, today):
                                    f'{protein:.0f} г в день при норме '
                                    f'{protein_norm:.0f} г.'))
     calories, calories_norm = avg('calories_actual'), avg('calories_target')
-    if calories_norm and calories > calories_norm * CALORIES_OVER:
+    gaining = goal(user) == GAIN
+    if gaining and calories_norm and calories < calories_norm * GAIN_SHORT:
+        reasons.insert(0, ('gain', f'За неделю в среднем {calories:.0f} '
+                                   f'ккал в день при норме '
+                                   f'{calories_norm:.0f} — на наборе '
+                                   f'важно добирать.'))
+    if (not gaining and calories_norm
+            and calories > calories_norm * CALORIES_OVER):
         reasons.append(('calories', f'За неделю в среднем {calories:.0f} '
                                     f'ккал в день при норме '
                                     f'{calories_norm:.0f}.'))
@@ -95,7 +114,11 @@ def weight_reasons(user, today):
     earlier = [w for d, w in weights.items() if d < today - timedelta(days=14)]
     if losing and len(recent) >= 3 and len(earlier) >= 3:
         now, then = average(recent), average(earlier)
-        if then - now < PLATEAU:
+        if then - now > then * FAST_LOSS * 2:
+            reasons.append(('pace', f'Вес уходит быстрее 1 % в неделю: '
+                                    f'{kg(then - now)} кг за две недели. '
+                                    f'Так легко потерять мышцы.'))
+        elif then - now < PLATEAU:
             reasons.append(('plateau', f'Вес третью неделю около '
                                        f'{kg(now)} кг.'))
     return reasons
@@ -117,8 +140,8 @@ def checkin_reasons(user, today):
                                   f'{len(days)} по вашим отметкам.'))
     hungry = sum(1 for c in days if c.hunger >= 4)
     if hungry >= BAD_DAYS:
-        reasons.append(('fiber', f'Сильный голод {hungry} дн. из '
-                                 f'{len(days)} по вашим отметкам.'))
+        reasons.append(('hunger', f'Сильный голод {hungry} дн. из '
+                                  f'{len(days)} по вашим отметкам.'))
     return reasons
 
 

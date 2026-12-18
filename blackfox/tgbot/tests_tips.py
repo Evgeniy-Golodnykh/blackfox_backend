@@ -4,7 +4,8 @@ from unittest import mock
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from tgbot.facts import ORDER, TOPICS
+from tgbot.facts import ORDER, TOPICS, fits, goal_of_user
+from training.models import Project
 from tgbot.models import NotificationLog
 from tgbot.tests_notifications import eat, make_client
 from tgbot.tips import day_tips
@@ -45,7 +46,37 @@ class DayTipsTests(TestCase):
         tips = day_tips(self.user, TODAY)
         self.assertEqual(len(tips), 1)
         self.assertIsNone(tips[0]['reason'])
-        self.assertEqual(tips[0]['key'], ORDER[TODAY.toordinal() % len(ORDER)])
+        # Only the facts that fit the client's goal take turns.
+        order = [k for k in ORDER if fits(k, goal_of_user(self.user))]
+        self.assertEqual(tips[0]['key'], order[TODAY.toordinal() % len(order)])
+
+    def test_gaining_and_eating_short(self):
+        Project.objects.filter(user=self.user).update(goal='gain')
+        for n in range(1, 8):
+            eat(self.user, TODAY - timedelta(days=n), calories=1500)
+        tips = day_tips(self.user, TODAY)
+        self.assertEqual(tips[0]['topic'], 'gain')
+        self.assertEqual(tips[0]['tag'], 'Набор массы')
+        self.assertNotIn('calories', [t['topic'] for t in tips])
+
+    def test_off_goal_topics_never_come(self):
+        Project.objects.filter(user=self.user).update(goal='lose')
+        for n in range(1, 8):
+            eat(self.user, TODAY - timedelta(days=n))
+        for d in range(40):
+            key = day_tips(self.user, TODAY + timedelta(days=d))[0]['key']
+            self.assertFalse(key.startswith(('gain-', 'keep-')), key)
+
+    def test_hunger_is_its_own_topic(self):
+        from checkins.models import DailyCheckin
+
+        for n in range(1, 8):
+            eat(self.user, TODAY - timedelta(days=n))
+            DailyCheckin.objects.create(
+                user=self.user, date=TODAY - timedelta(days=n), sleep=4,
+                wellbeing=4, stress=2, hunger=5)
+        tips = day_tips(self.user, TODAY)
+        self.assertEqual(tips[0]['tag'], 'Голод и сытость')
 
     def test_not_what_the_bot_sent_today(self):
         for n in range(1, 8):

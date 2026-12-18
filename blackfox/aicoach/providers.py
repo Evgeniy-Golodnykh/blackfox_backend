@@ -64,14 +64,40 @@ class FakeProvider:
         return {'effort': effort, 'minutes': min(120, 20 + items * 6),
                 'why': f'Самый тяжёлый вес — {top}%, упражнений {items}.'}
 
+    def assist(self, system, text):
+        if system.startswith('ASSIST_WEEK.'):
+            return {'why': 'Третья неделя роста — шаг поменьше, без '
+                           'разгрузки.',
+                    'text': '# День 1 · Сила\n• Присед 5×5 75 кг\n'
+                            '• Жим лёжа 5×5 52,5 кг'}
+        heavy = 'тяжесть клиента 8' in text or 'тяжесть клиента 9' in text
+        points = [{'title': 'Шаг по приседу большой',
+                   'text': 'Неделю назад 70 кг, теперь 80 — это +14 %. '
+                           'Для низа тела хватит +5–10 %.',
+                   'fix': 'Присед 5×5 75 кг'}]
+        if heavy:
+            points.append({'title': 'Клиенту было тяжелее плана',
+                           'text': 'Две последние тренировки — 8 из 10 при '
+                                   'плане 6. Добавлять пока рано.',
+                           'fix': ''})
+        return {'points': points}
+
+    def tool(self, system, messages):
+        """The answers of Фокс's one-shot jobs; None — a chat."""
+
+        if system.startswith('SUMMARY.'):
+            return {'summary': self.summary(system, messages[-1]['content'])}
+        if system.startswith('EFFORT.'):
+            return self.effort(messages[-1]['content'])
+        if system.startswith('ASSIST_'):
+            return self.assist(system, messages[-1]['content'])
+        return None
+
     def complete(self, system, messages, brief=None, max_tokens=None,
                  timeout=None):
-        if system.startswith('SUMMARY.'):
-            return json.dumps({'summary': self.summary(
-                system, messages[-1]['content'])}, ensure_ascii=False)
-        if system.startswith('EFFORT.'):
-            return json.dumps(self.effort(messages[-1]['content']),
-                              ensure_ascii=False)
+        tool = self.tool(system, messages)
+        if tool is not None:
+            return json.dumps(tool, ensure_ascii=False)
         if 'PROGRAM' in system:
             return json.dumps({'text': self.program(messages[-1]['content'])},
                               ensure_ascii=False)

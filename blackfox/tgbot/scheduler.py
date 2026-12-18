@@ -38,6 +38,9 @@ ACCESS_AT = dtime(12, 0)
 # «Фото прогресса»: the 1st of the month (checkins/photos.py).
 PHOTO_AT = dtime(11, 0)
 FACT_AT = dtime(13, 0)
+# Sunday's «план на неделю»; gaining, «ещё один приём».
+WEEK_PLAN_AT = dtime(18, 0)
+GAIN_MEAL_AT = dtime(18, 0)
 # «Итоги готовы» (recap/bot.py): the day a month's, quarter's… recap opens.
 RECAP_AT = dtime(15, 0)
 # A slot missed by more than this (server down) is skipped, not sent at
@@ -233,11 +236,30 @@ def due_messages(user, prefs, now, refresh=True):
     due.extend(lesson_check(user, local, today, sent))
     due.extend(photo_reminder(user, prefs, local, today, sent))
     due.extend(fact_of_the_day(user, prefs, local, today, sent))
+    due.extend(nudges(user, prefs, local, today, sent, has_project))
     due.extend(recap_ready(user, prefs, local, today, sent))
 
     due.extend(weekly_report(user, prefs, local, today, sent,
                              refresh and has_project))
     return morning.merge(due, user)
+
+
+def nudges(user, prefs, local, today, sent, has_project):
+    """Sunday's plan for the week and, gaining, one more meal — both
+    «мягкие напоминания»."""
+
+    if not prefs.reminders:
+        return []
+    due = []
+    if (today.weekday() == 6 and ('week_plan', today) not in sent
+            and is_due(local, WEEK_PLAN_AT)):
+        due.append((digest.week_plan(user, today), today))
+    if (has_project and ('gain_meal', today) not in sent
+            and is_due(local, GAIN_MEAL_AT)):
+        message = digest.gain_meal(user, today)
+        if message:
+            due.append((message, today))
+    return due
 
 
 def weekly_report(user, prefs, local, today, sent, refresh):
