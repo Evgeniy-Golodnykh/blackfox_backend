@@ -91,7 +91,27 @@ class FakeProvider:
             return self.effort(messages[-1]['content'])
         if system.startswith('ASSIST_'):
             return self.assist(system, messages[-1]['content'])
+        if system.startswith('LABS.'):
+            return self.labs()
         return None
+
+    @staticmethod
+    def labs():
+        """A read lab form, the same every time."""
+
+        return {'lab': 'Инвитро', 'taken': '2026-12-08', 'rows': [
+            {'name': 'Холестерин общий', 'key': 'chol', 'value': 6.7,
+             'unit': 'ммоль/л', 'ref_low': None, 'ref_high': 5.2,
+             'sure': True},
+            {'name': 'Холестерин ЛПНП', 'key': 'ldl', 'value': 4.2,
+             'unit': 'ммоль/л', 'ref_low': None, 'ref_high': 3.0,
+             'sure': True},
+            {'name': 'Ферритин', 'key': 'ferritin', 'value': 38,
+             'unit': 'мкг/л', 'ref_low': 30, 'ref_high': 400, 'sure': True},
+            {'name': 'Креатинин', 'key': 'creatinine', 'value': 89,
+             'unit': 'мкмоль/л', 'ref_low': 62, 'ref_high': 106,
+             'sure': False},
+        ]}
 
     def complete(self, system, messages, brief=None, max_tokens=None,
                  timeout=None):

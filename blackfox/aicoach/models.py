@@ -173,6 +173,7 @@ class AiUsage(models.Model):
         PLAN = 'plan', 'План на день'
         PROGRAM = 'program', 'Оформление программы'
         SUMMARY = 'summary', 'Сводка разговора'
+        LABS = 'labs', 'Распознавание анализов'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL,
                              on_delete=models.CASCADE,

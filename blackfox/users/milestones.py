@@ -82,6 +82,7 @@ def facts(user):
                                  user=user,
                                  kind=AiMemory.Kind.AGREEMENT)
                              .values_list('created_at', flat=True)),
+        'labs': sorted(user.lab_reports.values_list('taken', flat=True)),
     }
 
 

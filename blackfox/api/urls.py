@@ -79,6 +79,7 @@ urlpatterns = [
     path('', include('aicoach.urls')),
     path('', include('coaching.urls')),
     path('', include('course.urls')),
+    path('', include('labs.urls')),
     path('', include('programs.urls')),
     path('', include('recap.urls')),
     path('', include('share.urls')),
