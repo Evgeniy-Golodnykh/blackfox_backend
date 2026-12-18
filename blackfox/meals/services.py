@@ -276,6 +276,65 @@ def as_fatsecret(entry):
     }
 
 
+def match_fatsecret(user, date, listed):
+    """Brings our dishes of the day in line with FatSecret's diary as it
+    is now: one deleted there goes here too; one of ours that FatSecret
+    has after all (a slow answer) gets linked, not shown twice. True if
+    anything changed."""
+
+    ids = {str(item.get('food_entry_id', '')) for item in listed}
+    ours = FoodEntry.objects.filter(user=user, date=date)
+    gone = ours.exclude(fatsecret_entry_id='').exclude(
+        fatsecret_entry_id__in=ids)
+    changed = gone.exists()
+    if changed:
+        gone.delete()
+    taken = set(ours.exclude(fatsecret_entry_id='').values_list(
+        'fatsecret_entry_id', flat=True))
+    for entry in ours.filter(fatsecret_entry_id='',
+                             base=FoodEntry.Base.FATSECRET):
+        for item in listed:
+            item_id = str(item.get('food_entry_id', ''))
+            if (item_id and item_id not in taken
+                    and item.get('food_entry_name') == entry.name
+                    and str(item.get('food_id', '')) == entry.base_id):
+                entry.fatsecret_entry_id = item_id
+                entry.save(update_fields=['fatsecret_entry_id'])
+                taken.add(item_id)
+                changed = True
+                break
+    return changed
+
+
+def match_recent(user, days=30, limit=6):
+    """«Повторить» and the days with our dishes, checked against
+    FatSecret at most once a minute."""
+
+    from django.core.cache import cache
+
+    key = f'meals-matched-{user.pk}'
+    if not linked(user) or cache.get(key):
+        return
+    cache.set(key, True, 60)
+    since = local_today(user) - dt.timedelta(days)
+    dates = sorted(set(FoodEntry.objects.filter(
+        user=user, date__gte=since).values_list('date', flat=True)),
+        reverse=True)[:limit]
+    if not dates:
+        return
+    session = fatsecret_session(user)
+    changed = []
+    try:
+        for date in dates:
+            day = fatsecret_day(session, date)
+            if day is not None and match_fatsecret(user, date, day):
+                changed.append(date)
+    finally:
+        session.close()
+    if changed:
+        refresh(user, min(changed))
+
+
 def day_entries(user, date, listed):
     """FatSecret's entries of the day (those added in the app get their
     `bfn_id`, so they can be removed here) plus ours on top."""

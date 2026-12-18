@@ -438,3 +438,36 @@ class FatSecretFailureTests(TestCase):
         entries = day.data['food_entries']['food_entry']
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]['bfn_id'], entry.id)
+
+    def test_deleted_in_fatsecret_goes_here_too(self):
+        self.add()
+        self.assertEqual(len(self.api.get('/api/meals/').data['recent']), 1)
+        self.fs.diary.clear()  # the client removed it in FatSecret itself
+        cache.clear()
+        answer = self.api.get('/api/meals/')
+        self.assertEqual(answer.data['recent'], [])
+        self.assertFalse(FoodEntry.objects.exists())
+        day = FoodDiary.objects.filter(user=self.user, date=self.today)
+        self.assertFalse(day.exists())
+
+    def test_day_view_and_sync_drop_it_too(self):
+        self.add()
+        self.fs.diary.clear()
+        answer = self.api.get('/api/fatsecret/foods_daily/',
+                              {'date': self.today.isoformat()})
+        self.assertIsNone(answer.data['food_entries'])
+        self.assertFalse(FoodEntry.objects.exists())
+        # And the nightly sync, for days nobody opens.
+        self.add()
+        self.fs.diary.clear()
+        from fatsecret.tools import get_fooddiary_objects
+        get_fooddiary_objects(self.user, recheck_days=1)
+        self.assertFalse(FoodEntry.objects.exists())
+
+    def test_fatsecret_error_keeps_ours(self):
+        self.add()
+        with mock.patch.object(self.fs, 'get') as get:
+            get.return_value.json.return_value = {'error': {'code': 9}}
+            self.api.get('/api/fatsecret/foods_daily/',
+                         {'date': self.today.isoformat()})
+        self.assertTrue(FoodEntry.objects.exists())

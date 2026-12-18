@@ -105,15 +105,15 @@ def get_fatsecret_data(session, params, date):
     }
 
 
-def extra_foods(user, since):
-    """{date: [entry in foods_daily's shape]} of the app's dishes that
-    aren't in the FatSecret diary."""
+def extra_foods(user, date):
+    """{date: [entry in foods_daily's shape]} of the app's dishes of the
+    day that aren't in the FatSecret diary."""
 
     from meals.services import as_fatsecret
     from meals.models import FoodEntry
 
     out = {}
-    for entry in FoodEntry.objects.filter(user=user, date__gte=since,
+    for entry in FoodEntry.objects.filter(user=user, date=date,
                                           fatsecret_entry_id=''):
         out.setdefault(entry.date, []).append(as_fatsecret(entry))
     return out
@@ -164,15 +164,19 @@ def get_fooddiary_objects(user, reload=False, recheck_days=0):
         date=last_diary_date
     )
 
-    # Dishes added in the app that FatSecret didn't take: on top of the day.
-    extras = extra_foods(user, last_diary_date)
+    from meals.services import match_fatsecret
+
     while last_diary_date <= dt.date.today():
         daily_foods = get_fatsecret_data(
             session=session,
             params=PARAMS_FOOD_DAILY,
             date=last_diary_date
         )
-        foods = ((daily_foods or {}).get('food_entry') or []) + extras.get(
+        listed = (daily_foods or {}).get('food_entry') or []
+        # Dishes deleted in FatSecret go from the app too; those FatSecret
+        # didn't take are added on top of the day.
+        match_fatsecret(user, last_diary_date, listed)
+        foods = listed + extra_foods(user, last_diary_date).get(
             last_diary_date, [])
         if last_diary_date.month != last_diary_month:
             monthly_weights = get_fatsecret_data(

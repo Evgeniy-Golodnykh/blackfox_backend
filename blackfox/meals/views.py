@@ -105,6 +105,8 @@ class MealsView(ClientView):
     POST {date, meal, source, items} → saved into the diary."""
 
     def get(self, request):
+        if self.client_only:
+            services.match_recent(request.user)
         return self.run(lambda: {
             'recent': services.recent(request.user),
             'fatsecret': services.linked(request.user),
