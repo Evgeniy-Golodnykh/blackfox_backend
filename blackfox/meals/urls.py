@@ -1,8 +1,8 @@
 from django.urls import path
 
 from .views import (
-    BarcodeView, EntryView, LabelView, MealsView, OwnView, PhotoView,
-    SearchView, TextView,
+    BarcodeView, EntryView, FatSecretEntryView, LabelView, MealsView,
+    OwnView, PhotoView, SearchView, TextView,
 )
 
 urlpatterns = [
@@ -15,4 +15,6 @@ urlpatterns = [
     path('meals/barcode/<str:code>/', BarcodeView.as_view(),
          name='meals-barcode'),
     path('meals/<int:pk>/', EntryView.as_view(), name='meals-entry'),
+    path('meals/fatsecret/<str:entry_id>/', FatSecretEntryView.as_view(),
+         name='meals-fatsecret-entry'),
 ]

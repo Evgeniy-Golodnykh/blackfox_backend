@@ -352,24 +352,60 @@ class FatSecretTests(TestCase):
         self.assertEqual([e['food_entry_name'] for e in entries],
                          ['Гречка отварная', 'Творог 5%'])
         self.assertTrue(all(e.get('bfn_id') for e in entries))
+        self.assertEqual([bool(e.get('only_bfn')) for e in entries],
+                         [False, True])
         # Removed here — removed in FatSecret too.
         self.api.delete(f'/api/meals/{entries[0]["bfn_id"]}/')
         self.assertEqual(self.fs.diary, [])
         day = FoodDiary.objects.get(user=self.user, date=self.today)
         self.assertEqual(day.calories_actual, 242)
 
-    def test_fatsecret_refuses_dish_stays_here(self):
+    def test_fatsecret_refuses_dish_is_not_kept_apart(self):
+        label = {'name': 'Творог 5%', 'grams': 100, 'base': 'label',
+                 'per100': {'kcal': 121, 'protein': 17}}
         with mock.patch.object(self.fs, 'post',
                                side_effect=OSError('down')):
             answer = self.api.post('/api/meals/', {
                 'date': self.today.isoformat(), 'meal': 'dinner',
-                'items': [item('1', 100)]}, format='json')
-        self.assertEqual(answer.data['missed'], 1)
-        entry = FoodEntry.objects.get()
-        self.assertFalse(entry.in_fatsecret)
+                'items': [item('1', 100), label]}, format='json')
+        # FatSecret's diary is the one truth: the refused dish goes back
+        # to the client to add again; the label (FatSecret can't hold it)
+        # stays here on top of the day.
+        self.assertEqual(answer.data['failed'], ['Гречка отварная'])
+        self.assertEqual(answer.data['kcal'], 121)
+        self.assertEqual(list(FoodEntry.objects.values_list(
+            'name', flat=True)), ['Творог 5%'])
         self.assertEqual(services.extras(self.user, self.today).count(), 1)
         day = FoodDiary.objects.get(user=self.user, date=self.today)
-        self.assertEqual(day.calories_actual, 92)
+        self.assertEqual(day.calories_actual, 121)
+
+    def test_left_over_copy_goes_and_reading_pulls_fresh_days(self):
+        # A copy kept here before, which FatSecret's diary doesn't have.
+        FoodEntry.objects.create(
+            user=self.user, date=self.today, meal='lunch', name='Гречка',
+            grams=100, kcal=92, source='photo', base='fatsecret',
+            base_id='1')
+        FoodDiary.objects.create(user=self.user, date=self.today,
+                                 calories_actual=92)
+        answer = self.api.get('/api/fooddiary/',
+                              {'user': self.user.username})
+        self.assertEqual(answer.status_code, 200)
+        self.assertFalse(FoodEntry.objects.exists())
+        self.assertFalse(FoodDiary.objects.filter(
+            user=self.user, date=self.today).exists())
+        # Something added in FatSecret itself shows on the next read,
+        # not more often than every 2 minutes.
+        self.fs.diary.append({
+            'food_entry_id': '7', 'meal': 'Dinner', 'food_entry_name': 'Суп',
+            'calories': '200', 'protein': '5', 'fat': '5',
+            'carbohydrate': '30', 'fiber': '1', 'sugar': '2'})
+        self.api.get('/api/fooddiary/', {'user': self.user.username})
+        self.assertFalse(FoodDiary.objects.filter(
+            user=self.user, date=self.today).exists())
+        cache.clear()
+        self.api.get('/api/fooddiary/', {'user': self.user.username})
+        day = FoodDiary.objects.get(user=self.user, date=self.today)
+        self.assertEqual(day.calories_actual, 200)
 
 
 @mock.patch('meals.base.CONSUMER_KEY', '')
@@ -471,3 +507,14 @@ class FatSecretFailureTests(TestCase):
             self.api.get('/api/fatsecret/foods_daily/',
                          {'date': self.today.isoformat()})
         self.assertTrue(FoodEntry.objects.exists())
+
+    def test_delete_a_dish_added_in_fatsecret_itself(self):
+        self.fs.diary.append({
+            'food_entry_id': '55', 'meal': 'Dinner', 'food_entry_name': 'Суп',
+            'calories': '200', 'protein': '5', 'fat': '5',
+            'carbohydrate': '30', 'fiber': '1', 'sugar': '2'})
+        url = f'/api/meals/fatsecret/55/?date={self.today.isoformat()}'
+        self.assertEqual(self.api.delete(url).status_code, 204)
+        self.assertEqual(self.fs.diary, [])
+        self.assertFalse(FoodDiary.objects.filter(
+            user=self.user, date=self.today).exists())

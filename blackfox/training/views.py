@@ -51,6 +51,18 @@ class FoodDiaryViewSet(viewsets.ModelViewSet):
         return visible(self.request.user,
                        FoodDiary.objects.select_related('user'))
 
+    def list(self, request, *args, **kwargs):
+        from meals.services import pull_if_stale
+
+        # The days fresh from FatSecret before they're shown: edits made in
+        # FatSecret itself reach «Сегодня» and the charts too.
+        username = request.query_params.get('user')
+        owner = (User.objects.filter(username=username).first()
+                 if username else request.user)
+        if owner is not None and can_view(request.user, owner):
+            pull_if_stale(owner)
+        return super().list(request, *args, **kwargs)
+
     def create(self, request):
         user = target_user(request)
         if not user.fatsecret_token or not user.fatsecret_secret:

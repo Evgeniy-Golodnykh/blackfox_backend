@@ -115,8 +115,9 @@ class MealsView(ClientView):
 
     def post(self, request):
         def job():
-            entries, missed = services.save(request.user, request.data)
-            return {'saved': [e.id for e in entries], 'missed': missed,
+            entries, failed = services.save(request.user, request.data)
+            return {'saved': [e.id for e in entries], 'failed': failed,
+                    'missed': len(failed),
                     'kcal': round(sum(e.kcal for e in entries)),
                     'in_fatsecret': sum(e.in_fatsecret for e in entries)}
 
@@ -135,6 +136,24 @@ class EntryView(ClientView):
             return refused('Нет такого блюда.', http.HTTP_404_NOT_FOUND)
         try:
             services.delete(request.user, entry)
+        except services.FatSecretError as error:
+            return refused(str(error), http.HTTP_502_BAD_GATEWAY)
+        return Response(status=http.HTTP_204_NO_CONTENT)
+
+
+class FatSecretEntryView(ClientView):
+    """DELETE /api/meals/fatsecret/<id>/?date= — a dish of the client's
+    FatSecret diary, wherever it was added."""
+
+    def delete(self, request, entry_id):
+        if not self.client_only:
+            return refused('Еду удаляет клиент.', http.HTTP_403_FORBIDDEN)
+        try:
+            date = services.check_date(request.user,
+                                       request.query_params.get('date'))
+            services.delete_fatsecret_entry(request.user, entry_id, date)
+        except services.BadEntryError as error:
+            return refused(str(error))
         except services.FatSecretError as error:
             return refused(str(error), http.HTTP_502_BAD_GATEWAY)
         return Response(status=http.HTTP_204_NO_CONTENT)

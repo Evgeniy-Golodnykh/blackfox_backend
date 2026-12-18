@@ -102,11 +102,19 @@ def save(user, data):
 
     if not linked(user):
         with diary.local_change(user, date):
-            return create_entries(), 0
+            return create_entries(), []
     entries = create_entries()
-    missed = to_fatsecret(user, entries)
+    to_fatsecret(user, entries)
+    # With FatSecret linked its diary is the one truth: a dish of its base
+    # that it didn't take isn't kept here (it would sit on top of the day
+    # and in «Повторить», seen nowhere else); the client adds it again.
+    failed = [e for e in entries if e.base == FoodEntry.Base.FATSECRET
+              and not e.fatsecret_entry_id]
+    for entry in failed:
+        entry.delete()
+    kept = [e for e in entries if e not in failed]
     refresh(user, date)
-    return entries, missed
+    return kept, [e.name for e in failed]
 
 
 def fatsecret_session(user):
@@ -223,6 +231,34 @@ def remove_from_fatsecret(user, entry):
                              'раз чуть позже.')
 
 
+def delete_fatsecret_entry(user, entry_id, date):
+    """A dish of the client's own FatSecret diary, added anywhere (the
+    FatSecret app too): out of FatSecret, then the day here follows."""
+
+    from fatsecret.tools import BASE_URL
+
+    if not linked(user):
+        raise FatSecretError('FatSecret не подключён.')
+    session = fatsecret_session(user)
+    try:
+        try:
+            session.post(BASE_URL, data={
+                'method': 'food_entry.delete', 'format': 'json',
+                'food_entry_id': entry_id}, timeout=15)
+        except Exception as error:  # noqa: B902 — checked below
+            logger.warning('FatSecret food_entry.delete for %s failed: %s',
+                           user.pk, type(error).__name__)
+        day = fatsecret_day(session, date)
+    finally:
+        session.close()
+    ids = {str(item.get('food_entry_id')) for item in day or []}
+    if day is None or str(entry_id) in ids:
+        raise FatSecretError('FatSecret не удалил блюдо — попробуйте ещё '
+                             'раз чуть позже.')
+    match_fatsecret(user, date, day)
+    refresh(user, date)
+
+
 def delete(user, entry):
     if not linked(user):
         with diary.local_change(user, entry.date):
@@ -301,9 +337,31 @@ def match_fatsecret(user, date, listed):
                 entry.fatsecret_entry_id = item_id
                 entry.save(update_fields=['fatsecret_entry_id'])
                 taken.add(item_id)
-                changed = True
                 break
+        else:
+            # A dish of FatSecret's base that its diary doesn't have: left
+            # from before, when such a dish was kept here.
+            entry.delete()
+        changed = True
     return changed
+
+
+def pull_if_stale(user, days=3):
+    """The last days again from FatSecret, at most every 2 minutes: what
+    the client changed in FatSecret shows in the app's totals too."""
+
+    from django.core.cache import cache
+    from fatsecret.tools import get_fooddiary_objects
+
+    if not linked(user) or not cache.add(f'meals-pulled-{user.pk}', 1, 120):
+        return
+    try:
+        with transaction.atomic():
+            FoodDiary.objects.bulk_create(
+                get_fooddiary_objects(user, recheck_days=days))
+    except Exception as error:  # noqa: B902 — the stored days stay
+        logger.warning('FatSecret pull for %s failed: %s', user.pk,
+                       type(error).__name__)
 
 
 def match_recent(user, days=30, limit=6):
@@ -345,7 +403,10 @@ def day_entries(user, date, listed):
     for item in listed:
         bfn_id = ours.get(str(item.get('food_entry_id', '')))
         out.append({**item, 'bfn_id': bfn_id} if bfn_id else item)
-    return out + [as_fatsecret(e) for e in extras(user, date)]
+    # With FatSecret linked, what stays here is marked: it isn't in the
+    # FatSecret app (a barcode, a label, an own dish).
+    mark = {'only_bfn': True} if linked(user) else {}
+    return out + [{**as_fatsecret(e), **mark} for e in extras(user, date)]
 
 
 def recent(user, limit=4):
