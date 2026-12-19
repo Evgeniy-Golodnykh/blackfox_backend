@@ -1,3 +1,6 @@
+import datetime as dt
+
+from course.progress import local_today
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from rest_framework import status
@@ -9,6 +12,7 @@ from fatsecret.tools import (
     CALLBACK_URL, PARAMS_FOOD_DAILY, PARAMS_FOOD_MONTHLY, PARAMS_WEIGHT,
     fatsecret, get_weekly_food_nutrients, listed_entries, unix_date_converter,
 )
+from fatsecret.tools import read_day
 from users.serializers import CustomUserSerializer
 
 User = get_user_model()
@@ -80,14 +84,18 @@ class FatsecretDataView(APIView):
         date = request.query_params.get('date')
         if date:
             try:
-                self.params['date'] = unix_date_converter(date)
+                params = {**self.params, 'date': unix_date_converter(date)}
             except ValueError:
                 return Response(
                     {'message': error_date_message},
                     status=status.HTTP_400_BAD_REQUEST
                 )
-        fatsecret_data = session.get(fatsecret.base_url, params=self.params)
-        session.close()
+        try:
+            fatsecret_data = session.get(
+                fatsecret.base_url, params=params if date else self.params,
+                timeout=6)
+        finally:
+            session.close()
         return Response(listed_entries(fatsecret_data.json()),
                         status=status.HTTP_200_OK)
 
@@ -99,40 +107,40 @@ class FoodDiaryDailyView(FatsecretDataView):
     params = PARAMS_FOOD_DAILY
 
     def get(self, request):
-        from meals.services import day_entries, match_fatsecret, refresh
-
         user = target_user(request)
-        date = request.query_params.get('date')
         try:
-            day = (unix_date_converter(unix_date_converter(date))
-                   if date else None)
+            day = requested_day(user, request)
         except ValueError:
-            return Response({'message': error_date_message},
-                            status=status.HTTP_400_BAD_REQUEST)
-        if not user.fatsecret_token or not user.fatsecret_secret:
-            if day is None:
-                return Response(
-                    {'message': fatsecret_account_not_exists_message},
-                    status=status.HTTP_400_BAD_REQUEST)
-            own = day_entries(user, day, [])
-            return Response({'food_entries': {'food_entry': own}
-                             if own else None})
-        answer = super().get(request)
-        if day is None or answer.status_code != status.HTTP_200_OK:
-            return answer
-        data = answer.data
-        if not isinstance(data, dict) or data.get('error'):
-            return answer
-        listed = ((data.get('food_entries') or {}).get('food_entry') or [])
-        if match_fatsecret(user, day, listed):
-            refresh(user, day)  # the day's totals, without what went
-        entries = day_entries(user, day, listed)
-        data['food_entries'] = {'food_entry': entries} if entries else None
-        return Response(data)
+            return Response({'detail': error_date_message}, status=400)
+        entries, failed = read_day(user, day, reconcile=True)
+        return Response({'food_entries': {'food_entry': entries}
+                         if entries else None, 'partial': failed})
+
+
+def requested_day(user, request):
+    date = request.query_params.get('date')
+    return dt.date.fromisoformat(date) if date else local_today(user)
 
 
 class FoodDiaryMonthlyView(FatsecretDataView):
     params = PARAMS_FOOD_MONTHLY
+
+    def get(self, request):
+        from meals.services import linked
+        from fatsecret.tools import merged_month
+
+        user = target_user(request)
+        try:
+            day = requested_day(user, request)
+        except ValueError:
+            return Response({'detail': error_date_message}, status=400)
+        data = {}
+        if linked(user):
+            try:
+                data = super().get(request).data
+            except Exception:  # noqa: B902
+                data = {}
+        return Response(merged_month(user, day, data))
 
 
 class WeightDiaryView(FatsecretDataView):
@@ -144,10 +152,7 @@ class WeeklyFoodsView(APIView):
 
     def get(self, request):
         user = target_user(request)
-        if not user.fatsecret_token or not user.fatsecret_secret:
-            return Response(
-                {'message': fatsecret_account_not_exists_message},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        top_weekly_foods = get_weekly_food_nutrients(user)
-        return Response(top_weekly_foods, status=status.HTTP_200_OK)
+        foods, partial = get_weekly_food_nutrients(user)
+        if request.query_params.get('meta') == '1':
+            return Response({'foods': foods, 'partial': partial})
+        return Response(foods)

@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from meals import base, reading, services
+from meals import base, catalog, reading, services
 from meals.models import FoodEntry
 
 User = get_user_model()
@@ -79,8 +79,7 @@ class BarcodeView(ClientView):
 
     def get(self, request, code):
         def job():
-            product = base.barcode(code)
-            return {**product, 'base': 'off'} if product else None
+            return catalog.lookup(request.user, code)
 
         answer = self.run(job)
         if answer.status_code == 200 and answer.data is None:
@@ -97,7 +96,8 @@ class LabelView(ClientView):
         if upload is None:
             return refused('Нет фото.')
         return self.run(lambda: reading.from_label(
-            request.user, upload, yes(request.data.get('consent'))))
+            request.user, upload, yes(request.data.get('consent')),
+            request.data.get('barcode', '')))
 
 
 class MealsView(ClientView):

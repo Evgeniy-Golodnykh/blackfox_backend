@@ -4,7 +4,6 @@ The contract is in the app repo, docs/telegram-bot-reports.md («Картинк�
 отчёт»). Every block is optional: missing data just isn't drawn.
 """
 
-import logging
 from datetime import timedelta
 
 from tgbot.digest import (
@@ -12,7 +11,6 @@ from tgbot.digest import (
     weights_by_date,
 )
 
-logger = logging.getLogger(__name__)
 
 MEAL_NAMES = (('Breakfast', 'Завтрак'), ('Lunch', 'Обед'),
               ('Dinner', 'Ужин'), ('Other', 'Перекус'))
@@ -62,36 +60,16 @@ def weight_block(user, date):
 
 
 def meals_for(user, date):
-    """Calories per meal from FatSecret (the diary keeps only day totals).
-    Empty if FatSecret isn't linked or doesn't answer."""
+    """Calories per meal including local scans."""
 
     return food_day(user, date)[0]
 
 
 def food_day(user, date):
-    """(meals, top foods) for the day from FatSecret: calories per meal,
-    and the three most caloric foods. ([], []) if it doesn't answer."""
+    """Meals and top foods from the same entries as the app."""
+    from fatsecret.tools import read_day
 
-    if not (user.fatsecret_token and user.fatsecret_secret):
-        return [], []
-    try:
-        from fatsecret.tools import (
-            PARAMS_FOOD_DAILY, fatsecret, get_fatsecret_data,
-        )
-        session = fatsecret.get_session(
-            token=(user.fatsecret_token, user.fatsecret_secret),
-        )
-        try:
-            day = get_fatsecret_data(session, dict(PARAMS_FOOD_DAILY), date)
-        finally:
-            session.close()
-    except Exception as err:
-        logger.warning('FatSecret meals for %s failed: %s', user.pk,
-                       type(err).__name__)
-        return [], []
-    entries = (day or {}).get('food_entry') or []
-    if isinstance(entries, dict):  # FatSecret sends a lone entry bare
-        entries = [entries]
+    entries, _ = read_day(user, date)
     totals = {}
     foods = []
     for entry in entries:

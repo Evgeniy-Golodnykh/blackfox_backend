@@ -118,7 +118,7 @@ def food_by_id(food_id):
         return None
     if not CONSUMER_KEY:
         return FAKE_BY_ID.get(str(food_id))
-    key = f'meals:food:{food_id}'
+    key = f'meals:food:units:{food_id}'
     food = cache.get(key)
     if food is None:
         data = call({'method': 'food.get.v2', 'food_id': food_id})
@@ -143,6 +143,7 @@ def food_by_id(food_id):
                            for k, v in per100.items()},
                 'serving_id': str(serving.get('serving_id', '')),
                 'serving_grams': amount,
+                'serving_units': number(serving.get('number_of_units')),
             }
         cache.set(key, food, 30 * DAY)
     return food or None

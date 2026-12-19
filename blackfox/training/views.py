@@ -1,4 +1,6 @@
 from django.contrib.auth import get_user_model
+from django.db import transaction
+from requests import RequestException
 from rest_framework import status, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
@@ -77,13 +79,17 @@ class FoodDiaryViewSet(viewsets.ModelViewSet):
             )
         try:
             reload = True if request.query_params.get('reload') else False
-            objs = get_fooddiary_objects(user, reload=reload)
+            with transaction.atomic():
+                objs = get_fooddiary_objects(user, reload=reload)
+                FoodDiary.objects.bulk_create(objs=objs)
+        except (RequestException, ValueError):
+            return Response({'detail': 'FatSecret временно недоступен.'},
+                            status=status.HTTP_502_BAD_GATEWAY)
         except KeyError as error:
             return Response(
                 {'message': fatsecret_error_message.format(error=error)},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        FoodDiary.objects.bulk_create(objs=objs)
         return Response(
             {'message': fooddiary_objects_create_message},
             status=status.HTTP_201_CREATED

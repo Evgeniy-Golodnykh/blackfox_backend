@@ -12,7 +12,7 @@ import logging
 from django.db import transaction
 
 from course.progress import local_today
-from meals import base, diary
+from meals import base, catalog, diary
 from meals.models import FoodEntry, Meal, OwnFood
 from training.models import FoodDiary
 
@@ -91,20 +91,25 @@ def save(user, data):
     source = data.get('source')
     if source not in FoodEntry.Source.values:
         source = FoodEntry.Source.SEARCH
-    items = [clean_item(i) for i in (data.get('items') or [])[:20]]
+    raw_items = (data.get('items') or [])[:20]
+    items = [clean_item(i) for i in raw_items]
     if not items:
         raise BadEntryError('Добавьте хотя бы одно блюдо.')
 
-    def create_entries():
-        return [FoodEntry.objects.create(user=user, date=date, meal=meal,
-                                         source=source, **item)
-                for item in items]
-
-    if not linked(user):
-        with diary.local_change(user, date):
-            return create_entries(), []
-    entries = create_entries()
-    to_fatsecret(user, entries)
+    # Commit the local part and its totals before contacting FatSecret.
+    external = linked(user)
+    with diary.local_change(user, date, local_only=external):
+        entries = []
+        for raw, item in zip(raw_items, items):
+            catalog.remember(user, item, raw)
+            entries.append(FoodEntry.objects.create(
+                user=user, date=date, meal=meal, source=source, **item))
+    remote = [e for e in entries
+              if e.base == FoodEntry.Base.FATSECRET and e.base_id]
+    if not external or not any(
+            e.base == FoodEntry.Base.FATSECRET for e in entries):
+        return entries, []
+    to_fatsecret(user, remote)
     # With FatSecret linked its diary is the one truth: a dish of its base
     # that it didn't take isn't kept here (it would sit on top of the day
     # and in «Повторить», seen nowhere else); the client adds it again.
@@ -124,18 +129,25 @@ def fatsecret_session(user):
                                         user.fatsecret_secret))
 
 
+def serving_count(food, grams):
+    # A 100 g serving may contain 100 grams or one portion.
+    units = food.get('serving_units', 1)
+    if not units > 0:
+        raise base.BaseError('invalid serving units')
+    return round(grams * units / food['serving_grams'], 3)
+
+
 def to_fatsecret(user, entries):
-    """Writes the base's dishes into the FatSecret diary; how many of them
-    it didn't take (those stay here, on top of the day)."""
+    """Link each accepted dish to its FatSecret entry."""
 
     from fatsecret.tools import BASE_URL
 
-    session = fatsecret_session(user)
-    missed = 0
+    try:
+        session = fatsecret_session(user)
+    except Exception:  # noqa: B902
+        return
     try:
         for entry in entries:
-            if entry.base != FoodEntry.Base.FATSECRET or not entry.base_id:
-                continue
             try:
                 food = base.food_by_id(entry.base_id)
                 if not food or not food.get('serving_id'):
@@ -145,8 +157,7 @@ def to_fatsecret(user, entries):
                     'food_id': entry.base_id,
                     'food_entry_name': entry.name,
                     'serving_id': food['serving_id'],
-                    'number_of_units': round(
-                        entry.grams / food['serving_grams'], 3),
+                    'number_of_units': serving_count(food, entry.grams),
                     'meal': FATSECRET_MEAL[entry.meal],
                     'date': epoch_day(entry.date),
                 }, timeout=15).json()
@@ -155,7 +166,7 @@ def to_fatsecret(user, entries):
                 entry.fatsecret_entry_id = str(
                     (answer.get('food_entry_id') or {}).get('value', ''))
                 entry.save(update_fields=['fatsecret_entry_id'])
-            except Exception as error:  # noqa: B902 — stays here instead
+            except Exception as error:  # noqa: B902
                 # A slow answer may still have written it: look before
                 # keeping a copy here, or the day shows it twice.
                 found = written(session, entry)
@@ -163,26 +174,26 @@ def to_fatsecret(user, entries):
                     entry.fatsecret_entry_id = found
                     entry.save(update_fields=['fatsecret_entry_id'])
                     continue
-                missed += 1
                 logger.warning('FatSecret food_entry.create for %s failed: '
                                '%s', user.pk, error)
     finally:
         session.close()
-    return missed
 
 
 def fatsecret_day(session, date):
     """The day's entries in the client's FatSecret diary; None when
     FatSecret doesn't answer."""
 
-    from fatsecret.tools import BASE_URL, PARAMS_FOOD_DAILY, listed_entries
+    from fatsecret.tools import (
+        BASE_URL, PARAMS_FOOD_DAILY, listed_entries, valid_food_day,
+    )
 
     try:
         data = session.get(BASE_URL, params={
             **PARAMS_FOOD_DAILY, 'date': epoch_day(date)}, timeout=15).json()
     except Exception:  # noqa: B902
         return None
-    if not isinstance(data, dict) or data.get('error'):
+    if not valid_food_day(data):
         return None
     day = listed_entries(data).get('food_entries') or {}
     return day.get('food_entry') or []
@@ -260,12 +271,11 @@ def delete_fatsecret_entry(user, entry_id, date):
 
 
 def delete(user, entry):
-    if not linked(user):
-        with diary.local_change(user, entry.date):
+    if not linked(user) or not entry.fatsecret_entry_id:
+        with diary.local_change(user, entry.date, local_only=linked(user)):
             entry.delete()
         return
-    if entry.fatsecret_entry_id:
-        remove_from_fatsecret(user, entry)
+    remove_from_fatsecret(user, entry)
     date = entry.date
     entry.delete()
     refresh(user, date)
@@ -289,8 +299,11 @@ def refresh(user, date):
 def extras(user, date):
     """The day's dishes that aren't in FatSecret's diary."""
 
-    return FoodEntry.objects.filter(user=user, date=date,
-                                    fatsecret_entry_id='')
+    entries = FoodEntry.objects.filter(user=user, date=date,
+                                       fatsecret_entry_id='')
+    if linked(user):
+        return entries.exclude(base=FoodEntry.Base.FATSECRET)
+    return entries
 
 
 def as_fatsecret(entry):
@@ -320,7 +333,8 @@ def match_fatsecret(user, date, listed):
 
     ids = {str(item.get('food_entry_id', '')) for item in listed}
     ours = FoodEntry.objects.filter(user=user, date=date)
-    gone = ours.exclude(fatsecret_entry_id='').exclude(
+    gone = ours.filter(base=FoodEntry.Base.FATSECRET).exclude(
+        fatsecret_entry_id='').exclude(
         fatsecret_entry_id__in=ids)
     changed = gone.exists()
     if changed:

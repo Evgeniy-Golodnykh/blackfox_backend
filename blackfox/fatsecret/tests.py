@@ -77,10 +77,16 @@ class LoneDishTests(DiaryCase):
 
     def session(self):
         session = mock.Mock()
-        session.get.side_effect = lambda url, params: mock.Mock(json=lambda: (
-            {'month': {}} if params['method'] == 'weights.get_month.v2'
-            else {'food_entries': {'food_entry': {
-                'food_entry_name': 'Суп', 'calories': '300'}}}))
+
+        def response(url, params, timeout=None):
+            if params['method'] == 'weights.get_month.v2':
+                return mock.Mock(json=lambda: {'month': {}})
+            data = {
+                'food_entries': {'food_entry': {
+                    'food_entry_name': 'Суп', 'calories': '300'}}}
+            return mock.Mock(json=lambda: data)
+
+        session.get.side_effect = response
         return mock.patch('fatsecret.tools.fatsecret.get_session',
                           return_value=session)
 

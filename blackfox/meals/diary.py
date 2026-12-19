@@ -27,8 +27,12 @@ def day_totals(entries):
     return totals
 
 
-def dishes(user, date):
-    entries = list(FoodEntry.objects.filter(user=user, date=date))
+def dishes(user, date, local_only=False):
+    query = FoodEntry.objects.filter(user=user, date=date)
+    if local_only:
+        query = query.filter(fatsecret_entry_id='').exclude(
+            base=FoodEntry.Base.FATSECRET)
+    entries = list(query)
     if not entries:
         return {}
     totals = day_totals(entries)
@@ -51,15 +55,15 @@ def remainder(day, before):
 
 
 @contextmanager
-def local_change(user, date):
+def local_change(user, date, local_only=False):
     from training.manual import targets_of
 
     with transaction.atomic():
         lock_diary(user)
         day = FoodDiary.objects.filter(user=user, date=date).first()
-        extra = remainder(day, dishes(user, date))
+        extra = remainder(day, dishes(user, date, local_only))
         yield
-        after = dishes(user, date)
+        after = dishes(user, date, local_only)
         if not after and not extra:
             if day:
                 day.delete()

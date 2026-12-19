@@ -10,7 +10,7 @@ import re
 
 from django.core.cache import cache
 
-from meals import base
+from meals import base, catalog
 
 MAX_BYTES = 15 * 1024 * 1024
 MAX_ITEMS = 8
@@ -198,13 +198,33 @@ def search(user, query, consent):
     own = [{'name': f.name, 'food': own_food(f)}
            for f in OwnFood.objects.filter(user=user)[:300]
            if query.lower() in f.name.lower()][:3]
+    local = own + catalog.search(user, query)
+    try:
+        remote = external_search(user, query, consent)
+    except (ConsentNeededError, ReadError):
+        if not local:
+            raise
+        return local
+    seen = set()
+    merged = []
+    for result in local + remote:
+        food = result['food']
+        key = (result['name'].casefold(), *(food['per100'].get(k, 0)
+                                            for k in base.FIELDS))
+        if key not in seen:
+            seen.add(key)
+            merged.append(result)
+    return merged
+
+
+def external_search(user, query, consent):
     if not re.search(r'[а-яё]', query, re.I):
         # Latin already: straight to the base, no AI.
         try:
             foods = base.search(query)
         except base.BaseError:
             foods = []
-        return own + [{'name': f['name'], 'food': f} for f in foods]
+        return [{'name': f['name'], 'food': f} for f in foods]
     if not consent:
         raise ConsentNeededError
     key = f'meals:ask:{query.lower()}'
@@ -220,10 +240,10 @@ def search(user, query, consent):
         if food and all(f['food']['id'] != food['id'] for f in found):
             found.append({'name': text(item.get('ru')) or food['name'],
                           'food': food})
-    return own + found
+    return found
 
 
-def from_label(user, upload, consent):
+def from_label(user, upload, consent, scanned=''):
     """A photo of a pack: by its barcode if the base knows it, else the
     numbers of its table."""
 
@@ -232,21 +252,27 @@ def from_label(user, upload, consent):
     data = ask(user, SYSTEM_LABEL, [{'type': 'text', 'text': 'Упаковка.'},
                                     image(upload)], 600)
     code = re.sub(r'\D', '', str(data.get('barcode') or ''))
+    if catalog.gtin(scanned):
+        if catalog.gtin(code) and catalog.gtin(code) != catalog.gtin(scanned):
+            raise ReadError('На фото другой штрихкод. Проверьте упаковку.')
+        code = scanned
     if code:
         try:
-            product = base.barcode(code)
+            product = catalog.lookup(user, code)
         except base.BaseError:
             product = None
         if product:
-            return {**product, 'base': 'off'}
+            return product
     per100 = data.get('per100') or {}
     if not base.number(per100.get('kcal')):
         raise ReadError('Не нашли ни штрихкод, ни таблицу пищевой '
                         'ценности — снимите ближе.')
-    return {
+    result = {
         'id': code,
         'name': text(data.get('name')) or 'Продукт',
         'per100': {k: base.number(per100.get(k)) for k in base.FIELDS},
         'pack_grams': base.number(data.get('pack_grams')) or None,
         'base': 'label',
     }
+    catalog.note_label(user, result)
+    return result

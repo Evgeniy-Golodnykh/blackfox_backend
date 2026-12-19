@@ -87,3 +87,31 @@ class OwnFood(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class PackagedProduct(models.Model):
+    """A package is private until explicitly reviewed."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL,
+                              on_delete=models.CASCADE)
+    barcode = models.CharField(max_length=14, db_index=True)
+    name = models.CharField(max_length=120)
+    source = models.CharField(max_length=10)
+    per100 = models.JSONField()
+    pack_grams = models.FloatField(null=True, blank=True)
+    verified = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('owner', 'barcode'),
+                                    name='owner_product_code'),
+            models.UniqueConstraint(fields=('barcode',),
+                                    condition=models.Q(verified=True),
+                                    name='verified_product_code'),
+        ]
+        verbose_name = 'продукт по штрихкоду'
+        verbose_name_plural = 'продукты по штрихкоду'
+
+    def __str__(self):
+        return f'{self.name} · {self.barcode}'

@@ -1,0 +1,223 @@
+from datetime import timedelta
+from unittest import mock
+
+from django.core.cache import cache
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from course.progress import local_today
+from fatsecret.tools import merged_month, unix_date_converter
+from tgbot.cards import food_day
+from training.models import FoodDiary, Project
+from users.models import User
+
+from .models import FoodEntry, PackagedProduct
+from .tests import FakeSession, TARGETS, make, photo
+
+CODE = '4006381333931'
+SCAN = {'base': 'label', 'base_id': CODE, 'name': 'Молоко',
+        'grams': 200, 'pack_grams': 500,
+        'per100': {'kcal': 60, 'protein': 3.1, 'carbs': 5, 'fat': 3}}
+
+
+class PackageTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = make('scanner', fatsecret_token='t', fatsecret_secret='s')
+        self.today = local_today(self.user)
+        self.api = APIClient()
+        self.api.force_authenticate(self.user)
+        self.fs = FakeSession([])
+        session = mock.patch('fatsecret.tools.fatsecret.get_session',
+                             return_value=self.fs)
+        session.start()
+        self.addCleanup(session.stop)
+
+    def save(self, **changes):
+        answer = self.api.post('/api/meals/', {
+            'date': self.today.isoformat(), 'meal': 'lunch',
+            'source': 'barcode', 'items': [dict(SCAN, **changes)]},
+            format='json')
+        self.assertEqual(answer.status_code, 201, answer.data)
+        return answer.data['saved'][0]
+
+    def day(self):
+        return self.api.get('/api/fatsecret/foods_daily/', {
+            'date': self.today.isoformat()}).json()
+
+    def week(self):
+        return self.api.get('/api/fatsecret/foods_weekly/?meta=1').json()
+
+    def test_return_after_outage(self):
+        with mock.patch.object(self.fs, 'get', side_effect=OSError):
+            self.save(base='off')
+            self.api = APIClient()
+            self.api.force_authenticate(User.objects.get(pk=self.user.pk))
+            self.assertTrue(self.day()['partial'])
+            self.assertEqual(len(self.day()['food_entries']['food_entry']), 1)
+            self.assertEqual(self.week()['foods']['Молоко']['calories'], 120)
+            self.assertEqual(FoodDiary.objects.get().protein_actual, 6.2)
+            self.assertEqual(food_day(self.user, self.today)[1][0]['calories'],
+                             120)
+        self.assertFalse(self.day()['partial'])
+        self.assertEqual(self.week()['foods']['Молоко']['calories'], 120)
+        self.assertEqual(FoodDiary.objects.get().calories_actual, 120)
+
+    def test_partial_response_does_not_drop_local_food(self):
+        self.save()
+        with mock.patch.object(self.fs, 'get') as get:
+            get.return_value.json.return_value = {'error': {'code': 9}}
+            day = self.day()
+            self.assertTrue(day['partial'])
+            self.assertEqual(day['food_entries']['food_entry'][0]['bfn_id'],
+                             FoodEntry.objects.get().pk)
+
+    def test_disconnected_and_catalog(self):
+        self.user.fatsecret_token = self.user.fatsecret_secret = ''
+        self.user.save()
+        self.save()
+        self.save(grams=100)
+        self.assertEqual(PackagedProduct.objects.count(), 1)
+        self.assertEqual(self.week()['foods']['Молоко']['calories'], 180)
+        self.assertEqual(food_day(self.user, self.today)[0][0]['calories'],
+                         180)
+        cache.clear()
+        url = f'/api/meals/barcode/{CODE}/'
+        with mock.patch('meals.base.barcode', return_value=None) as external:
+            answer = self.api.get(url).json()
+            self.assertEqual(answer['per100']['protein'], 3.1)
+            self.assertEqual(answer['pack_grams'], 500)
+            external.assert_not_called()
+            self.api.force_authenticate(make('other'))
+            self.assertEqual(self.api.get(url).status_code, 404)
+            PackagedProduct.objects.update(verified=True)
+            self.assertEqual(self.api.get(url).json()['name'], 'Молоко')
+
+    def test_invalid_barcode_still_counts(self):
+        self.save(base_id='4006381333932')
+        self.assertFalse(PackagedProduct.objects.exists())
+        self.assertEqual(FoodDiary.objects.get().calories_actual, 120)
+
+    def test_month_and_failed_reload(self):
+        Project.objects.create(user=self.user, coach=make(
+            'coach', role=User.Roles.COACH),
+            start_date=self.today - timedelta(1), **TARGETS)
+        self.save()
+        day = {'date_int': str(unix_date_converter(self.today)),
+               'calories': '200'}
+        month = merged_month(self.user, self.today, {'month': {'day': day}})
+        self.assertEqual(float(month['month']['day'][0]['calories']), 320)
+        with mock.patch.object(self.fs, 'get') as get:
+            get.return_value.json.return_value = {'error': {'message': 'x'}}
+            self.assertEqual(self.api.post('/api/fooddiary/?reload=1')
+                             .status_code, 400)
+        self.assertEqual(FoodDiary.objects.get().calories_actual, 120)
+
+    def test_during_outage_keep_other_calories(self):
+        FoodDiary.objects.create(user=self.user, date=self.today,
+                                 calories_actual=700)
+        with mock.patch.object(self.fs, 'get', side_effect=OSError):
+            pk = self.save()
+            self.assertEqual(FoodDiary.objects.get().calories_actual, 820)
+            self.api.delete(f'/api/meals/{pk}/')
+            self.assertEqual(FoodDiary.objects.get().calories_actual, 700)
+        self.assertTrue(PackagedProduct.objects.exists())
+
+    def test_scans_survive_reload_and_external_deletion(self):
+        Project.objects.create(user=self.user, coach=make(
+            'coach', role=User.Roles.COACH),
+            start_date=self.today, **TARGETS)
+        self.fs.diary.append({'food_entry_id': '99', 'meal': 'Lunch',
+                              'food_entry_name': 'Рис', 'calories': '210'})
+        self.save()
+        self.save(grams=100, base='off')
+        old = self.today - timedelta(120)
+        FoodDiary.objects.create(user=self.user, date=old, calories_actual=500)
+        for _ in range(2):
+            self.assertEqual(self.api.post('/api/fooddiary/?reload=1')
+                             .status_code, 201)
+            self.assertEqual(FoodDiary.objects.get(date=self.today)
+                             .calories_actual, 390)
+            self.assertEqual(len(self.day()['food_entries']['food_entry']), 3)
+        self.fs.diary.clear()
+        self.api.post('/api/fooddiary/?reload=1')
+        self.assertEqual(FoodDiary.objects.get(date=self.today)
+                         .calories_actual, 180)
+        self.assertEqual(FoodEntry.objects.count(), 2)
+        self.assertEqual(FoodDiary.objects.get(date=old).calories_actual, 500)
+
+    def test_corrected_weight_in_grams_and_portions(self):
+        for units, expected in [(100, 250), (1, 2.5)]:
+            cache.clear()
+            serving = {'serving_id': '1', 'number_of_units': str(units),
+                       'metric_serving_unit': 'g',
+                       'metric_serving_amount': '100'}
+            food = {'servings': {'serving': serving}}
+            with mock.patch('meals.base.CONSUMER_KEY', 'test'), mock.patch(
+                    'meals.base.call', return_value={'food': food}):
+                self.save(base='fatsecret', grams=250, name='Макароны')
+            self.assertEqual(self.fs.posted[-1]['number_of_units'], expected)
+
+    def test_local_then_external(self):
+        self.save(name='Milk')
+        url = '/api/meals/search/?q=milk'
+        other = dict(SCAN, id='123', name='Milk 1%')
+        with mock.patch('meals.base.search', return_value=[other, other]):
+            rows = self.api.get(url).json()['results']
+            self.assertEqual([r['name'] for r in rows], ['Milk', 'Milk 1%'])
+
+    def test_label_votes_and_duplicate_admin(self):
+        from django.contrib import admin
+        from django.test import RequestFactory
+
+        from meals import catalog
+        for u in (self.user, make('second')):
+            self.api.force_authenticate(u)
+            catalog.note_label(u, dict(SCAN, id=CODE))
+            self.save()
+            self.save()
+            self.assertEqual(PackagedProduct.objects.filter(
+                verified=True).count(), int(u != self.user))
+        req = RequestFactory().get('/')
+        req.user = self.user
+        product = PackagedProduct.objects.get(verified=False)
+        model_admin = admin.site._registry[PackagedProduct]
+        form = model_admin.get_form(req, product)(
+            {'name': 'Молоко', 'verified': 'on'}, instance=product)
+        self.assertIn('verified', form.errors)
+
+    def test_manual_requires_three_matching_accounts(self):
+        self.save(base='off')
+        self.api.force_authenticate(make('different'))
+        self.save(name='Другой продукт')
+        self.api.force_authenticate(make('second'))
+        self.save()
+        self.assertFalse(PackagedProduct.objects.filter(verified=True))
+        self.api.force_authenticate(make('third'))
+        self.save()
+        self.assertEqual(PackagedProduct.objects.filter(verified=True).count(),
+                         1)
+
+    def test_off_requires_matching_server_data_and_plausible_macros(self):
+        for kcal, verified in [(700, False), (60, True)]:
+            values = dict(SCAN['per100'], fiber=0, sugar=0, kcal=kcal)
+            cache.set(f'meals:off:{CODE}', dict(SCAN, per100=values))
+            self.save(base='off', per100=values)
+            self.assertEqual(PackagedProduct.objects.get().verified, verified)
+
+    def test_scanned_code_survives_label_and_russian_search(self):
+        with mock.patch('meals.reading.image'), mock.patch(
+                'meals.base.barcode', return_value=None), mock.patch(
+                'meals.reading.ask', return_value=SCAN):
+            result = self.api.post('/api/meals/label/', {
+                'barcode': CODE, 'consent': '1', 'photo': photo()},
+                format='multipart').json()
+        self.assertEqual(result['id'], CODE)
+        self.save(base_id=result['id'], per100=result['per100'])
+        self.assertEqual(PackagedProduct.objects.get().source, 'label')
+        params = {'q': 'молоко', 'consent': '1'}
+        with mock.patch('meals.reading.ask', return_value={
+                'items': [{'ru': 'Молоко 2%', 'en': 'milk'}]}), mock.patch(
+                'meals.reading.matched', return_value=dict(SCAN, id='2')):
+            rows = self.api.get('/api/meals/search/', params).json()['results']
+        self.assertEqual([r['name'] for r in rows], ['Молоко', 'Молоко 2%'])
