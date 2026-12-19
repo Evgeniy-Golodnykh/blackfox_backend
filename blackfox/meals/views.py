@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from meals import base, catalog, reading, services
+from meals import base, catalog, portions, reading, services
 from meals.models import FoodEntry
 
 User = get_user_model()
@@ -40,6 +40,8 @@ class ClientView(APIView):
                             status=http.HTTP_409_CONFLICT)
         except (reading.ReadError, services.BadEntryError) as error:
             return refused(str(error))
+        except services.FatSecretError as error:
+            return refused(str(error), http.HTTP_502_BAD_GATEWAY)
         except base.BaseError:
             return refused('База продуктов сейчас не отвечает — попробуйте '
                            'чуть позже.', http.HTTP_502_BAD_GATEWAY)
@@ -130,6 +132,10 @@ class MealsView(ClientView):
 class EntryView(ClientView):
     """DELETE /api/meals/<id>/ — out of the diary (FatSecret's too)."""
 
+    def patch(self, request, pk):
+        return self.run(lambda: portions.change_local(
+            request.user, pk, request.data))
+
     def delete(self, request, pk):
         entry = FoodEntry.objects.filter(user=request.user, pk=pk).first()
         if entry is None:
@@ -144,6 +150,10 @@ class EntryView(ClientView):
 class FatSecretEntryView(ClientView):
     """DELETE /api/meals/fatsecret/<id>/?date= — a dish of the client's
     FatSecret diary, wherever it was added."""
+
+    def patch(self, request, entry_id):
+        return self.run(lambda: portions.change_remote(
+            request.user, entry_id, request.data))
 
     def delete(self, request, entry_id):
         if not self.client_only:
@@ -168,3 +178,9 @@ class OwnView(ClientView):
                 services.add_own(request.user, request.data))
 
         return self.run(job)
+
+
+class ServingView(ClientView):
+    def get(self, request, food_id, serving_id):
+        return self.run(lambda: {'unit_grams': portions.serving_size(
+            food_id, serving_id)})

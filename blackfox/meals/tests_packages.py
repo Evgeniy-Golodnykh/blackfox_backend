@@ -221,3 +221,69 @@ class PackageTests(TestCase):
                 'meals.reading.matched', return_value=dict(SCAN, id='2')):
             rows = self.api.get('/api/meals/search/', params).json()['results']
         self.assertEqual([r['name'] for r in rows], ['Молоко', 'Молоко 2%'])
+
+    def resize(self, path, grams=150):
+        return self.api.patch(f'/api/meals/{path}/', {
+            'date': self.today.isoformat(), 'grams': grams}, format='json')
+
+    def test_resize_package_updates_day_and_week(self):
+        self.save()
+        pk = FoodEntry.objects.get().pk
+        self.assertEqual(self.resize(pk).status_code, 200)
+        self.assertEqual(FoodEntry.objects.get().grams, 150)
+        self.assertEqual(FoodDiary.objects.get().calories_actual, 90)
+        self.assertEqual(self.week()['foods']['Молоко']['calories'], 90)
+        self.assertEqual(self.day()['food_entries']['food_entry'][0]['grams'],
+                         '150')
+        self.assertFalse(self.fs.posted)
+
+    def test_resize_is_private_and_validated(self):
+        self.save()
+        pk = FoodEntry.objects.get().pk
+        for bad in [0, -5, 3001, 'nan', 'inf']:
+            self.assertEqual(self.resize(pk, bad).status_code, 400)
+        self.api.force_authenticate(make('other'))
+        self.assertEqual(self.resize(pk).status_code, 400)
+        self.assertEqual(FoodEntry.objects.get().grams, 200)
+
+    def test_edit_remote_serving_in_place(self):
+        item = {'food_entry_id': '55', 'food_entry_name': 'Творог',
+                'food_id': '17', 'serving_id': '88', 'meal': 'Lunch',
+                'number_of_units': '2', 'calories': '200',
+                'protein': '10', 'fat': '4', 'carbohydrate': '31'}
+        self.fs.diary.append(item)
+        servings = [{'serving_id': '11', 'metric_serving_unit': 'g',
+                     'metric_serving_amount': '100', 'number_of_units': '100'},
+                    {'serving_id': '88', 'metric_serving_unit': 'g',
+                     'metric_serving_amount': '100', 'number_of_units': '1'}]
+
+        def edit(url, data, timeout):
+            self.assertEqual(data['method'], 'food_entry.edit')
+            self.assertEqual(data['number_of_units'], 1.5)
+            item.update(number_of_units='1.5', calories='150')
+
+        food = {'food': {'servings': {'serving': servings}}}
+        lookup = mock.patch('meals.base.call', return_value=food)
+        with lookup, mock.patch.object(
+                self.fs, 'post', side_effect=edit) as post:
+            self.assertEqual(self.api.get(
+                '/api/meals/serving/17/88/').json()['unit_grams'], 100)
+            result = self.resize('fatsecret/55')
+            self.assertEqual(result.status_code, 200, result.data)
+            post.assert_called_once()
+        self.assertEqual(FoodDiary.objects.get().calories_actual, 150)
+        self.assertEqual(len(self.fs.diary), 1)
+
+    def test_remote_grams_and_failed_confirmation(self):
+        self.fs.diary.append({
+            'food_entry_id': '24', 'food_entry_name': 'Сыр',
+            'food_entry_description': '42,5 г Сыр', 'number_of_units': '42.5',
+            'meal': 'Lunch', 'calories': '130'})
+        self.assertEqual(self.day()['food_entries']['food_entry'][0]['grams'],
+                         '42.5')
+        with mock.patch.object(self.fs, 'post') as post:
+            self.assertEqual(self.resize('fatsecret/24').status_code, 502)
+            self.assertEqual(post.call_args.kwargs['data']['number_of_units'],
+                             150)
+            self.assertEqual(self.resize('fatsecret/22').status_code, 502)
+            post.assert_called_once()

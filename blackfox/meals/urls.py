@@ -2,10 +2,12 @@ from django.urls import path
 
 from .views import (
     BarcodeView, EntryView, FatSecretEntryView, LabelView, MealsView,
-    OwnView, PhotoView, SearchView, TextView,
+    OwnView, PhotoView, SearchView, ServingView, TextView,
 )
 
 urlpatterns = [
+    path('meals/serving/<int:food_id>/<int:serving_id>/',
+         ServingView.as_view(), name='meal-serving'),
     path('meals/', MealsView.as_view(), name='meals'),
     path('meals/photo/', PhotoView.as_view(), name='meals-photo'),
     path('meals/text/', TextView.as_view(), name='meals-text'),

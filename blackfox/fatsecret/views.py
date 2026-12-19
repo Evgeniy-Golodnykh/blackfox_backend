@@ -112,7 +112,13 @@ class FoodDiaryDailyView(FatsecretDataView):
             day = requested_day(user, request)
         except ValueError:
             return Response({'detail': error_date_message}, status=400)
+        from meals.portions import known_weight
+
         entries, failed = read_day(user, day, reconcile=True)
+        for entry in entries:
+            grams = known_weight(entry)
+            if grams:
+                entry['grams'] = f'{grams:g}'
         return Response({'food_entries': {'food_entry': entries}
                          if entries else None, 'partial': failed})
 
