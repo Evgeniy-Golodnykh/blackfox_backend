@@ -161,6 +161,9 @@ def read_day(user, date, session=None, reconcile=False):
         logger.warning('Diary unavailable: %s', type(error).__name__)
         return stored_entries(user, date), True
     listed = (day or {}).get('food_entry') or []
+    if reconcile:
+        from meals.diary_catalog import remember
+        remember(user, listed)
     if reconcile and match_fatsecret(user, date, listed):
         refresh(user, date)
     return day_entries(user, date, listed), False
@@ -220,12 +223,14 @@ def fetch_days(session, date, today):
 
 
 def collect_days(user, project, days, reload):
+    from meals.diary_catalog import remember
     from meals.services import as_fatsecret, extras, match_fatsecret
     from training.calories import targets_on
 
     changes = [] if reload or project is None else list(
         project.changes.filter(status='applied'))
     result = []
+    remember(user, (food for _, _, items in days for food in items))
     for date, weight, listed in days:
         match_fatsecret(user, date, listed)
         foods = listed + [as_fatsecret(e) for e in extras(user, date)]

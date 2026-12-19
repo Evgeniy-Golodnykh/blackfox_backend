@@ -81,13 +81,13 @@ def search(query, limit=4):
         return []
     if not CONSUMER_KEY:
         return fake_search(query, limit)
-    key = f'meals:search:{query}'
+    key = f'meals:search:v2:{query}'
     found = cache.get(key)
     if found is None:
         data = call({'method': 'foods.search', 'search_expression': query,
                      'max_results': 12})
         found = listed((data.get('foods') or {}).get('food'))
-        cache.set(key, found, 7 * DAY)
+        cache.set(key, found, DAY)
     best = sorted(found, key=lambda f: score(f, query), reverse=True)
     out = []
     for food in best:
@@ -118,7 +118,7 @@ def food_by_id(food_id):
         return None
     if not CONSUMER_KEY:
         return FAKE_BY_ID.get(str(food_id))
-    key = f'meals:food:units:{food_id}'
+    key = f'meals:food:v3:{food_id}'
     food = cache.get(key)
     if food is None:
         data = call({'method': 'food.get.v2', 'food_id': food_id})
@@ -145,7 +145,7 @@ def food_by_id(food_id):
                 'serving_grams': amount,
                 'serving_units': number(serving.get('number_of_units')),
             }
-        cache.set(key, food, 30 * DAY)
+        cache.set(key, food, DAY)
     return food or None
 
 

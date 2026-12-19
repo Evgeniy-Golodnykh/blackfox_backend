@@ -140,42 +140,32 @@ def serving_count(food, grams):
 def to_fatsecret(user, entries):
     """Link each accepted dish to its FatSecret entry."""
 
-    from fatsecret.tools import BASE_URL
-
     try:
         session = fatsecret_session(user)
     except Exception:  # noqa: B902
         return
     try:
+        # All entries in this save belong to one day. A timeout can only
+        # be reconciled against an id that was absent before this batch.
+        before = fatsecret_day(session, entries[0].date) if entries else None
+        existing = {str(i.get('food_entry_id')) for i in before or []}
         for entry in entries:
             try:
-                food = base.food_by_id(entry.base_id)
-                if not food or not food.get('serving_id'):
-                    raise base.BaseError('no serving in grams')
-                answer = session.post(BASE_URL, data={
-                    'method': 'food_entry.create', 'format': 'json',
-                    'food_id': entry.base_id,
-                    'food_entry_name': entry.name,
-                    'serving_id': food['serving_id'],
-                    'number_of_units': serving_count(food, entry.grams),
-                    'meal': FATSECRET_MEAL[entry.meal],
-                    'date': epoch_day(entry.date),
-                }, timeout=15).json()
-                if answer.get('error'):
-                    raise base.BaseError(answer['error'].get('message', ''))
-                entry.fatsecret_entry_id = str(
-                    (answer.get('food_entry_id') or {}).get('value', ''))
-                entry.save(update_fields=['fatsecret_entry_id'])
+                new_id = create_remote(session, entry)
+            except base.BaseError as error:
+                logger.warning('FatSecret refused meal for %s: %s',
+                               user.pk, error)
+                continue
             except Exception as error:  # noqa: B902
-                # A slow answer may still have written it: look before
-                # keeping a copy here, or the day shows it twice.
-                found = written(session, entry)
-                if found:
-                    entry.fatsecret_entry_id = found
-                    entry.save(update_fields=['fatsecret_entry_id'])
-                    continue
-                logger.warning('FatSecret food_entry.create for %s failed: '
-                               '%s', user.pk, error)
+                logger.warning('FatSecret create unconfirmed for %s: %s',
+                               user.pk, type(error).__name__)
+                new_id = ''
+            if not new_id and before is not None:
+                new_id = written(session, entry, existing)
+            if new_id:
+                existing.add(new_id)
+                entry.fatsecret_entry_id = new_id
+                entry.save(update_fields=['fatsecret_entry_id'])
     finally:
         session.close()
 
@@ -199,21 +189,47 @@ def fatsecret_day(session, date):
     return day.get('food_entry') or []
 
 
-def written(session, entry):
-    """The FatSecret id of this dish if it got into the diary after all,
-    one no other dish of ours has claimed."""
+def create_remote(session, entry):
+    from fatsecret.tools import BASE_URL
 
+    food = base.food_by_id(entry.base_id)
+    if not food or not food.get('serving_id'):
+        raise base.BaseError('no serving in grams')
+    answer = session.post(BASE_URL, data={
+        'method': 'food_entry.create', 'format': 'json',
+        'food_id': entry.base_id,
+        'food_entry_name': entry.name,
+        'serving_id': food['serving_id'],
+        'number_of_units': serving_count(food, entry.grams),
+        'meal': FATSECRET_MEAL[entry.meal],
+        'date': epoch_day(entry.date),
+    }, timeout=15).json()
+    return created_id(answer)
+
+
+def created_id(answer):
+    if answer.get('error'):
+        raise base.BaseError(answer['error'].get('message', ''))
+    value = answer.get('food_entry_id')
+    if isinstance(value, dict):
+        value = value.get('value')
+    return str(value or '')
+
+
+def written(session, entry, existing):
     day = fatsecret_day(session, entry.date) or []
     taken = set(FoodEntry.objects.filter(
         user=entry.user, date=entry.date).exclude(
         fatsecret_entry_id='').values_list('fatsecret_entry_id', flat=True))
+    matches = []
     for item in day:
-        item_id = str(item.get('food_entry_id', ''))
-        if (item_id and item_id not in taken
+        item_id = str(item.get('food_entry_id') or '')
+        if (item_id and item_id not in taken and item_id not in existing
+                and item.get('meal') == MEAL_TITLE[entry.meal]
                 and item.get('food_entry_name') == entry.name
                 and str(item.get('food_id', entry.base_id)) == entry.base_id):
-            return item_id
-    return ''
+            matches.append(item_id)
+    return matches[0] if len(matches) == 1 else ''
 
 
 def remove_from_fatsecret(user, entry):
@@ -252,6 +268,8 @@ def delete_fatsecret_entry(user, entry_id, date):
         raise FatSecretError('FatSecret не подключён.')
     session = fatsecret_session(user)
     try:
+        from .portions import find_entry
+        find_entry(session, date, str(entry_id))
         try:
             session.post(BASE_URL, data={
                 'method': 'food_entry.delete', 'format': 'json',

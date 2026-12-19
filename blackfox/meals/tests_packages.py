@@ -287,3 +287,78 @@ class PackageTests(TestCase):
                              150)
             self.assertEqual(self.resize('fatsecret/22').status_code, 502)
             post.assert_called_once()
+
+    def test_custom_grams(self):
+        from meals.portions import known_weight, target_units
+        for line, units, grams in [
+                ('3/4 :custom:3/4 x 1 порция (30 г) Мюсли', .75, 22.5),
+                ('1 :custom:100 г Творог', 1, 100),
+                ('1 1/2 :custom:150s г Творог', 1.5, 150),
+                ('1/4 :custom:25 г Шоколад', .25, 25),
+                ('1 1/2 × 1 порция (30 г)', 1.5, 45),
+                ('1 :custom:1/0 x 1 порция (30 г)', 1, 0),
+                ('1 :custom:250 мл Напиток', 1, 0),
+                ('1 :custom:пачка Сыр 150 г', 1, 0)]:
+            entry = {'food_entry_description': line, 'number_of_units': units}
+            self.assertEqual(known_weight(entry), grams, line)
+            if grams:
+                self.assertEqual(target_units(entry, grams * 2), 2 * units)
+
+    def test_custom_resize_rechecked(self):
+        item = {'food_entry_id': '52', 'food_entry_name': 'Мюсли',
+                'food_entry_description': '3/4 :custom:3/4 x 1 порция (30 г)',
+                'number_of_units': '.75', 'meal': 'Lunch', 'calories': '105'}
+        self.fs.diary.append(item)
+        self.assertEqual(self.day()['food_entries']['food_entry'][0]['grams'],
+                         '22.5')
+
+        def update(url, data, timeout):
+            item.update(number_of_units=str(data['number_of_units']),
+                        food_entry_description='1 :custom:30 г Мюсли',
+                        calories='140')
+
+        with mock.patch.object(self.fs, 'post', side_effect=update) as post:
+            self.assertEqual(self.resize('fatsecret/52', 30).status_code, 200)
+            self.assertEqual(post.call_args.kwargs['data']['number_of_units'],
+                             1)
+        self.assertEqual(FoodDiary.objects.get().calories_actual, 140)
+
+    def test_import_reference_is_private_and_idempotent(self):
+        from meals import diary_catalog
+        from meals.models import DiaryProduct
+
+        self.fs.diary.append({
+            'food_entry_id': '23', 'food_id': '1', 'serving_id': '440',
+            'food_entry_name': 'Гречка любимая', 'number_of_units': '1',
+            'meal': 'Lunch', 'calories': '92'})
+        self.day()
+        self.day()
+        self.assertEqual(DiaryProduct.objects.count(), 1)
+        self.assertFalse(PackagedProduct.objects.exists())
+        self.assertFalse(FoodEntry.objects.exists())
+        rows = self.api.get('/api/meals/search/', {'q': 'любимая'})
+        self.assertEqual(rows.json()['results'][0]['food']['id'], '1')
+        other = make('other', fatsecret_token='t', fatsecret_secret='s')
+        self.assertEqual(diary_catalog.search(other, 'любимая'), [])
+        cache.clear()
+        self.assertEqual(diary_catalog.search(self.user, 'любимая'), [])
+
+    def test_timeout_does_not_claim_existing_external_entry(self):
+        from .tests import item
+
+        self.fs.diary.append({
+            'food_entry_id': '77', 'meal': 'Lunch', 'food_id': '1',
+            'food_entry_name': 'Гречка отварная', 'calories': '184'})
+        with mock.patch.object(self.fs, 'post', side_effect=TimeoutError()):
+            response = self.api.post('/api/meals/', {
+                'date': self.today.isoformat(), 'meal': 'lunch',
+                'items': [item('1', 200)]}, format='json')
+        self.assertEqual(response.data['saved'], [])
+        self.assertEqual(response.data['missed'], 1)
+        self.assertFalse(FoodEntry.objects.exists())
+
+    def test_unknown_external_id_never_sent_for_deletion(self):
+        response = self.api.delete(
+            f'/api/meals/fatsecret/999/?date={self.today.isoformat()}')
+        self.assertNotEqual(response.status_code, 204)
+        self.assertFalse(self.fs.posted)

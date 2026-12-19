@@ -38,17 +38,42 @@ def serving_size(food_id, serving_id):
     return sizes.get(str(serving_id), 0)
 
 
+# In custom servings the prefix is a count, not a second multiplier.
+# "1 1/2 :custom:150s г" is already 150 g. For "3/4 x 1 порция
+# (30 г)" the amount in brackets is the weight of *one* serving.
+_AMOUNT = r'(?:\d+\s+)?\d+/\d+|\d+(?:[.,]\d+)?'
+_GRAMS = r'(\d+(?:[.,]\d+)?)s?\s*(?:g|grams?|г|гр|грамм(?:а|ов)?)\b'
+_WEIGHT = re.compile(r'^' + _GRAMS, re.I)
+_PORTION = re.compile(
+    rf'^(?P<count>{_AMOUNT})\s*(?:[xх×]\s*1\s+)?'
+    r'(?:порци\w*|servings?|шт\.?|pieces?)\s*\(\s*' + _GRAMS + r'\s*\)',
+    re.I)
+
+
+def quantity(value):
+    if '/' not in value:
+        return positive(value.replace(',', '.'))
+    whole, _, fraction = value.rpartition(' ')
+    top, bottom = map(positive, fraction.split('/'))
+    return positive(whole) + top / bottom if bottom else 0
+
+
 def known_weight(item):
-    match = re.match(
-        r'^\s*(\d+(?:[.,]\d+)?)\s*(?:g|grams?|г|гр|грамм(?:а|ов)?)\b',
-        item.get('food_entry_description') or '', re.I)
-    return (positive(match[1].replace(',', '.')) if match
-            else positive(item.get('grams')))
+    description = (item.get('food_entry_description') or '')[:512]
+    body = description.partition(':custom:')[2] or description
+    body = ' '.join(body.split())
+    direct = _WEIGHT.match(body)
+    if direct:
+        return quantity(direct[1])
+    portion = _PORTION.match(body)
+    if portion:
+        return round(quantity(portion['count']) * quantity(portion[2]), 2)
+    return positive(item.get('grams'))
 
 
 def weight(data):
     grams = positive(data.get('grams'))
-    if not 1 <= grams <= 3000 or not grams.is_integer():
+    if not 1 <= grams <= 3000 or round(grams, 2) != grams:
         raise services.BadEntryError('Укажите вес от 1 до 3 000 г.')
     return grams
 
@@ -104,7 +129,9 @@ def edit(session, date, entry_id, grams):
     except Exception:  # noqa: B902 — verify even after a timeout
         pass
     updated = find_entry(session, date, entry_id)
-    if (updated.get('serving_id') != item.get('serving_id')
+    actual = known_weight(updated)
+    if ((actual and abs(actual - grams) > 0.5)
+            or updated.get('serving_id') != item.get('serving_id')
             or updated.get('food_id') != item.get('food_id')
             or abs(positive(updated.get('number_of_units')) - units) > 0.0005):
         raise services.FatSecretError(

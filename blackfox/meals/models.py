@@ -115,3 +115,19 @@ class PackagedProduct(models.Model):
 
     def __str__(self):
         return f'{self.name} · {self.barcode}'
+
+
+class DiaryProduct(models.Model):
+    """Private FatSecret references, separate from reviewed GTINs."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL,
+                              on_delete=models.CASCADE)
+    food_id = models.CharField(max_length=32)
+    serving_id = models.CharField(max_length=32)
+    first_seen = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('owner', 'food_id', 'serving_id'),
+                                    name='owner_fs_product_serving'),
+        ]

@@ -10,7 +10,7 @@ import re
 
 from django.core.cache import cache
 
-from meals import base, catalog
+from meals import base, catalog, diary_catalog
 
 MAX_BYTES = 15 * 1024 * 1024
 MAX_ITEMS = 8
@@ -198,7 +198,8 @@ def search(user, query, consent):
     own = [{'name': f.name, 'food': own_food(f)}
            for f in OwnFood.objects.filter(user=user)[:300]
            if query.lower() in f.name.lower()][:3]
-    local = own + catalog.search(user, query)
+    local = (own + catalog.search(user, query)
+             + diary_catalog.search(user, query))
     try:
         remote = external_search(user, query, consent)
     except (ConsentNeededError, ReadError):
@@ -206,11 +207,16 @@ def search(user, query, consent):
             raise
         return local
     seen = set()
+    external_ids = set()
     merged = []
     for result in local + remote:
         food = result['food']
         key = (result['name'].casefold(), *(food['per100'].get(k, 0)
                                             for k in base.FIELDS))
+        if not food.get('own') and not food.get('base'):
+            if food['id'] in external_ids:
+                continue
+            external_ids.add(food['id'])
         if key not in seen:
             seen.add(key)
             merged.append(result)
