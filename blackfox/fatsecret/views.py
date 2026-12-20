@@ -116,7 +116,7 @@ class FoodDiaryDailyView(FatsecretDataView):
 
         entries, failed = read_day(user, day, reconcile=True)
         for entry in entries:
-            grams = known_weight(entry)
+            grams = known_weight(entry, user)
             if grams:
                 entry['grams'] = f'{grams:g}'
         return Response({'food_entries': {'food_entry': entries}

@@ -299,6 +299,26 @@ class PackageTests(TestCase):
             self.assertEqual(serving_size('98301', '2'), 30)
             self.assertEqual(serving_size('98301', '3'), 0)
 
+    def test_existing_single_serving_checks_total(self):
+        from meals import diary_catalog, portions
+        single = dict(food_id='174', serving_id='26', number_of_units='1',
+                      food_entry_description='1 порция, 53 г',
+                      calories='170', fat='8', protein='11',
+                      carbohydrate='7.5')
+        diary_catalog.remember(self.user, [single])
+        item = dict(single, number_of_units='2', calories='340', fat='16',
+                    protein='22', carbohydrate='15', food_entry_id='8',
+                    food_entry_description='2 порции (106 г)', meal='Lunch')
+        self.fs.diary.append(item)
+        self.assertEqual(self.day()['food_entries']['food_entry'][0]['grams'],
+                         '106')
+        self.assertEqual(portions.target_units(item, 53, self.user), 1)
+        for change in [dict(serving_id='27'), dict(food_id='175'),
+                       dict(fat='32')]:
+            self.assertEqual(portions.known_weight(
+                dict(item, **change), self.user), 212)
+        self.assertEqual(portions.known_weight(item, make('other')), 212)
+
     def test_separate_portion_count(self):
         from meals.portions import known_weight, target_units
         item = {'food_entry_id': '54', 'food_entry_name': 'Marshick',

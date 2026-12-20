@@ -135,7 +135,39 @@ def _measure_weight(body, units):
     return 0
 
 
-def known_weight(item):
+def reference_key(user, item):
+    from .diary_catalog import identifier
+
+    food = identifier(item.get('food_id'))
+    serving = identifier(item.get('serving_id'))
+    if user and food and serving:
+        return f'meals:unit:{user.pk}:{food}:{serving}'
+    return None
+
+
+def nutrients(item):
+    return tuple(positive(item.get(k)) for k in
+                 ('calories', 'protein', 'fat', 'carbohydrate'))
+
+
+def known_weight(item, user=None):
+    grams = _entry_weight(item)
+    units = positive(item.get('number_of_units'))
+    if not user or units <= 1 or not grams or item.get('grams'):
+        return grams
+    # A custom portion can contain the combined mass. Only undo a
+    # duplicate multiplier with a matching single serving in this diary.
+    key = reference_key(user, item)
+    ref = cache.get(key) if key else None
+    if ref and abs(grams / units - ref[0] * units) < .005:
+        if all(abs(actual - single * units) <= tol
+               for actual, single, tol in zip(
+                   nutrients(item), ref[1], (1, .1, .1, .1))):
+            return round(ref[0] * units, 2)
+    return grams
+
+
+def _entry_weight(item):
     return positive(item.get('grams')) or described_weight(
         item.get('food_entry_description'), item.get('food_entry_name'),
         positive(item.get('number_of_units')))
@@ -173,9 +205,9 @@ def find_entry(session, date, entry_id):
     raise services.FatSecretError('Обновите дневник и проверьте запись.')
 
 
-def target_units(item, grams):
+def target_units(item, grams, user=None):
     units = positive(item.get('number_of_units'))
-    old = known_weight(item)
+    old = known_weight(item, user)
     size = (old / units if old and units else
             serving_size(item.get('food_id'), item.get('serving_id')))
     if not units or not size:
@@ -186,11 +218,11 @@ def target_units(item, grams):
     return result
 
 
-def edit(session, date, entry_id, grams):
+def edit(session, date, entry_id, grams, user):
     from fatsecret.tools import BASE_URL
 
     item = find_entry(session, date, entry_id)
-    units = target_units(item, grams)
+    units = target_units(item, grams, user)
     try:
         session.post(BASE_URL, data={
             'method': 'food_entry.edit', 'format': 'json',
@@ -199,7 +231,7 @@ def edit(session, date, entry_id, grams):
     except Exception:  # noqa: B902 — verify even after a timeout
         pass
     updated = find_entry(session, date, entry_id)
-    actual = known_weight(updated)
+    actual = known_weight(updated, user)
     if ((actual and abs(actual - grams) > 0.5)
             or updated.get('serving_id') != item.get('serving_id')
             or updated.get('food_id') != item.get('food_id')
@@ -215,7 +247,7 @@ def change_remote(user, entry_id, data):
     date = services.check_date(user, data.get('date'))
     grams = weight(data)
     with closing(services.fatsecret_session(user)) as session:
-        updated = edit(session, date, entry_id, grams)
+        updated = edit(session, date, entry_id, grams, user)
     values = {field: base.number(updated[key])
               for key, field in diary.FIELDS.items() if key in updated}
     FoodEntry.objects.filter(user=user, date=date,

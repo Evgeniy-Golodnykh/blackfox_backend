@@ -18,6 +18,8 @@ def identifier(value):
 
 
 def remember(user, items):
+    from . import portions
+
     refs, names = {}, {}
     for item in items:
         food = identifier(item.get('food_id'))
@@ -26,6 +28,11 @@ def remember(user, items):
             continue
         refs[food, serving] = DiaryProduct(
             owner=user, food_id=food, serving_id=serving)
+        if portions.positive(item.get('number_of_units')) == 1:
+            grams = portions.known_weight(item)
+            values = portions.nutrients(item)
+            if grams and values[0] and any(values[1:]):
+                names[portions.reference_key(user, item)] = (grams, values)
         name = item.get('food_entry_name')
         if name:
             names[f'meals:fsname:{user.pk}:{food}'] = str(name)[:120]
