@@ -299,25 +299,23 @@ class PackageTests(TestCase):
             self.assertEqual(serving_size('98301', '2'), 30)
             self.assertEqual(serving_size('98301', '3'), 0)
 
-    def test_existing_single_serving_checks_total(self):
-        from meals import diary_catalog, portions
-        single = dict(food_id='174', serving_id='26', number_of_units='1',
-                      food_entry_description='1 порция, 53 г',
-                      calories='170', fat='8', protein='11',
-                      carbohydrate='7.5')
-        diary_catalog.remember(self.user, [single])
-        item = dict(single, number_of_units='2', calories='340', fat='16',
-                    protein='22', carbohydrate='15', food_entry_id='8',
-                    food_entry_description='2 порции (106 г)', meal='Lunch')
+    def test_combined_portion_resize(self):
+        item = dict(food_entry_id='74', food_entry_name='Брауни',
+                    food_entry_description='2 x 1 порция (106 г) Брауни',
+                    number_of_units='2', meal='Breakfast', calories='340')
         self.fs.diary.append(item)
         self.assertEqual(self.day()['food_entries']['food_entry'][0]['grams'],
                          '106')
-        self.assertEqual(portions.target_units(item, 53, self.user), 1)
-        for change in [dict(serving_id='27'), dict(food_id='175'),
-                       dict(fat='32')]:
-            self.assertEqual(portions.known_weight(
-                dict(item, **change), self.user), 212)
-        self.assertEqual(portions.known_weight(item, make('other')), 212)
+
+        def update(url, data, timeout):
+            self.assertEqual(data['number_of_units'], 1)
+            item.update(number_of_units='1', calories='170',
+                        food_entry_description='1 порция, 53 г Брауни')
+
+        with mock.patch.object(self.fs, 'post', side_effect=update):
+            self.assertEqual(self.resize('fatsecret/74', 53).status_code, 200)
+        self.assertEqual(self.day()['food_entries']['food_entry'][0]['grams'],
+                         '53')
 
     def test_separate_portion_count(self):
         from meals.portions import known_weight, target_units
@@ -340,7 +338,10 @@ class PackageTests(TestCase):
                 ('2 :custom:2 порции (по 53 г)', 2, 106),
                 ('2 порции (53 г каждая)', 2, 106),
                 ('2 порции (53 г/порция)', 2, 106),
-                ('2 :custom:2s x 1 порция (53 г)', 2, 106),
+                ('2 :custom:2s x 1 порция (106 г)', 2, 106),
+                ('2 x 1 порция (106 г)', 2, 106),
+                ('2 × 1 порция (53 г на порцию)', 2, 106),
+                ('2 порции (53 г)', 2, 106),
                 ('2 порции (106 г всего)', 2, 0),
                 ('2 порции (по 53 мл)', 2, 0),
                 ('3 порции (10 г на порцию)', 3, 30),
