@@ -299,6 +299,43 @@ class PackageTests(TestCase):
             self.assertEqual(serving_size('98301', '2'), 30)
             self.assertEqual(serving_size('98301', '3'), 0)
 
+    def test_general_serving_weights(self):
+        from meals.portions import known_weight, target_units
+        for line, count, grams in [
+                ('1 ч. л. (5 г)', 1, 5),
+                ('2 :custom:ломтик (15 г)', 2, 30),
+                ('1/2 :custom:чайная ложка, 5 г', .5, 2.5),
+                ('½ × 1 столовая ложка, 14 г', .5, 7),
+                ('2 ломтика (15 г)', 2, 30),
+                ('1½ x 1 тонкий слайс (20 г)', 1.5, 30),
+                ('1 wedge (25 g)', 1, 25),
+                ('0,03 кг', 1, 30),
+                ('5 1/2 г', 1, 5.5),
+                ('1 ч. л. (5 мл)', 1, 0),
+                ('2 ломтика', 2, 0),
+                ('1 штука (30-40 г)', 1, 0),
+                ('1 порция', 1, 0)]:
+            name = 'Продукт (200 г)'
+            item = {'food_entry_description': line + ' ' + name,
+                    'food_entry_name': name, 'number_of_units': count}
+            self.assertEqual(known_weight(item), grams, line)
+            if grams:
+                self.assertEqual(target_units(item, grams * 2), 2 * count)
+
+    def test_exact_serving_description(self):
+        from meals.portions import serving_size
+        rows = [{'serving_id': '11', 'number_of_units': '1',
+                 'metric_serving_unit': 'g', 'metric_serving_amount': '100'},
+                {'serving_id': '12', 'number_of_units': '2',
+                 'serving_description': '2 ломтика (15 г)'},
+                {'serving_id': '13', 'number_of_units': '1',
+                 'serving_description': '1 tsp (5 ml)'}]
+        food = {'food': {'servings': {'serving': rows}}}
+        with mock.patch('meals.base.call', return_value=food):
+            self.assertEqual(serving_size('96', '12'), 15)
+            self.assertEqual(serving_size('96', '13'), 0)
+            self.assertEqual(serving_size('96', '14'), 0)
+
     def test_custom_grams(self):
         from meals.portions import known_weight, target_units
         for line, units, grams in [
