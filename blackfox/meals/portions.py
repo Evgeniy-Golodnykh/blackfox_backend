@@ -23,7 +23,7 @@ def serving_size(food_id, serving_id):
     """Use only the actual serving, never the default or nearest 100 g."""
     if not (positive(food_id) and positive(serving_id)):
         return 0
-    key = f'meals:grams:v3:{food_id}'
+    key = f'meals:grams:v4:{food_id}'
     sizes = cache.get(key)
     if sizes is None:
         raw = base.call({'method': 'food.get.v2', 'food_id': food_id})
@@ -61,6 +61,9 @@ _PORTION = re.compile(
     _COUNT + rf'(?:{_TIMES}1\s+)?'
     r"[^\W\d_][^\d(),:;]{0,59}?"
     r'(?:\(\s*([^()]+)\s*\)(?=\s|$)|,\s*(.+))', re.I)
+_PER_UNIT = re.compile(
+    r'\s+(?:на (?:одну |1 )?(?:порцию|штуку)|per (?:serving|piece)|each)$',
+    re.I)
 _FRACTIONS = re.compile(r'[¼½¾⅐-⅞]')
 
 
@@ -106,7 +109,11 @@ def described_weight(description, name=''):
         return direct
     portion = _PORTION.match(body)
     if portion:
-        single = parse_mass(portion[2] or portion[3], prefix=bool(portion[3]))
+        # Only accept explicit per-unit qualifiers inside parentheses.
+        if portion[2]:
+            single = parse_mass(_PER_UNIT.sub('', portion[2].strip()))
+        else:
+            single = parse_mass(portion[3], prefix=True)
         return round(quantity(portion['count']) * single, 2)
     multiple = _MULTIPLE.fullmatch(body)
     if multiple:

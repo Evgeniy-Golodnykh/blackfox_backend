@@ -302,6 +302,11 @@ class PackageTests(TestCase):
     def test_general_serving_weights(self):
         from meals.portions import known_weight, target_units
         for line, count, grams in [
+                ('3 порции (10 г на порцию)', 3, 30),
+                ('3 :custom:3 порции (10 г на порцию)', 3, 30),
+                ('2.5 servings (10 g per serving)', 2.5, 25),
+                ('3 порции (10 мл на порцию)', 3, 0),
+                ('3 порции (30 г всего)', 3, 0),
                 ('1 ч. л. (5 г)', 1, 5),
                 ('2 :custom:ломтик (15 г)', 2, 30),
                 ('1/2 :custom:чайная ложка, 5 г', .5, 2.5),
@@ -365,6 +370,26 @@ class PackageTests(TestCase):
             self.assertEqual(known_weight(entry), grams, line)
             if grams:
                 self.assertEqual(target_units(entry, grams * 2), 2 * units)
+
+    def test_per_serving_resize(self):
+        item = {'food_entry_id': '53', 'food_entry_name': 'Сыр Российский',
+                'food_entry_description': '3 порции (10 г на порцию)',
+                'number_of_units': '3', 'meal': 'Lunch', 'calories': '108'}
+        self.fs.diary.append(item)
+        self.assertEqual(self.day()['food_entries']['food_entry'][0]['grams'],
+                         '30')
+
+        def update(url, data, timeout):
+            self.assertEqual(data['number_of_units'], 3.5)
+            item.update(number_of_units='3.5', calories='126',
+                        food_entry_description='3,5 порции (10 г на порцию)')
+
+        with mock.patch.object(self.fs, 'post', side_effect=update) as post:
+            self.assertEqual(self.resize('fatsecret/53', 35).status_code, 200)
+            post.assert_called_once()
+        self.assertEqual(self.day()['food_entries']['food_entry'][0]['grams'],
+                         '35')
+        self.assertEqual(FoodDiary.objects.get().calories_actual, 126)
 
     def test_custom_resize_rechecked(self):
         item = {'food_entry_id': '52', 'food_entry_name': 'Мюсли',
