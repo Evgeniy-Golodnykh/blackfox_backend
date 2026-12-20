@@ -23,7 +23,7 @@ def serving_size(food_id, serving_id):
     """Use only the actual serving, never the default or nearest 100 g."""
     if not (positive(food_id) and positive(serving_id)):
         return 0
-    key = f'meals:grams:v4:{food_id}'
+    key = f'meals:grams:v5:{food_id}'
     sizes = cache.get(key)
     if sizes is None:
         raw = base.call({'method': 'food.get.v2', 'food_id': food_id})
@@ -39,7 +39,8 @@ def serving_size(food_id, serving_id):
             grams = parse_mass(amount + ' ' + unit)
             if not grams:
                 # Only use the description of this exact serving.
-                grams = described_weight(serving.get('serving_description'))
+                grams = described_weight(
+                    serving.get('serving_description'), units=units)
             if grams:
                 sizes[str(serving.get('serving_id'))] = grams / units
         cache.set(key, sizes, 86400 if sizes else 300)
@@ -53,7 +54,7 @@ _AMOUNT = r'(?:\d+\s+)?\d+/\d+|\d+(?:[.,]\d+)?'
 _MASS = re.compile(
     rf'(?P<value>{_AMOUNT})s?\s*'
     r'(?P<unit>kg|кг|mg|мг|g|grams?|г|гр|грамм(?:а|ов)?)\.?', re.I)
-_COUNT = rf'^(?P<count>{_AMOUNT})\s*'
+_COUNT = rf'^(?P<count>{_AMOUNT})s?\s*'
 _TIMES = r'[xх×]\s*'
 _MULTIPLE = re.compile(_COUNT + _TIMES + r'(.+)', re.I)
 # Match the structure, not a dictionary of spoon/slice/package names.
@@ -62,7 +63,8 @@ _PORTION = re.compile(
     r"[^\W\d_][^\d(),:;]{0,59}?"
     r'(?:\(\s*([^()]+)\s*\)(?=\s|$)|,\s*(.+))', re.I)
 _PER_UNIT = re.compile(
-    r'\s+(?:на (?:одну |1 )?(?:порцию|штуку)|per (?:serving|piece)|each)$',
+    r'^по\s+|(?:\s+(?:на (?:одну |1 )?(?:порцию|штуку)|кажд(?:ая|ый|ое)|'
+    r'per (?:serving|piece)|each)|\s*/\s*(?:порци[яю]|шт\.?|serving))$',
     re.I)
 _FRACTIONS = re.compile(r'[¼½¾⅐-⅞]')
 
@@ -90,7 +92,7 @@ def parse_mass(text, *, prefix=False):
     return quantity(match['value']) * scale.get(match['unit'].lower(), 1)
 
 
-def described_weight(description, name=''):
+def described_weight(description, name='', units=0):
     body = normalize((description or '')[:512])
     prefix, custom, detail = body.partition(':custom:')
     if custom:
@@ -104,17 +106,28 @@ def described_weight(description, name=''):
         return 0
     if name and body.casefold().endswith(' ' + name.casefold()):
         body = body[:-len(name)].rstrip()
+    return _measure_weight(body, units)
+
+
+def _measure_weight(body, units):
     direct = parse_mass(body, prefix=True)
     if direct:
         return direct
     portion = _PORTION.match(body)
+    # A bare measure can have its count in a separate field.
+    # Never multiply an explicit count or a total in grams a second time.
+    if not portion and units and body[:1].isalpha():
+        portion = _PORTION.fullmatch('1 ' + body)
+        count = units
+    elif portion:
+        count = quantity(portion['count'])
     if portion:
         # Only accept explicit per-unit qualifiers inside parentheses.
         if portion[2]:
             single = parse_mass(_PER_UNIT.sub('', portion[2].strip()))
         else:
             single = parse_mass(portion[3], prefix=True)
-        return round(quantity(portion['count']) * single, 2)
+        return round(count * single, 2)
     multiple = _MULTIPLE.fullmatch(body)
     if multiple:
         single = parse_mass(multiple[2], prefix=True)
@@ -124,7 +137,8 @@ def described_weight(description, name=''):
 
 def known_weight(item):
     return positive(item.get('grams')) or described_weight(
-        item.get('food_entry_description'), item.get('food_entry_name'))
+        item.get('food_entry_description'), item.get('food_entry_name'),
+        positive(item.get('number_of_units')))
 
 
 def weight(data):

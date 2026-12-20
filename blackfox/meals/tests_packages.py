@@ -299,9 +299,30 @@ class PackageTests(TestCase):
             self.assertEqual(serving_size('98301', '2'), 30)
             self.assertEqual(serving_size('98301', '3'), 0)
 
+    def test_separate_portion_count(self):
+        from meals.portions import known_weight, target_units
+        item = {'food_entry_id': '54', 'food_entry_name': 'Marshick',
+                'food_entry_description': 'порция (53 г)',
+                'number_of_units': '2', 'meal': 'Breakfast', 'calories': '340'}
+        self.fs.diary.append(item)
+        self.assertEqual(self.day()['food_entries']['food_entry'][0]['grams'],
+                         '106')
+        self.assertEqual(target_units(item, 53), 1)
+        for desc, grams in [('2 порции (53 г)', 106), ('106 г', 106),
+                            ('порция (53 мл)', 0), ('Marshick (53 г)', 0)]:
+            self.assertEqual(known_weight(dict(
+                item, food_entry_description=desc,
+                food_entry_name='Marshick (53 г)')), grams)
+
     def test_general_serving_weights(self):
         from meals.portions import known_weight, target_units
         for line, count, grams in [
+                ('2 :custom:2 порции (по 53 г)', 2, 106),
+                ('2 порции (53 г каждая)', 2, 106),
+                ('2 порции (53 г/порция)', 2, 106),
+                ('2 :custom:2s x 1 порция (53 г)', 2, 106),
+                ('2 порции (106 г всего)', 2, 0),
+                ('2 порции (по 53 мл)', 2, 0),
                 ('3 порции (10 г на порцию)', 3, 30),
                 ('3 :custom:3 порции (10 г на порцию)', 3, 30),
                 ('2.5 servings (10 g per serving)', 2.5, 25),
@@ -333,6 +354,8 @@ class PackageTests(TestCase):
                  'metric_serving_unit': 'g', 'metric_serving_amount': '100'},
                 {'serving_id': '12', 'number_of_units': '2',
                  'serving_description': '2 ломтика (15 г)'},
+                {'serving_id': '15', 'number_of_units': '1',
+                 'serving_description': 'порция (53 г)'},
                 {'serving_id': '13', 'number_of_units': '1',
                  'serving_description': '1 tsp (5 ml)'}]
         food = {'food': {'servings': {'serving': rows}}}
@@ -340,6 +363,7 @@ class PackageTests(TestCase):
             self.assertEqual(serving_size('96', '12'), 15)
             self.assertEqual(serving_size('96', '13'), 0)
             self.assertEqual(serving_size('96', '14'), 0)
+            self.assertEqual(serving_size('96', '15'), 53)
 
     def test_custom_grams(self):
         from meals.portions import known_weight, target_units
