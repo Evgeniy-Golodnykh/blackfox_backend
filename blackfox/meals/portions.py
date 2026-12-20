@@ -22,7 +22,7 @@ def serving_size(food_id, serving_id):
     """Use only the actual serving, never the default or nearest 100 g."""
     if not (positive(food_id) and positive(serving_id)):
         return 0
-    key = f'meals:grams:{food_id}'
+    key = f'meals:grams:v2:{food_id}'
     sizes = cache.get(key)
     if sizes is None:
         raw = base.call({'method': 'food.get.v2', 'food_id': food_id})
@@ -31,7 +31,8 @@ def serving_size(food_id, serving_id):
         sizes = {}
         for serving in base.listed(servings):
             units = positive(serving.get('number_of_units'))
-            if units and serving.get('metric_serving_unit') == 'g':
+            unit = str(serving.get('metric_serving_unit')).strip()
+            if units and _GRAM_UNIT.fullmatch(unit):
                 grams = positive(serving.get('metric_serving_amount'))
                 sizes[str(serving.get('serving_id'))] = grams / units
         cache.set(key, sizes, 86400)
@@ -42,12 +43,17 @@ def serving_size(food_id, serving_id):
 # "1 1/2 :custom:150s г" is already 150 g. For "3/4 x 1 порция
 # (30 г)" the amount in brackets is the weight of *one* serving.
 _AMOUNT = r'(?:\d+\s+)?\d+/\d+|\d+(?:[.,]\d+)?'
-_GRAMS = r'(\d+(?:[.,]\d+)?)s?\s*(?:g|grams?|г|гр|грамм(?:а|ов)?)\b'
+_GRAM_UNIT = re.compile(r'(?:g|grams?|г|гр|грамм(?:а|ов)?)\.?', re.I)
+_GRAMS = rf'(?P<grams>\d+(?:[.,]\d+)?)s?\s*{_GRAM_UNIT.pattern}(?!\w)'
 _WEIGHT = re.compile(r'^' + _GRAMS, re.I)
+_COUNT = rf'^(?P<count>{_AMOUNT})\s*'
+_TIMES = r'[xх×]\s*'
+_MULTIPLE = re.compile(_COUNT + _TIMES + _GRAMS, re.I)
 _PORTION = re.compile(
-    rf'^(?P<count>{_AMOUNT})\s*(?:[xх×]\s*1\s+)?'
-    r'(?:порци\w*|servings?|шт\.?|pieces?)\s*\(\s*' + _GRAMS + r'\s*\)',
-    re.I)
+    _COUNT + rf'(?:{_TIMES}1\s+)?'
+    r'(?:порци\w*|servings?|шт\.?|штук\w*|pieces?|батончик\w*|bars?|'
+    r'упаковк\w*|пачк\w*|брикет\w*|порц\.?|пакетик\w*)'
+    r'\s*(?:(?P<bracket>\()|,)\s*' + _GRAMS + r'(?(bracket)\s*\))', re.I)
 
 
 def quantity(value):
@@ -64,10 +70,11 @@ def known_weight(item):
     body = ' '.join(body.split())
     direct = _WEIGHT.match(body)
     if direct:
-        return quantity(direct[1])
-    portion = _PORTION.match(body)
+        return quantity(direct['grams'])
+    portion = _MULTIPLE.match(body) or _PORTION.match(body)
     if portion:
-        return round(quantity(portion['count']) * quantity(portion[2]), 2)
+        count = quantity(portion['count'])
+        return round(count * quantity(portion['grams']), 2)
     return positive(item.get('grams'))
 
 

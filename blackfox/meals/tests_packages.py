@@ -288,15 +288,40 @@ class PackageTests(TestCase):
             self.assertEqual(self.resize('fatsecret/22').status_code, 502)
             post.assert_called_once()
 
+    def test_localized_serving(self):
+        from meals.portions import serving_size
+        rows = [{'serving_id': str(i), 'metric_serving_unit': unit,
+                 'metric_serving_amount': '60', 'number_of_units': '2'}
+                for i, unit in enumerate([' Г ', 'гр.', 'ml'], 1)]
+        food = {'food': {'servings': {'serving': rows}}}
+        with mock.patch('meals.base.call', return_value=food):
+            self.assertEqual(serving_size('98301', '1'), 30)
+            self.assertEqual(serving_size('98301', '2'), 30)
+            self.assertEqual(serving_size('98301', '3'), 0)
+
     def test_custom_grams(self):
         from meals.portions import known_weight, target_units
         for line, units, grams in [
+                ('1 порция, 53 г', 1, 53),
+                ('1 :custom:1 порция, 53 г Marshick Брауни', 1, 53),
+                ('1 порция (30 г) Marshick Protein Marshmallow', 1, 30),
+                ('3/4 x 1 порция, 30 г', .75, 22.5),
+                ('1/2 :custom:1/2 x 1 порция, 53 г Брауни', .5, 26.5),
+                ('1 порция, 53 мл', 1, 0),
+                ('1 порция (53 г', 1, 0),
                 ('3/4 :custom:3/4 x 1 порция (30 г) Мюсли', .75, 22.5),
                 ('1 :custom:100 г Творог', 1, 100),
                 ('1 1/2 :custom:150s г Творог', 1.5, 150),
                 ('1/4 :custom:25 г Шоколад', .25, 25),
                 ('1 1/2 × 1 порция (30 г)', 1.5, 45),
                 ('1 :custom:1/0 x 1 порция (30 г)', 1, 0),
+                ('1/2 :custom:1/2 x 1 батончик (50 г) SOJ Marshick',
+                 .5, 25),
+                ('1 :custom:1 упаковка (42,5 гр.) Брауни', 1, 42.5),
+                ('1/2 :custom:1/2 × 50 г Брауни', .5, 25),
+                ('2 x 1 штука (35 г) Брауни', 2, 70),
+                ('1 батончик Marshick 100 г', 1, 0),
+                ('1/2 x 1 упаковка (50 мл)', .5, 0),
                 ('1 :custom:250 мл Напиток', 1, 0),
                 ('1 :custom:пачка Сыр 150 г', 1, 0)]:
             entry = {'food_entry_description': line, 'number_of_units': units}
