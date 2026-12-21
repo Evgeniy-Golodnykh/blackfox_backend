@@ -301,9 +301,12 @@ def agreement_lines(user, today):
         'created_at'))
     if not rows:
         return []
+    from course.progress import zone_of
+
+    zone = zone_of(user)
     lines = ['Договорённости с клиентом:']
     for row in rows:
-        start = day(row.created_at.date())
+        start = day(row.created_at.astimezone(zone).date())
         if row.until >= today:
             lines.append(f'- идёт, с {start} до {day(row.until)}: '
                          f'{row.text}')

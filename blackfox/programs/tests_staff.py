@@ -348,6 +348,35 @@ class PhotoClearDeleteTests(APITestCase):
         self.assertEqual(list(self.program.days.values_list('day',
                                                             flat=True)), [2])
 
+    def test_keep_staff_history(self):
+        from programs.models import ProgramAuthor, WorkoutComment
+
+        author = user_with('author', User.Roles.COACH)
+        ProgramAuthor.objects.create(program=self.program, user=author)
+        day = self.program.days.first()
+
+        def refused():
+            response = self.client.delete(
+                self.url + 'delete/',
+                {'title': self.program.title},
+                format='json',
+            )
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(self.program.days.count(), 3)
+
+        for user in (self.boss, author):
+            ProgramEnrollment.objects.create(
+                program=self.program, user=user, started_on=START)
+            log = WorkoutLog.objects.create(user=user, day=day, done_on=START)
+            refused()
+            log.refresh_from_db()
+            log.delete()
+        note = WorkoutComment.objects.create(
+            day=day, author=author, text='Вопрос'
+        )
+        refused()
+        note.refresh_from_db()
+
     def test_delete_only_without_participants(self):
         url = f'{self.url}delete/'
         self.assertEqual(self.client.delete(url, {'title': 'другое'},

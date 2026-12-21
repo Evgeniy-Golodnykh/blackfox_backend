@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.permissions import IsAdminOrCoach
 from aicoach import assist, coach, context, programs, providers
 from aicoach.models import AiMemory, AiMessage
 from aicoach.providers import ProviderError
@@ -157,7 +158,7 @@ class AssistView(APIView):
         if program is None or day is None:
             return Response({'detail': 'Только для персональной программы.'},
                             status=status.HTTP_400_BAD_REQUEST)
-        return Response(assist.history(program, day))
+        return Response(assist.history(program, day, request.user))
 
     def post(self, request, slug):
         program, day = self.program(slug), self.day_of(request.data.get('day'))
@@ -168,9 +169,34 @@ class AssistView(APIView):
             return unavailable()
         kind = 'week' if request.data.get('kind') == 'week' else 'day'
         text = str(request.data.get('text') or '').strip()
+        if request.data.get('kind') == 'load':
+            kind = 'load'
+            try:
+                text = assist.review_input(
+                    program, day, request.data.get('days'), request.user
+                )
+            except ValueError:
+                return Response(
+                    {
+                        'detail': (
+                            'Проверьте даты и объём программы. Для анализа '
+                            'выберите до 28 дней и 20 000 символов.'
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        if kind == 'day' and len(text) > 20000:
+            return Response(
+                {'detail': 'До 20 000 символов за раз.'}, status=400
+            )
         if kind == 'day' and not text:
-            return Response({'detail': empty_program_message},
-                            status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {'detail': empty_program_message},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return self._answer(request, program, day, text, kind)
+
+    def _answer(self, request, program, day, text, kind):
         try:
             found = assist.ask(request.user, program, day,
                                str(request.data.get('title') or ''), text,
@@ -282,14 +308,113 @@ class ProgramFormatView(APIView):
             return Response({'detail': long_program_message},
                             status=status.HTTP_400_BAD_REQUEST)
         try:
-            formatted = programs.format_part(request.user, program, text)
+            formatted, tips = programs.format_part(request.user, program, text)
         except programs.LimitError:
             return Response({'detail': program_limit_message},
                             status=status.HTTP_429_TOO_MANY_REQUESTS)
         except ProviderError:
             return Response({'detail': busy_message},
                             status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        return Response({'text': formatted})
+        return Response({'text': formatted, 'suggestions': tips})
+
+
+class FirstWeekLoadView(APIView):
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    def post(self, request):
+        from datetime import date
+        from coaching.access import can_view
+        from django.contrib.auth import get_user_model
+
+        try:
+            start = date.fromisoformat(str(request.data.get('start')))
+            client_id = int(request.data.get('client_id'))
+            if not 1900 <= start.year <= 9900:
+                raise ValueError
+        except (TypeError, ValueError):
+            return Response(
+                {'detail': 'Проверьте дату и клиента.'}, status=400
+            )
+        client = get_object_or_404(get_user_model(), pk=client_id)
+        if not can_view(request.user, client):
+            return Response(
+                {'detail': 'Недоступна история клиента.'}, status=403
+            )
+        first = request.data.get('day', 1)
+        if type(first) is not int or not 1 <= first <= 7:
+            return Response({'detail': 'Проверьте день старта.'}, status=400)
+        start += timedelta(days=first - 1)
+        if 'days' not in request.data:
+            return Response(
+                assist.timeline(
+                    None, first, request.user, client=client, anchor=start
+                )
+            )
+        if not providers.name():
+            return unavailable()
+        return self._review(request, first, client, start)
+
+    def _review(self, request, first, client, start):
+        try:
+            content = assist.review_input(
+                None,
+                first,
+                request.data['days'],
+                request.user,
+                client=client,
+                anchor=start,
+            )
+            result = assist.ask(
+                request.user, None, first, '', content, 'load'
+            )
+        except ValueError:
+            return Response(
+                {'detail': 'Проверьте даты и объём недели.'}, status=400
+            )
+        except programs.LimitError:
+            return Response({'detail': program_limit_message}, status=429)
+        except ProviderError:
+            result = None
+        return (
+            Response(result)
+            if result
+            else Response({'detail': busy_message}, status=503)
+        )
+
+
+class FirstWeekFormatView(APIView):
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    def post(self, request):
+        from datetime import date
+
+        text = request.data.get('text')
+        try:
+            start = date.fromisoformat(str(request.data.get('start')))
+        except ValueError:
+            return Response({'detail': 'Укажите дату старта.'}, status=400)
+        if (
+            not isinstance(text, str)
+            or not text.strip()
+            or len(text) > programs.LIMIT
+        ):
+            return Response(
+                {'detail': 'Нужен текст до 6000 символов.'}, status=400
+            )
+        if not providers.name() or request.user.role not in (
+            'admin',
+            'coach',
+        ):
+            return unavailable()
+        try:
+            formatted, tips = programs.format_part(
+                request.user, None, text, start=start
+            )
+        except programs.LimitError:
+            return Response({'detail': program_limit_message}, status=429)
+        except ProviderError:
+            return Response({'detail': busy_message}, status=503)
+        return Response({'text': formatted, 'suggestions': tips})
 
 
 class DayEffortView(APIView):

@@ -91,5 +91,6 @@ class ClientErrorView(APIView):
         data = serializer.validated_data
         if not any(noise in data['message'] for noise in IGNORED):
             key = f'app|{data["message"][:120]}|{top_of(data.get("stack"))}'
-            alert(key, text_of(data, request.user))
+            # Group repeated reports per account to keep other clients visible.
+            alert(f'{key}|{request.user.pk}', text_of(data, request.user))
         return Response(status=status.HTTP_204_NO_CONTENT)

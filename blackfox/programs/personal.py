@@ -178,10 +178,13 @@ def detail(personal, request, today):
                        else day_date(enrollment, last_open_day(
                            personal, enrollment, today))),
         'days': [{
+            'id': d.pk, 'base': d.base, 'easy': d.easy, 'hard': d.hard,
+            'minutes': d.minutes,
             'day': d.day,
             'date': day_date(enrollment, d.day),
             'title': d.title,
             'state': day_state(d.day, enrollment, today),
+            'effort': d.effort,
             'log': ({'done_on': logs[d.pk].done_on,
                      'result': logs[d.pk].result,
                      'feel': logs[d.pk].feel,
@@ -261,6 +264,30 @@ class PersonalProgramsView(APIView):
                                           client=client).exists():
             return Response({'email': [exists_message]},
                             status=status.HTTP_400_BAD_REQUEST)
+        week = None
+        if getattr(self, 'with_week', False):
+            from programs.admin_api import ImportDaySerializer
+
+            days = request.data.get('first_week')
+            if not isinstance(days, list) or not 1 <= len(days) <= 7:
+                return Response(
+                    {'detail': 'Добавьте от 1 до 7 занятий.'}, status=400
+                )
+            week = ImportDaySerializer(data=days, many=True)
+            week.is_valid(raise_exception=True)
+            numbers = {d['day'] for d in week.validated_data}
+            if (
+                len(numbers) != len(days)
+                or not numbers <= set(range(1, 8))
+                or any(
+                    not d.get('base') or not d.get('title')
+                    for d in week.validated_data
+                )
+            ):
+                return Response(
+                    {'detail': 'Проверьте дни и описания занятий.'},
+                    status=400,
+                )
         with transaction.atomic():
             program = TrainingProgram.objects.create(
                 slug=f'p-{secrets.token_hex(5)}', title=title,
@@ -273,6 +300,8 @@ class PersonalProgramsView(APIView):
             personal = PersonalProgram.objects.create(
                 program=program, client=client, coach=request.user,
                 opens=opens)
+            if week is not None:
+                week.save(program=program)
         transaction.on_commit(lambda: send_in_background(
             client,
             f'🏋️ {name_of(request.user)} составляет для вас персональную '
@@ -281,6 +310,11 @@ class PersonalProgramsView(APIView):
             ('Открыть программу', path_of(program))))
         return Response(detail(personal, request, today),
                         status=status.HTTP_201_CREATED)
+
+
+class FirstWeekView(PersonalProgramsView):
+    http_method_names = ['post', 'options']
+    with_week = True
 
 
 class PersonalProgramView(APIView):
@@ -299,6 +333,26 @@ class PersonalProgramView(APIView):
         personal = self.get_personal(request, slug)
         return Response(detail(personal, request, local_today(request.user)))
 
+    @transaction.atomic
+    def delete(self, request, slug):
+        personal = get_object_or_404(
+            led_by(request.user).select_for_update(), program__slug=slug)
+        program = personal.program
+        if (personal.status != 'closed'
+                or request.data.get('title') != program.title):
+            return Response({'detail': 'Закройте доступ и подтвердите '
+                                       'название программы.'}, status=409)
+        days = list(program.days.select_for_update())
+        if (WorkoutLog.objects.filter(day__in=days).exists()
+                or WorkoutComment.objects.filter(day__in=days).exists()
+                or ProgramEnrollment.objects.filter(program=program)
+                .exclude(user=personal.client).exists()):
+            return Response({'detail': 'У программы есть история или другие '
+                                       'участники. Оставьте доступ закрытым.'},
+                            status=409)
+        program.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     def patch(self, request, slug):
         personal = self.get_personal(request, slug)
         today = local_today(request.user)
@@ -313,9 +367,25 @@ class PersonalProgramView(APIView):
             if title:
                 program.title = title
                 program.save(update_fields=['title'])
+            if (
+                start is not None
+                and start != enrollment_for(personal).started_on
+                and WorkoutLog.objects.filter(day__program=program).exists()
+            ):
+                transaction.set_rollback(True)
+                return Response(
+                    {
+                        'detail': (
+                            'Есть результаты. Перенесите только будущие '
+                            'занятия.'
+                        )
+                    },
+                    status=409,
+                )
             if start is not None:
                 ProgramEnrollment.objects.filter(
-                    user=personal.client, program=program,
+                    user=personal.client,
+                    program=program,
                 ).update(started_on=start)
             if 'opens' in data:
                 personal.opens = data['opens']
@@ -364,6 +434,84 @@ def patch_errors(data, today):
     if 'title' in data and not title:
         errors['title'] = ['Напишите название программы.']
     return errors, start, title
+
+
+class CalendarView(APIView):
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    @transaction.atomic
+    def post(self, request, slug):
+        from programs.exercises import MAX_DAY
+
+        plan = get_object_or_404(led_by(request.user).select_for_update(),
+                                 program__slug=slug)
+        enrollment = enrollment_for(plan)
+        if request.data.get('start') != enrollment.started_on.isoformat():
+            return Response(
+                {'detail': 'Старт изменился. Обновите календарь.'},
+                status=409,
+            )
+        rows = {d.day: d for d in plan.program.days.select_for_update()}
+        action = request.data.get('action')
+        days = request.data.get('days')
+        if (action not in ('publish', 'move') or not isinstance(days, list)
+                or not 1 <= len(days) <= MAX_DAY
+                or any(not isinstance(d, dict) or type(d.get('day')) is not int
+                       or not 1 <= d['day'] <= MAX_DAY for d in days)):
+            return Response({'detail': 'Проверьте выбранные дни.'}, status=400)
+        targets = {d['day'] for d in days}
+        moving = set()
+        if action == 'move':
+            for d in days:
+                source = d.get('source')
+                if (
+                    type(source) is not int
+                    or source not in rows
+                    or rows[source].pk != d.get('id')
+                    or source in moving
+                ):
+                    return Response(
+                        {'detail': 'План изменился. Обновите календарь.'},
+                        status=409,
+                    )
+                moving.add(source)
+            if WorkoutLog.objects.filter(
+                day_id__in=[rows[n].pk for n in moving]
+            ).exists():
+                return Response(
+                    {'detail': 'Выполненные занятия нельзя переносить.'},
+                    status=409,
+                )
+        if len(targets) != len(days) or targets & (set(rows) - moving):
+            return Response(
+                {'detail': 'Дата занята. Выберите другую дату.'}, status=409
+            )
+        return self._apply(request, plan, days, moving, rows)
+
+    def _apply(self, request, plan, days, moving, rows):
+        from programs.admin_api import ImportDaySerializer
+        from programs.exercises import MAX_DAY
+
+        if moving:
+            ProgramDay.objects.filter(
+                pk__in=[rows[n].pk for n in moving]
+            ).update(day=F('day') + 2 * MAX_DAY)
+            for d in days:
+                row = rows[d['source']]
+                row.day = d['day']
+                row.save(update_fields=['day'])
+        else:
+            serializer = ImportDaySerializer(data=days, many=True)
+            serializer.is_valid(raise_exception=True)
+            if any(
+                not d.get('base') or not d.get('title')
+                for d in serializer.validated_data
+            ):
+                return Response(
+                    {'detail': 'Нужны название и задание.'}, status=400
+                )
+            serializer.save(program=plan.program)
+        return Response(detail(plan, request, local_today(request.user)))
 
 
 class ShiftPersonalView(APIView):

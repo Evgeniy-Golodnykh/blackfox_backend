@@ -1,19 +1,40 @@
 from django.urls import path
 
 from programs.admin_api import (
-    AdminAccessView, AdminAuthorsView, AdminClientDiaryView,
-    AdminClientsView, AdminDayView, AdminDaysView, AdminDeleteProgramView,
-    AdminImportView, AdminPhotoView, AdminProgramsView, AdminProgramView,
-    CandidatesView, ReviewView, StaffParticipantsView, StaffProgramsView,
+    AdminAccessView,
+    AdminAuthorsView,
+    AdminClientDiaryView,
+    AdminClientsView,
+    AdminDayView,
+    AdminDaysView,
+    AdminDeleteProgramView,
+    AdminImportView,
+    AdminPhotoView,
+    AdminProgramsView,
+    AdminProgramView,
+    CandidatesView,
+    ReviewView,
+    StaffParticipantsView,
+    StaffProgramsView,
 )
-from programs.exercises import CopyDayView, ExercisesView, ExerciseView
+from programs.exercises import (
+    CopyDayView,
+    ExercisesView,
+    ExerciseView,
+    RecognizeView,
+)
 from programs.load import LoadView, LoadWeekView, ProgramInsightsView
 from programs.history import HistoryView
 from programs.maxes import LiftMaxesView, LiftMaxView
 from programs.own import OwnWorkoutsView, OwnWorkoutView
 from programs.tables import table_view
+from programs.templates_api import RemoveTemplateView, TemplatesView
 from programs.personal import (
-    PersonalProgramsView, PersonalProgramView, ShiftPersonalView,
+    CalendarView,
+    FirstWeekView,
+    PersonalProgramsView,
+    PersonalProgramView,
+    ShiftPersonalView,
     WorkoutCommentsView,
 )
 from programs.views import (
@@ -54,10 +75,12 @@ urlpatterns = [
          name='staff-programs'),
     path('staff/participants/', StaffParticipantsView.as_view(),
          name='staff-participants'),
+    path('coach/personal/first-week/', FirstWeekView.as_view()),
     path('coach/personal/', PersonalProgramsView.as_view(),
          name='personal-programs'),
     path('coach/personal/<slug:slug>/', PersonalProgramView.as_view(),
          name='personal-program'),
+    path('coach/personal/<slug:slug>/calendar/', CalendarView.as_view()),
     path('coach/personal/<slug:slug>/shift/', ShiftPersonalView.as_view(),
          name='personal-program-shift'),
     path('programs/<slug:slug>/days/<int:day>/comments/',
@@ -69,6 +92,9 @@ urlpatterns = [
          name='training-load-week'),
     path('admin/programs/<slug:slug>/insights/',
          ProgramInsightsView.as_view(), name='admin-program-insights'),
+    path('coach/exercises/recognize/', RecognizeView.as_view()),
+    path('coach/templates/', TemplatesView.as_view()),
+    path('coach/templates/<int:pk>/', RemoveTemplateView.as_view()),
     path('coach/exercises/', ExercisesView.as_view(), name='exercises'),
     path('coach/exercises/<int:pk>/', ExerciseView.as_view(),
          name='exercise'),

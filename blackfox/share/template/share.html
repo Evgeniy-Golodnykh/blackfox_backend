@@ -403,6 +403,13 @@
       <div class="wd" style="margin:6px 0 0">${d.days.map((x) => `<div class="k" style="width:auto;flex:1;font-size:9px">${x.wd}</div>`).join('')}</div>`, true],
 
     // Неделя программы: что за тренировки и какие сделаны.
+    26: ['dark', 'insta', (d) => `
+      <div class="t">Мои тренировки</div>
+      <div class="pill" style="margin-top:10px">${esc(d.range)} · Выполнено ${d.count}</div>
+      <div class="plan">${d.rows.map(r => `<div class="r">
+        <div class="d">${esc(r.day)}</div><span style="min-width:0;overflow-wrap:anywhere">${esc(r.titles.join(' · '))}</span>
+        <b style="color:${G}">×${r.titles.length}</b></div>`).join('')}</div>`],
+
     16: ['dark', 'insta', (d) => `
       <div class="t">${esc(d.program)}</div>
       <div class="pill" style="margin-top:10px">Неделя ${d.week}${d.weeks ? ` из ${d.weeks}` : ''} · ${d.done}/${d.rows.length}</div>

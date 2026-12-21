@@ -26,7 +26,10 @@ class Inline:
         self.target, self.args = target, args
 
     def start(self):
-        self.target(*self.args)
+        # Inline shares the test transaction, unlike a real worker thread.
+        with mock.patch('api.alerts.close_old_connections') as cleanup:
+            self.target(*self.args)
+            cleanup.assert_called_once_with()
 
 
 @override_settings(TELEGRAM_BOT_TOKEN='t', TELEGRAM_NOTIFY_CHAT_ID='777')
@@ -69,6 +72,22 @@ class AlertTests(APITestCase):
         self.assertIn('tests_alerts.py', text)
         self.assertIn(f'id {request.user.pk}, user', text)
         self.assertNotIn('anna@example.com', text)
+
+    def test_report_names(self, send):
+        for name in ('one', 'two'):
+            user = make_user(
+                name, User.Roles.USER, first_name='Анна', last_name='Петрова'
+            )
+            self.client.force_authenticate(user)
+            for _ in range(2):
+                self.client.post(
+                    '/api/client-errors/',
+                    {'message': 'setPhotoOptions failed'},
+                )
+            text = send.call_args.args[1]
+            self.assertIn(f'Анна Петрова · id {user.pk}, user', text)
+            self.assertNotIn(user.email, text)
+        self.assertEqual(send.call_count, 2)
 
     def test_app_report(self, send):
         response = self.client.post('/api/client-errors/', {

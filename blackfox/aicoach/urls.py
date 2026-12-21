@@ -3,10 +3,12 @@ from django.urls import path
 from aicoach.views import (
     AssistView, BlackView, DayEffortView, FeedbackView, FoodHintView,
     HandoffView, MemoryFactView, MemoryView, MessagesView, PlanView,
-    ProgramFormatView, SummaryView,
+    FirstWeekLoadView, FirstWeekFormatView, ProgramFormatView, SummaryView,
 )
 
 urlpatterns = [
+    path('coach/personal/first-week/load/', FirstWeekLoadView.as_view()),
+    path('coach/personal/first-week/format/', FirstWeekFormatView.as_view()),
     path('ai/', BlackView.as_view(), name='ai'),
     path('admin/programs/<slug:slug>/import/format/',
          ProgramFormatView.as_view(), name='admin-program-format'),

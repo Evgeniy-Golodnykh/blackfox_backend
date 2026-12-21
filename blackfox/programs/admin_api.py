@@ -394,8 +394,9 @@ class AdminDaysView(APIView):
     def delete(self, request, slug):
         program = get_object_or_404(TrainingProgram, slug=slug)
         days = program.days.all()
-        kept = days.filter(logs__isnull=False).distinct().count()
-        deleted, _ = days.filter(logs__isnull=True).delete()
+        safe = days.filter(logs__isnull=True, comments__isnull=True)
+        kept = days.count() - safe.count()
+        deleted, _ = safe.delete()
         return Response({'deleted': deleted, 'kept': kept})
 
     def post(self, request, slug):
@@ -414,8 +415,10 @@ class AdminDeleteProgramView(APIView):
 
     permission_classes = (IsAuthenticated, IsAdmin)
 
+    @transaction.atomic
     def delete(self, request, slug):
-        program = get_object_or_404(TrainingProgram, slug=slug)
+        program = get_object_or_404(
+            TrainingProgram.objects.select_for_update(), slug=slug)
         if not ProgramInfo.objects.filter(program=program).exists():
             return Response({'detail': 'Эта программа встроена в приложение '
                                        '— её можно только закрыть.'},
@@ -424,6 +427,22 @@ class AdminDeleteProgramView(APIView):
             return Response({'detail': 'В программе есть участники — '
                                        'закройте её для новых клиентов.'},
                             status=status.HTTP_409_CONFLICT)
+        # Authors and admins are omitted from clients_of but can log workouts.
+        # Lock parents before checking history so a concurrent save cannot
+        # be collected by the cascading delete.
+        days = list(program.days.select_for_update().order_by('pk')
+                    .values_list('pk', flat=True))
+        if (
+            WorkoutLog.objects.filter(day_id__in=days).exists()
+            or program.days.filter(comments__isnull=False).exists()
+        ):
+            return Response(
+                {
+                    'detail': 'В программе есть результаты или сообщения. '
+                    'Закройте доступ вместо удаления.'
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
         typed = str(request.data.get('title') or '').strip().lower()
         if typed != program.title.strip().lower():
             return Response({'title': ['Введите название программы.']},
@@ -488,16 +507,46 @@ class AdminDayView(APIView):
     def get(self, request, slug, day):
         return Response(DaySerializer(self.row(slug, day)).data)
 
+    @transaction.atomic
     def put(self, request, slug, day):
-        row = self.row(slug, day)
-        serializer = DaySerializer(row, data=request.data, partial=True,
-                                   context={'program': row.program})
+        row = get_object_or_404(
+            ProgramDay.objects.select_for_update(),
+            program__slug=slug,
+            day=day,
+        )
+        if row.logs.exists():
+            return Response(
+                {'detail': 'Есть результаты. Создайте новое занятие.'},
+                status=409,
+            )
+        serializer = DaySerializer(
+            row,
+            data=request.data,
+            partial=True,
+            context={'program': row.program},
+        )
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
 
+    @transaction.atomic
     def delete(self, request, slug, day):
-        self.row(slug, day).delete()
+        row = get_object_or_404(
+            ProgramDay.objects.select_for_update(),
+            program__slug=slug,
+            day=day,
+        )
+        if row.logs.exists() or row.comments.exists():
+            return Response(
+                {
+                    'detail': (
+                        'Нельзя удалить занятие с результатами или '
+                        'сообщениями.'
+                    )
+                },
+                status=409,
+            )
+        row.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -532,9 +581,29 @@ class AdminImportView(APIView):
         created = updated = 0
         with transaction.atomic():
             deleted = 0
+            affected = program.days.select_for_update()
+            if request.data.get('replace') is not True:
+                affected = affected.filter(day__in=days)
+            ids = list(affected.values_list('pk', flat=True))
+            protected = ProgramDay.objects.filter(pk__in=ids)
+            if (
+                protected.filter(logs__isnull=False).exists()
+                or protected.filter(comments__isnull=False).exists()
+            ):
+                return Response(
+                    {
+                        'detail': 'Импорт затрагивает результаты '
+                        'или переписку. '
+                        'Добавьте только новые дни.'
+                    },
+                    status=409,
+                )
             if request.data.get('replace') is True:
-                deleted, _ = (ProgramDay.objects.filter(program=program)
-                              .exclude(day__in=days).delete())
+                deleted, _ = (
+                    ProgramDay.objects.filter(program=program)
+                    .exclude(day__in=days)
+                    .delete()
+                )
             for row in serializer.validated_data:
                 values = {k: row.get(k, '') for k in
                           ('title', 'base', 'easy', 'hard')}

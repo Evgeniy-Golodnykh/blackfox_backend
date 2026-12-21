@@ -583,3 +583,23 @@ class LiftMax(models.Model):
 
     def __str__(self):
         return f'{self.user} · {self.name} · {self.weight} × {self.reps}'
+
+
+class WorkoutTemplate(models.Model):
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE
+    )
+    title = models.CharField(max_length=120)
+    kind = models.CharField(
+        max_length=8, choices=[('day', 'День'), ('block', 'Блок')]
+    )
+    body = models.TextField(max_length=60000)
+
+    class Meta:
+        ordering = ['-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['owner', 'kind', 'title'],
+                name='unique_coach_workout_template',
+            )
+        ]

@@ -46,6 +46,43 @@ class LibraryTests(APITestCase):
                                   base='• Бег 5 км')
         self.client.force_authenticate(self.fox)
 
+    def test_shared_catalog_and_fox(self):
+        from unittest.mock import patch
+        items = self.client.get(URL + '?catalog=1').json()
+        self.assertEqual(len(items), len({r['key'] for r in items}))
+        self.assertEqual(len(items), len({r['id'] for r in items}))
+        self.assertIn(
+            'ПСШС',
+            next(r for r in items if r['key'] == 'back-squat')['aliases'],
+        )
+        self.assertFalse(self.client.get(URL).json())
+        endpoint = URL + 'recognize/'
+        with (
+            patch('aicoach.providers.name', return_value='fake'),
+            patch(
+                'aicoach.coach.complete',
+                return_value=(
+                    '{"matches":[["back-squat","bad","https://bad"'
+                    ']]}'
+                ),
+            ),
+        ):
+            result = self.client.post(
+                endpoint, {'names': ['бэк сквот']}, format='json'
+            )
+            self.assertEqual(result.json(), {'matches': [['back-squat']]})
+        self.client.force_authenticate(make('other_client'))
+        self.assertEqual(
+            self.client.post(
+                endpoint, {'names': ['x']}, format='json'
+            ).status_code,
+            403,
+        )
+
+    def test_no_prefix_match(self):
+        text = '• Тяга гантели 5×5\n• Тяга 3×4\n\nhttps://youtu.be/other'
+        self.assertEqual(attach_video(text, 'Тяга', SQUAT), text)
+
     def test_add_counts_and_links_the_days(self):
         response = self.client.post(URL, {'name': 'Присед', 'video': SQUAT},
                                     format='json')

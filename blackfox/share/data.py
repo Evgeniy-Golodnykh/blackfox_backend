@@ -28,7 +28,9 @@ from django.db.models import Max, Sum
 
 from activity.models import ActivityDay
 from programs.access import current_day, day_date, day_number, origin
-from programs.models import ProgramDay, ProgramEnrollment, WorkoutLog
+from programs.models import (
+    OwnWorkout, ProgramDay, ProgramEnrollment, WorkoutLog,
+)
 from tgbot.cards import energy_of
 from tgbot.digest import (
     MONTHS, burned_on, day_month, days_word, diary_by_date, has_food, in_norm,
@@ -42,7 +44,7 @@ GROUPS = {1: 'day', 2: 'day', 3: 'day', 11: 'day', 12: 'day',
           8: 'program', 9: 'program', 10: 'program', 16: 'program',
           17: 'program', 18: 'program', 19: 'streak', 20: 'streak',
           21: 'photos', 22: 'photos', 23: 'recap', 24: 'recap',
-          25: 'medal'}
+          25: 'medal', 26: 'training'}
 # The app's medals (src/features/stats/medals/art.ts); the app counts what
 # is earned, the picture only draws the medal it is asked for.
 MEDAL_ID = re.compile(
@@ -543,6 +545,14 @@ def period_of(params):
     return weeks
 
 
+def weekly_picture(user, params, today, group):
+    day = parse_date(params.get('date')) or today
+    monday = day - timedelta(days=day.weekday())
+    if group == 'training':
+        return training_week(user, monday, today)
+    return week_data(user, monday)
+
+
 def build(user, variant, params, today):
     """The template's data for this person, or None (nothing to show).
     Raises ValueError for parameters that make no sense."""
@@ -553,14 +563,12 @@ def build(user, variant, params, today):
     if group == 'day':
         day = parse_date(params.get('date')) or today
         data = day_data(user, day, variant)
-    elif group == 'week':
-        monday = parse_date(params.get('date')) or today
-        monday -= timedelta(days=monday.weekday())
-        data = week_data(user, monday)
+    elif group in ('week', 'training'):
+        data = weekly_picture(user, params, today, group)
     elif group == 'weight':
         data = weight_data(user, period_of(params), today)
     elif group == 'streak':
-        data = streak_data(user, parse_date(params.get('date')) or today)
+        data = streak_data(user, parse_date(params.get('date')), today)
     elif group == 'photos':
         data = photos_data(user, params)
     elif group == 'recap':
@@ -661,14 +669,23 @@ def photo_options(user):
 
 
 def current_streak(user, today):
-    """(days, last day): the streak ending today, else yesterday (today
-    may not be logged yet)."""
+    # As on the home screen, today's diary is still provisional.
+    last = today - timedelta(days=1)
+    return completed_streak(user, last), last
 
-    streak = norm_streak(user, today)
-    if streak:
-        return streak, today
-    yesterday = today - timedelta(days=1)
-    return norm_streak(user, yesterday), yesterday
+
+def completed_streak(user, last):
+    from training.models import FoodDiary
+
+    rows = FoodDiary.objects.filter(user=user, date__lte=last)
+    count = 0
+    for entry in rows.order_by('-date').iterator():
+        if (entry.date != last - timedelta(days=count)
+                or not (entry.calories_target or entry.protein_target)
+                or not has_food(entry) or not in_norm(entry)):
+            break
+        count += 1
+    return count
 
 
 def streak_range(first, last):
@@ -677,11 +694,11 @@ def streak_range(first, last):
     return f'{day_month(first)} – {day_month(last)}'
 
 
-def streak_data(user, day):
-    """The streak ending on `day` (or the day before), or None if under
-    two days."""
-
-    streak, last = current_streak(user, day)
+def streak_data(user, day, today):
+    # The evening bot links to an explicit date including today.
+    # The ordinary share picker still defaults to completed days only.
+    last = day if day and day <= today else today - timedelta(days=1)
+    streak = completed_streak(user, last)
     if streak < 2:
         return None
     first = last - timedelta(days=streak - 1)
@@ -722,6 +739,42 @@ def program_option(enrollment, today, logs):
     return {'program': program.slug, 'label': program.title, 'days': days}
 
 
+def completed_sessions(user, start, end):
+    span = (start, end)
+    logs = WorkoutLog.objects.filter(user=user, done_on__range=span)
+    own = OwnWorkout.objects.filter(user=user, done=True, done_on__range=span)
+    return logs, own
+
+
+def training_week(user, start, today):
+    if start > today:
+        return None
+    logs, own = completed_sessions(user, start,
+                                   min(start + timedelta(days=6), today))
+    by_day = {}
+    for day, title in logs.order_by('pk').values_list('done_on', 'day__title'):
+        by_day.setdefault(day, []).append(title or 'Тренировка')
+    for session in own.order_by('pk'):
+        title = session.title.strip() or session.get_kind_display()
+        by_day.setdefault(session.done_on, []).append(title)
+    if not by_day:
+        return None
+    labels = ('Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс')
+    rows = [{'day': labels[d.weekday()], 'titles': by_day[d]}
+            for d in sorted(by_day)]
+    return {'range': week_range(start), 'rows': rows,
+            'count': sum(map(len, by_day.values()))}
+
+
+def training_choices(user, today):
+    start = today - timedelta(days=today.weekday() + 7 * 11)
+    dates = {d for qs in completed_sessions(user, start, today)
+             for d in qs.values_list('done_on', flat=True)}
+    weeks = {d - timedelta(days=d.weekday()) for d in dates}
+    return [{'date': d.isoformat(), 'label': week_range(d)}
+            for d in sorted(weeks, reverse=True)]
+
+
 def options(user, today):
     """What the person can make a picture of, newest first — the choices
     on the app's share screen."""
@@ -751,7 +804,7 @@ def options(user, today):
                 if current_day(e, today) >= 1]
     streak, last = current_streak(user, today)
     return {'days': days, 'weeks': weeks, 'weight': weight,
-            'programs': programs,
+            'programs': programs, 'training': training_choices(user, today),
             'streak': ({'days': streak, 'date': last.isoformat(),
                         'label': f'{streak} {days_word(streak)}'}
                        if streak >= 2 else None),

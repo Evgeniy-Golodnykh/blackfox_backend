@@ -68,6 +68,77 @@ class PersonalCase(APITestCase):
 
 
 class PersonalProgramTests(PersonalCase):
+    def test_calendar(self):
+        slug = self.create()['slug']
+        self.write_days(slug, 1, 3, 5)
+        rows = {
+            d.day: d for d in ProgramDay.objects.filter(program__slug=slug)
+        }
+        WorkoutLog.objects.create(user=self.anna, done_on=START, day=rows[1])
+
+        def post(days, action='move'):
+            return self.client.post(
+                f'{URL}{slug}/calendar/',
+                {'start': START.isoformat(), 'action': action, 'days': days},
+                format='json',
+            )
+
+        def move(n, to):
+            return {'source': n, 'day': to, 'id': rows[n].pk}
+
+        admin = f'/api/admin/programs/{slug}/'
+        self.assertEqual(
+            self.client.delete(admin + 'days/1/').status_code, 409
+        )
+        self.assertEqual(
+            self.client.post(
+                admin + 'import/',
+                {
+                    'days': [{'day': 4, 'title': 'Бег', 'base': '5 мин'}],
+                    'replace': True,
+                },
+                format='json',
+            ).status_code,
+            409,
+        )
+        self.assertEqual(post([move(1, 2)]).status_code, 409)
+        self.assertEqual(post([move(3, 5)]).status_code, 409)
+        self.assertEqual(post([move(3, 5), move(5, 7)]).status_code, 200)
+        self.assertEqual(post([move(5, 6)]).status_code, 409)
+        day = {'day': 8, 'title': 'Тяга', 'base': '3×5'}
+        self.assertEqual(
+            post([day, dict(day, day=1)], 'publish').status_code, 409
+        )
+        self.assertEqual(post([day], 'publish').status_code, 200)
+        self.assertEqual(post([day], 'publish').status_code, 409)
+        self.assertEqual(ProgramDay.objects.get(pk=rows[1].pk).day, 1)
+        self.as_(self.wolf)
+        self.assertEqual(post([day], 'publish').status_code, 404)
+
+    def test_assign_first_week(self):
+        self.as_(self.fox)
+        from coaching.models import CoachClient
+
+        day = {'day': 1, 'title': 'Сила', 'base': 'Присед'}
+
+        def assign(days):
+            return self.client.post(URL + 'first-week/', {
+                'client_id': self.anna.pk, 'starts_on': START.isoformat(),
+                'first_week': days}, format='json')
+
+        self.assertEqual(assign([day]).status_code, 400)
+        CoachClient.objects.create(coach=self.fox, client=self.anna)
+        for invalid in (
+            [],
+            [day, day],
+            [dict(day, day=8)],
+            [dict(day, base='')],
+        ):
+            self.assertEqual(assign(invalid).status_code, 400)
+        result = assign([day, dict(day, day=7)])
+        self.assertEqual(result.status_code, 201, result.content)
+        self.assertEqual(set(self.states(result.json()['slug'])), {1, 7})
+
     """A coach writes a program for one client: open at once, no paying,
     not in the shop; they talk under each workout."""
 
@@ -125,6 +196,33 @@ class PersonalProgramTests(PersonalCase):
                          {1: 'open', 3: 'open', 5: 'open', 8: 'later'})
         day = self.client.get(f'/api/programs/{slug}/days/5/').json()
         self.assertTrue(day['single'])
+
+    def test_delete_closed_personal_program(self):
+        slug = self.create()['slug']
+        url = f'{URL}{slug}/'
+        self.write_days(slug, 1)
+        payload = {'title': 'Сила'}
+        self.assertEqual(self.client.delete(url, payload,
+                                            format='json').status_code, 409)
+        self.client.patch(url, {'status': 'closed'}, format='json')
+        self.as_(self.wolf)
+        self.assertEqual(self.client.delete(url, payload,
+                                            format='json').status_code, 404)
+        self.as_(self.fox)
+        self.assertEqual(self.client.delete(url, payload,
+                                            format='json').status_code, 204)
+        self.assertFalse(PersonalProgram.objects.exists())
+
+    def test_keep_personal_history(self):
+        slug = self.create()['slug']
+        url = f'{URL}{slug}/'
+        self.write_days(slug, 1)
+        day = ProgramDay.objects.get(program__slug=slug)
+        WorkoutLog.objects.create(user=self.anna, day=day, done_on=START)
+        self.client.patch(url, {'status': 'closed'}, format='json')
+        res = self.client.delete(url, {'title': 'Сила'}, format='json')
+        self.assertEqual(res.status_code, 409)
+        self.assertTrue(WorkoutLog.objects.filter(day=day).exists())
 
     def test_pause_and_close(self):
         slug = self.create(opens='week')['slug']
@@ -336,3 +434,65 @@ class AssistTests(PersonalCase):
         # Another coach's client: no.
         self.as_(self.wolf)
         self.assertEqual(self.client.get(f'{url}?day=3').status_code, 403)
+
+    def test_unified_history(self):
+        from coaching.models import CoachClient
+        from programs.models import OwnWorkout, TrainingProgram
+        from aicoach.assist import review_input
+        import json
+
+        slug = self.create()['slug']
+        self.write_days(slug, 1)
+        program = TrainingProgram.objects.get(slug=slug)
+        other = TrainingProgram.objects.create(
+            title='HYROX', slug='otherdemo'
+        )
+        d = ProgramDay.objects.create(
+            program=other, day=1, title='Сани', base='private'
+        )
+        on = START - timedelta(days=27)
+        WorkoutLog.objects.create(
+            user=self.anna, day=d, done_on=on, effort=8
+        )
+        WorkoutLog.objects.create(
+            user=self.anna, day=program.days.get(), done_on=START
+        )
+        for when, done in [
+            (on, True),
+            (START, False),
+            (on - timedelta(days=1), True),
+            (START + timedelta(days=1), True),
+        ]:
+            OwnWorkout.objects.create(
+                user=self.anna,
+                done_on=when,
+                done=done,
+                title='Бег',
+                result='5 км',
+                note='private',
+            )
+        url = f'/api/admin/programs/{slug}/assist/?day=2'
+        CoachClient.objects.filter(client=self.anna).delete()
+        self.assertEqual(len(self.client.get(url).json()['days']), 1)
+        CoachClient.objects.create(client=self.anna, coach=self.fox)
+        rows = self.client.get(url).json()['days']
+        self.assertEqual(
+            [r['source'] for r in rows], ['subscription', 'own', 'personal']
+        )
+        data = review_input(
+            program, 2, [{'day': 2, 'base': 'Присед'}], self.fox
+        )
+        self.assertNotIn('private', data)
+        self.assertEqual(len(json.loads(data)['existing']), 3)
+        self.assertEqual(
+            json.loads(data)['completed_by_week_oldest_first'], [2, 0, 0, 1]
+        )
+        self.assertEqual(json.loads(data)['completed_total'], 3)
+        url = '/api/coach/personal/first-week/load/'
+        args = {
+            'start': str(START + timedelta(days=1)),
+            'client_id': self.anna.pk,
+        }
+        self.assertEqual(len(self.client.post(url, args).json()['days']), 3)
+        self.as_(self.wolf)
+        self.assertEqual(self.client.post(url, args).status_code, 403)

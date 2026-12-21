@@ -4,7 +4,7 @@ as an error) or a crash in someone's app, with the page and what led to it.
 The same error at most once in 10 minutes (the repeats are counted and
 named in the next one), sent in the background so it never slows or
 breaks the request that failed. No request bodies, no query strings,
-no e-mails: the user is an id and a role."""
+no e-mails: the user is a profile name, id and role."""
 
 import hashlib
 import logging
@@ -90,7 +90,10 @@ def where_in_our_code(tb):
 def who(user):
     if user is None or not getattr(user, 'is_authenticated', False):
         return 'не вошёл'
-    return f'id {user.pk}, {user.role}'
+    name = ' '.join(f"{getattr(user, 'first_name', '')} "
+                    f"{getattr(user, 'last_name', '')}".split())
+    identity = f'id {user.pk}, {user.role}'
+    return f'{name} · {identity}' if name else identity
 
 
 class TelegramErrorHandler(logging.Handler):

@@ -64,7 +64,26 @@ class BlackTests(APITestCase):
         with override_settings(AI_BETA_USERS='Someone, MARIA'):
             self.assertEqual(self.client.get('/api/ai/').status_code, 200)
 
+    def opener_on(self, day):
+        # Align the diary with the requested local day, regardless of CI time.
+        FoodDiary.objects.filter(user=self.maria).delete()
+        for n in range(1, 6):
+            diary(self.maria, day - timedelta(days=n))
+        clock = mock.patch.object(coach, 'today_of', return_value=day)
+        clock.start()
+        self.addCleanup(clock.stop)
+
+    def test_monday_opener_without_weigh_ins(self):
+        self.opener_on(date(2026, 12, 21))
+        first = self.client.get('/api/ai/').json()['messages']
+        self.assertEqual(len(first), 1)
+        self.assertIn('Мало данных', first[0]['text'])
+        self.assertEqual(
+            len(self.client.get('/api/ai/').json()['messages']), 1
+        )
+
     def test_writes_first_once_a_day(self):
+        self.opener_on(date(2026, 12, 22))
         data = self.client.get('/api/ai/').json()
         self.assertEqual(len(data['messages']), 1)
         first = data['messages'][0]
@@ -375,6 +394,20 @@ class ProgramFormatTests(APITestCase):
         ProgramAuthor.objects.create(program=self.program, user=self.coach)
         self.url = '/api/admin/programs/sila/import/format/'
 
+    def test_first_week_preview_does_not_assign(self):
+        from programs.models import TrainingProgram
+
+        before = TrainingProgram.objects.count()
+        url = '/api/coach/personal/first-week/format/'
+        data = {'start': '2026-12-21', 'text': 'Присед 5х5'}
+        self.assertIn(self.client.post(url, data).status_code, (401, 403))
+        self.client.force_authenticate(self.coach)
+        self.assertEqual(self.client.post(url, {}).status_code, 400)
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Присед', response.json()['text'])
+        self.assertEqual(TrainingProgram.objects.count(), before)
+
     def test_coach_of_the_program_gets_the_template(self):
         self.client.force_authenticate(self.coach)
         self.assertTrue(self.client.get('/api/users/me/').json()['ai_tools'])
@@ -634,6 +667,17 @@ class ContinuityTests(APITestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(coach.summary_of(self.maria).upto, 0)
         self.assertEqual(len(coach.history(self.maria)), coach.HISTORY)
+
+    def test_agreement_starts_on_clients_local_date(self):
+        from datetime import datetime, timezone as tz
+
+        item = AiMemory.objects.create(
+            user=self.maria, kind='agreement', text='Завтрак',
+            until=date(2026, 12, 28))
+        AiMemory.objects.filter(pk=item.pk).update(
+            created_at=datetime(2026, 12, 21, 22, 30, tzinfo=tz.utc))
+        lines = context.agreement_lines(self.maria, date(2026, 12, 22))
+        self.assertIn('с 22.12 до 28.12', lines[-1])
 
     def test_agreement_and_memory_kinds(self):
         self.client.post('/api/ai/messages/',

@@ -1,0 +1,2635 @@
+[
+  {
+    "id": -1,
+    "key": "back-squat",
+    "name": "Присед со штангой на спине",
+    "video": "https://youtu.be/LvTdL4IdhNk",
+    "aliases": [
+      "Присед на спине",
+      "Приседания со штангой на спине",
+      "ПСШС",
+      "BSq",
+      "Back squat",
+      "Back squad",
+      "Barbell back squat"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -2,
+    "key": "front-squat",
+    "name": "Фронтальный присед",
+    "video": "https://www.youtube.com/watch?v=uYumuL_G_V0",
+    "aliases": [
+      "Присед со штангой на груди",
+      "Front squat",
+      "FSQ"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -3,
+    "key": "db-split",
+    "name": "Болгарские сплит-приседания с гантелями",
+    "video": "https://www.youtube.com/watch?v=ICfjgXUWeDA",
+    "aliases": [
+      "Болгарский сплит-присед с гантелями",
+      "Dumbbell Bulgarian split squat",
+      "DB Bulgarian split squat"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -4,
+    "key": "bb-bridge",
+    "name": "Ягодичный мост со штангой",
+    "video": "https://www.youtube.com/watch?v=DQv1IMQDbE4",
+    "aliases": [
+      "Ягодичный мостик со штангой",
+      "Barbell glute bridge"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -5,
+    "key": "db-rdl",
+    "name": "Румынская тяга с гантелями",
+    "video": "https://www.youtube.com/watch?v=hm3IJeFOWr4",
+    "aliases": [
+      "DB RDL",
+      "Dumbbell Romanian deadlift",
+      "Румынская становая тяга с гантелями"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -6,
+    "key": "db-calf",
+    "name": "Подъёмы на носки стоя с гантелями",
+    "video": "https://www.youtube.com/watch?v=ADIDoYt_ko4",
+    "aliases": [
+      "Подъём на носки стоя с гантелями",
+      "Dumbbell standing calf raise"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -7,
+    "key": "dead-bug",
+    "name": "Мёртвый жук",
+    "video": "https://www.youtube.com/watch?v=ubZQi1dBqOY",
+    "aliases": [
+      "Deadbug",
+      "Dead Bug"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -8,
+    "key": "side-plank",
+    "name": "Боковая планка",
+    "video": "https://www.youtube.com/watch?v=Oe9Tp9SvTCE",
+    "aliases": [
+      "Side plank",
+      "Планка боковая"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -9,
+    "key": "pull-overhand",
+    "name": "Подтягивания прямым хватом",
+    "video": "https://www.youtube.com/watch?v=HRV5YKKaeVw",
+    "aliases": [
+      "Строгие подтягивания прямым хватом",
+      "Overhand pull-up"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -10,
+    "key": "pull-neutral",
+    "name": "Подтягивания нейтральным хватом",
+    "video": "https://www.youtube.com/watch?v=cd_38C6LuvY",
+    "aliases": [
+      "Подтягивания параллельным хватом",
+      "Neutral grip pull-up"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -11,
+    "key": "db-row",
+    "name": "Тяга гантели одной рукой с опорой на скамью",
+    "video": "https://www.youtube.com/watch?v=AL4AqxZNN0U",
+    "aliases": [
+      "Тяга гантели одной рукой на скамье",
+      "Single arm dumbbell row on bench"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -12,
+    "key": "db-incline-row",
+    "name": "Тяга гантелей лёжа грудью на наклонной скамье",
+    "video": "https://www.youtube.com/watch?v=0-DXJiceG-0",
+    "aliases": [
+      "Тяга гантелей с упором грудью на наклонной скамье",
+      "Chest supported incline dumbbell row"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -13,
+    "key": "db-seated-press",
+    "name": "Жим гантелей сидя со спинкой скамьи",
+    "video": "https://www.youtube.com/watch?v=rO_iEImwHyo",
+    "aliases": [
+      "Жим гантелей сидя с опорой спины",
+      "Seated dumbbell shoulder press with back support"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -14,
+    "key": "db-lateral",
+    "name": "Разведение гантелей в стороны",
+    "video": "https://www.youtube.com/watch?v=XPPfnSEATJA",
+    "aliases": [
+      "Махи гантелями в стороны",
+      "Dumbbell lateral raise"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -15,
+    "key": "db-reverse",
+    "name": "Разведение гантелей на заднюю дельту лёжа грудью на наклонной скамье",
+    "video": "https://www.youtube.com/watch?v=Zo4Iwb1qgNI",
+    "aliases": [
+      "Обратные разведения гантелей на наклонной скамье",
+      "Incline reverse dumbbell fly"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -16,
+    "key": "bird-dog",
+    "name": "Птица-собака",
+    "video": "https://www.youtube.com/watch?v=k2azbhhuKuM",
+    "aliases": [
+      "Bird-dog"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -17,
+    "key": "forearm-plank",
+    "name": "Планка на предплечьях",
+    "video": "https://www.youtube.com/watch?v=ao5nY7lb088",
+    "aliases": [
+      "Планка на локтях",
+      "Forearm plank"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -18,
+    "key": "bench-press",
+    "name": "Жим штанги лёжа",
+    "video": "https://www.youtube.com/watch?v=XSza8hVTlmM",
+    "aliases": [
+      "Barbell bench press",
+      "Bench press",
+      "Жим лёжа со штангой"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -19,
+    "key": "db-incline-press",
+    "name": "Жим гантелей на наклонной скамье",
+    "video": "https://www.youtube.com/watch?v=IP4oeKh1Sd4",
+    "aliases": [
+      "Наклонный жим гантелей",
+      "Incline dumbbell bench press"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -20,
+    "key": "ring-pushup",
+    "name": "Отжимания на гимнастических кольцах",
+    "video": "https://www.youtube.com/watch?v=FRiiZRhapeU",
+    "aliases": [
+      "Отжимания на кольцах",
+      "Ring push-up"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -21,
+    "key": "db-curl",
+    "name": "Сгибание рук с гантелями на бицепс",
+    "video": "https://www.youtube.com/watch?v=ykJmrZ5v0Oo",
+    "aliases": [
+      "Сгибания рук с гантелями",
+      "Dumbbell biceps curl",
+      "DB Curls"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -22,
+    "key": "db-extension",
+    "name": "Разгибание рук с гантелями лёжа",
+    "video": "https://youtu.be/XZ3h1-ZTN2A",
+    "aliases": [
+      "Французский жим с гантелями лёжа",
+      "Lying dumbbell triceps extension",
+      "DB Crushers",
+      "Разгибания с гантелями на трицепс"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -23,
+    "key": "mcgill",
+    "name": "McGill Curl-Up",
+    "video": "https://www.youtube.com/watch?v=vLpHJ1Cxj6k",
+    "aliases": [
+      "Скручивания Макгилла",
+      "McGill curl up"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -24,
+    "key": "deadlift",
+    "name": "Становая тяга",
+    "video": "https://youtu.be/Hya-WF-jMls",
+    "aliases": [
+      "Deadlift",
+      "Barbell deadlift",
+      "Dead Lift"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -25,
+    "key": "bb-rdl",
+    "name": "Румынская тяга со штангой",
+    "video": "https://youtu.be/Xn2fzDlAtNo",
+    "aliases": [
+      "Barbell RDL",
+      "Barbell Romanian deadlift",
+      "RDL",
+      "Румынская тяга"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -26,
+    "key": "power-clean",
+    "name": "Взятие на грудь с пола в стойку",
+    "video": "https://youtu.be/A4wW-cRal6k",
+    "aliases": [
+      "Power clean",
+      "Силовое взятие на грудь",
+      "Взятие в стойку"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -27,
+    "key": "power-snatch",
+    "name": "Рывок в стойку",
+    "video": "https://youtu.be/GFTwtbw7mqM",
+    "aliases": [
+      "Силовой рывок",
+      "Power snatch"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -28,
+    "key": "du",
+    "name": "Двойные прыжки на скакалке",
+    "video": "https://www.youtube.com/watch?v=-tF3hUsPZAI",
+    "aliases": [
+      "Double unders",
+      "Double-unders"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -29,
+    "key": "burpee",
+    "name": "Бёрпи",
+    "video": "https://www.youtube.com/watch?v=4rj-MjbxI1g",
+    "aliases": [
+      "Берпи",
+      "Burpee",
+      "Burpees"
+    ],
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1001,
+    "key": "high-knees-run-in-place",
+    "name": "Бег на месте с высоким подниманием коленей",
+    "aliases": [
+      "High Knees Run in Place"
+    ],
+    "video": "https://www.youtube.com/watch?v=GEi-AuXkJws",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1002,
+    "key": "flutter",
+    "name": "Попеременные махи ногами лёжа",
+    "aliases": [
+      "Flutter"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1003,
+    "key": "v-ups",
+    "name": "Складка с прямыми ногами",
+    "aliases": [
+      "V-Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=uB9YTnJ9Y_I",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1004,
+    "key": "tuck-ups",
+    "name": "Складка с согнутыми ногами",
+    "aliases": [
+      "Tuck Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=V5ZpUs9ojK8",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1005,
+    "key": "hollow-rock",
+    "name": "Перекаты в положении «лодочка»",
+    "aliases": [
+      "Hollow Rock"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1007,
+    "key": "supine-scapular-retraction-push-ups",
+    "name": "Сведение лопаток в упоре лёжа на спине",
+    "aliases": [
+      "Supine Scapular Retraction Push Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=FFB_vtvltU0",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1008,
+    "key": "90-degree-squat-hold",
+    "name": "Удержание приседа под прямым углом",
+    "aliases": [
+      "90 Degree Squat Hold"
+    ],
+    "video": "https://www.youtube.com/watch?v=NPjyp1JhSpQ",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1009,
+    "key": "tall-kneeling-single-arm-dumbbell-press",
+    "name": "Жим гантели одной рукой стоя на коленях",
+    "aliases": [
+      "Tall Kneeling Single Arm Dumbbell Press"
+    ],
+    "video": "https://www.youtube.com/watch?v=OuSOrkf4ATg",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1010,
+    "key": "db-step-up",
+    "name": "Зашагивания с гантелями",
+    "aliases": [
+      "DB Step Up"
+    ],
+    "video": "https://www.youtube.com/watch?v=US3_9Z6WE14",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1011,
+    "key": "prisoner-step-up",
+    "name": "Зашагивания с руками за головой",
+    "aliases": [
+      "Prisoner Step Up"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1012,
+    "key": "db-swing",
+    "name": "Махи гантелью",
+    "aliases": [
+      "DB Swing"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1013,
+    "key": "arch-rock",
+    "name": "Перекаты на животе в прогибе",
+    "aliases": [
+      "Arch Rock"
+    ],
+    "video": "https://www.youtube.com/watch?v=1UMU0WOKJh0",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1014,
+    "key": "banded-dead-lifts",
+    "name": "Становая тяга с резиной",
+    "aliases": [
+      "Banded Dead Lifts"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1015,
+    "key": "banded-kb-dl",
+    "name": "Становая тяга гири с резиной",
+    "aliases": [
+      "Banded KB DL"
+    ],
+    "video": "https://youtu.be/T-lXTu120WA",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1016,
+    "key": "db-strict-press",
+    "name": "Строгий жим гантелей стоя",
+    "aliases": [
+      "DB Strict Press"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1017,
+    "key": "box-step-up",
+    "name": "Зашагивания на тумбу",
+    "aliases": [
+      "Box Step Up"
+    ],
+    "video": "https://www.youtube.com/watch?v=KiJ_iwefie8",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1018,
+    "key": "diamond-push-up",
+    "name": "Алмазные отжимания",
+    "aliases": [
+      "Diamond Push-Up"
+    ],
+    "video": "https://www.youtube.com/watch?v=K4NRHvwAO1k",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1019,
+    "key": "single-leg-cone-touch",
+    "name": "Касание конуса на одной ноге",
+    "aliases": [
+      "Single Leg Cone Touch"
+    ],
+    "video": "https://www.youtube.com/watch?v=pTu5XS__BQ0",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1020,
+    "key": "simple-tuck-up",
+    "name": "Упрощённая складка с согнутыми ногами",
+    "aliases": [
+      "Simple Tuck Up"
+    ],
+    "video": "https://www.youtube.com/watch?v=KsqWJPvUbq4",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1021,
+    "key": "banded-curls",
+    "name": "Сгибание рук с резиной",
+    "aliases": [
+      "Banded Curls"
+    ],
+    "video": "https://www.youtube.com/watch?v=90pWLCGnBxQ",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1022,
+    "key": "inchworm",
+    "name": "Проходка руками в планку",
+    "aliases": [
+      "InchWorm"
+    ],
+    "video": "https://www.youtube.com/watch?v=-4G_ezw6faQ",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1023,
+    "key": "airsquat",
+    "name": "Приседания без веса",
+    "aliases": [
+      "AirSquat",
+      "Air squat",
+      "Воздушные приседания"
+    ],
+    "video": "https://www.youtube.com/watch?v=k8Ow1NKVab4",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1024,
+    "key": "prisoner-lunges",
+    "name": "Выпады с руками за головой",
+    "aliases": [
+      "Prisoner Lunges"
+    ],
+    "video": "https://www.youtube.com/watch?v=HWOPvFwKte8",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1025,
+    "key": "cossack-squat",
+    "name": "Казачьи приседания",
+    "aliases": [
+      "Cossack Squat"
+    ],
+    "video": "https://www.youtube.com/watch?v=VxN_TPP3oNw",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1026,
+    "key": "single-arm-resistance-band-tricep-extension",
+    "name": "Разгибание одной руки с резиной на трицепс",
+    "aliases": [
+      "Single Arm Resistance Band Tricep Extension"
+    ],
+    "video": "https://www.youtube.com/watch?v=LWfM88bVQkI",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1027,
+    "key": "sprawls",
+    "name": "Выходы в упор лёжа прыжком",
+    "aliases": [
+      "Sprawls"
+    ],
+    "video": "https://www.youtube.com/watch?v=WUrUo8zVwZE",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1028,
+    "key": "banded-upright-row",
+    "name": "Тяга резины к подбородку",
+    "aliases": [
+      "Banded Upright Row"
+    ],
+    "video": "https://www.youtube.com/watch?v=KR4ko-tNaGw",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1029,
+    "key": "seated-banded-rows",
+    "name": "Тяга резины сидя к поясу",
+    "aliases": [
+      "Seated Banded Rows"
+    ],
+    "video": "https://www.youtube.com/watch?v=97S-76M2ODE",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1030,
+    "key": "band-pull-apart",
+    "name": "Разведение рук с резиной перед собой",
+    "aliases": [
+      "Band Pull Apart"
+    ],
+    "video": "https://www.youtube.com/watch?v=pRHVTf7sUlU",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1031,
+    "key": "single-arm-dumbbell-thruster",
+    "name": "Трастер с гантелью одной рукой",
+    "aliases": [
+      "Single Arm Dumbbell Thruster"
+    ],
+    "video": "https://www.youtube.com/watch?v=vkEhLDDPRUk",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1032,
+    "key": "alternating-dumbbell-hang-clean-and-jerk",
+    "name": "Взятие гантели с виса и толчок со сменой рук",
+    "aliases": [
+      "Alternating Dumbbell Hang Clean and Jerk"
+    ],
+    "video": "https://www.youtube.com/watch?v=isVZ7NrrlhU",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1034,
+    "key": "wall-sit",
+    "name": "Стульчик у стены",
+    "aliases": [
+      "Wall Sit"
+    ],
+    "video": "https://www.youtube.com/watch?v=GA3bJSs-zyM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1035,
+    "key": "prone-snow-andel",
+    "name": "Обратный снежный ангел лёжа на животе",
+    "aliases": [
+      "Prone Snow Andel",
+      "Prone snow angel"
+    ],
+    "video": "https://www.youtube.com/watch?v=pUhIO3hhFBE",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1036,
+    "key": "russian-baby-makers",
+    "name": "Раскрытие таза в глубоком приседе",
+    "aliases": [
+      "Russian Baby Makers"
+    ],
+    "video": "https://www.youtube.com/watch?v=RqSOUMK4JKk",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1037,
+    "key": "plank-shoulder-taps",
+    "name": "Касания плеч в планке",
+    "aliases": [
+      "Plank Shoulder Taps"
+    ],
+    "video": "https://www.youtube.com/watch?v=ZLlOHagPdjY",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1038,
+    "key": "wty",
+    "name": "Подъёмы рук в позициях W, T и Y",
+    "aliases": [
+      "WTY"
+    ],
+    "video": "https://www.youtube.com/watch?v=oHVQGd-lu64",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1039,
+    "key": "australian-pu-feet-elevate",
+    "name": "Австралийские подтягивания с ногами на опоре",
+    "aliases": [
+      "Australian PU Feet Elevate"
+    ],
+    "video": "https://www.youtube.com/watch?v=iaoIYhQKi2Q",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1040,
+    "key": "australian-pu",
+    "name": "Австралийские подтягивания",
+    "aliases": [
+      "Australian PU"
+    ],
+    "video": "https://www.youtube.com/watch?v=jFlZg4Xq1SM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1041,
+    "key": "negative-pu",
+    "name": "Негативные подтягивания",
+    "aliases": [
+      "Negative PU"
+    ],
+    "video": "https://www.youtube.com/watch?v=BNlbvM2lRe4",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1042,
+    "key": "kipping-swing",
+    "name": "Раскачка на перекладине киппингом",
+    "aliases": [
+      "Kipping Swing"
+    ],
+    "video": "https://www.youtube.com/watch?v=w23LCQKQaQk",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1043,
+    "key": "scapular-pull-ups",
+    "name": "Лопаточные подтягивания",
+    "aliases": [
+      "Scapular Pull Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=gd_k4ADei1Y",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1044,
+    "key": "superman-swimmer-kick",
+    "name": "Попеременные махи ногами в положении «супермен»",
+    "aliases": [
+      "Superman Swimmer Kick"
+    ],
+    "video": "https://www.youtube.com/watch?v=D5Up2lGd8SQ",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1045,
+    "key": "monster-walk",
+    "name": "Шаги монстра",
+    "aliases": [
+      "Monster Walk"
+    ],
+    "video": "https://www.youtube.com/watch?v=798SGB_g6W8",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1046,
+    "key": "skaret-walks",
+    "name": "Шаги конькобежца",
+    "aliases": [
+      "Skaret Walks",
+      "Skater walks"
+    ],
+    "video": "https://www.youtube.com/watch?v=ea3d0zLKdiE",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1047,
+    "key": "plank",
+    "name": "Планка",
+    "aliases": [
+      "Plank"
+    ],
+    "video": "https://www.youtube.com/watch?v=aaY-cypi-FI",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1048,
+    "key": "straight-leg-straight-arm-sit-up",
+    "name": "Подъём корпуса с прямыми ногами и руками",
+    "aliases": [
+      "Straight Leg Straight Arm Sit Up"
+    ],
+    "video": "https://www.youtube.com/watch?v=YUaJ7YMypJg",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1049,
+    "key": "single-leg-glute-bridge",
+    "name": "Ягодичный мост на одной ноге",
+    "aliases": [
+      "Single Leg Glute Bridge"
+    ],
+    "video": "https://www.youtube.com/watch?v=O0_8oKSmlBc",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1050,
+    "key": "glute-bridge",
+    "name": "Ягодичный мост",
+    "aliases": [
+      "Glute Bridge"
+    ],
+    "video": "https://www.youtube.com/watch?v=6QBxhjxNgVg",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1051,
+    "key": "wall-walk",
+    "name": "Выход в стойку на руках по стене",
+    "aliases": [
+      "Wall Walk"
+    ],
+    "video": "https://www.youtube.com/watch?v=7jj0wrD_LiA",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1052,
+    "key": "kipping-pull-up-box-drill",
+    "name": "Подводящее к подтягиваниям киппингом на тумбе",
+    "aliases": [
+      "Kipping Pull Up Box Drill"
+    ],
+    "video": "https://www.youtube.com/watch?v=p3LxMeB8HPY",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1053,
+    "key": "the-dumbbell-front-squat-dual",
+    "name": "Фронтальный присед с двумя гантелями",
+    "aliases": [
+      "The Dumbbell Front Squat dual"
+    ],
+    "video": "https://www.youtube.com/watch?v=lErfWhgsQQ4",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1054,
+    "key": "dual-db-forward-lunges-hang-sqt-clean",
+    "name": "Выпады вперёд и взятие двух гантелей с виса в сед",
+    "aliases": [
+      "Dual DB Forward Lunges + Hang Sqt Clean"
+    ],
+    "video": "https://www.youtube.com/watch?v=-29vsJCbIPU",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1055,
+    "key": "db-push-ups",
+    "name": "Отжимания на гантелях",
+    "aliases": [
+      "DB Push Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=U0MzLE-GMhM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1056,
+    "key": "glute-bridge-dumbbell-floor-press",
+    "name": "Жим гантелей с пола в ягодичном мосту",
+    "aliases": [
+      "Glute Bridge Dumbbell Floor Press"
+    ],
+    "video": "https://www.youtube.com/watch?v=S1K4iAvzWW0",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1057,
+    "key": "dumbbell-floor-press",
+    "name": "Жим гантелей лёжа на полу",
+    "aliases": [
+      "Dumbbell Floor Press"
+    ],
+    "video": "https://www.youtube.com/watch?v=_ZbYApdzSEI",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1058,
+    "key": "alternating-dual-db-bent-over-row",
+    "name": "Попеременная тяга двух гантелей в наклоне",
+    "aliases": [
+      "Alternating Dual DB Bent Over Row"
+    ],
+    "video": "https://www.youtube.com/watch?v=KdgWYJ-Y3ys",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1059,
+    "key": "dual-db-reverse-lunge-to-forward-lunge",
+    "name": "Выпад назад и вперёд с двумя гантелями",
+    "aliases": [
+      "Dual DB Reverse Lunge to Forward Lunge"
+    ],
+    "video": "https://www.youtube.com/watch?v=eyMRc2ujNuM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1060,
+    "key": "dual-dumbbell-alternating-reverse-lunge",
+    "name": "Попеременные выпады назад с двумя гантелями",
+    "aliases": [
+      "Dual Dumbbell Alternating Reverse Lunge"
+    ],
+    "video": "https://www.youtube.com/watch?v=CuGUOnPf4f0",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1061,
+    "key": "handstand-feet-on-box-lift-float",
+    "name": "Стойка на руках с отрывом ног от тумбы",
+    "aliases": [
+      "Handstand Feet on Box + Lift Float"
+    ],
+    "video": "https://www.youtube.com/watch?v=C9a1MlztlzE",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1062,
+    "key": "lateral-wall-handstand-walk",
+    "name": "Ходьба на руках вдоль стены",
+    "aliases": [
+      "Lateral Wall Handstand Walk"
+    ],
+    "video": "https://www.youtube.com/watch?v=jQjR75ZLimM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1063,
+    "key": "handstand-plate-walks-level-1",
+    "name": "Шаги руками на диски в стойке, уровень 1",
+    "aliases": [
+      "Handstand Plate Walks Level 1"
+    ],
+    "video": "https://www.youtube.com/watch?v=33OgjLFNfEI",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1064,
+    "key": "handstand-walking-drills",
+    "name": "Подводящие к ходьбе на руках",
+    "aliases": [
+      "Handstand Walking Drills"
+    ],
+    "video": "https://www.youtube.com/watch?v=1o7kF6mx3P8",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1065,
+    "key": "handstand-shoulder-taps-on-the-box",
+    "name": "Касания плеч в стойке с ногами на тумбе",
+    "aliases": [
+      "Handstand Shoulder Taps on the Box"
+    ],
+    "video": "https://www.youtube.com/watch?v=fDX1u62Bgbw",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1066,
+    "key": "handstand-plate-walks-level-2",
+    "name": "Шаги руками на диски в стойке, уровень 2",
+    "aliases": [
+      "Handstand Plate Walks Level 2"
+    ],
+    "video": "https://www.youtube.com/watch?v=7Ira6tdXazU",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1067,
+    "key": "box-handstand-push-ups",
+    "name": "Отжимания в стойке с ногами на тумбе",
+    "aliases": [
+      "Box Handstand Push Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=YlwyQ5dGSTM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1068,
+    "key": "box-handstand-push-ups-kneeling",
+    "name": "Отжимания в стойке с коленями на тумбе",
+    "aliases": [
+      "Box Handstand Push Ups Kneeling"
+    ],
+    "video": "https://www.youtube.com/watch?v=WQXUeY1ugEk",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1069,
+    "key": "pike-handstand-walk-around-box",
+    "name": "Ходьба на руках вокруг тумбы с ногами на ней",
+    "aliases": [
+      "Pike Handstand Walk Around Box"
+    ],
+    "video": "https://www.youtube.com/watch?v=C9ulf4Eb1tg",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1070,
+    "key": "kneeling-push-up",
+    "name": "Отжимания с колен",
+    "aliases": [
+      "Kneeling Push Up"
+    ],
+    "video": "https://www.youtube.com/watch?v=Vg0O81mEnoU",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1071,
+    "key": "banded-good-morning",
+    "name": "Наклоны «доброе утро» с резиной",
+    "aliases": [
+      "Banded Good Morning"
+    ],
+    "video": "https://www.youtube.com/watch?v=XjPEgTYe8Fc",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1072,
+    "key": "bench-dip",
+    "name": "Обратные отжимания от скамьи",
+    "aliases": [
+      "Bench Dip"
+    ],
+    "video": "https://www.youtube.com/watch?v=yXyUxRriULQ",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1073,
+    "key": "handstand-walk-from-wall",
+    "name": "Ходьба на руках от стены",
+    "aliases": [
+      "Handstand Walk from Wall"
+    ],
+    "video": "https://www.youtube.com/watch?v=GXA0W8WO-C8",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1074,
+    "key": "hanging-l-sit-hold",
+    "name": "Удержание уголка в висе",
+    "aliases": [
+      "Hanging L Sit Hold"
+    ],
+    "video": "https://www.youtube.com/watch?v=hQ5q8xQS7pM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1075,
+    "key": "360-handstand-wall-walk",
+    "name": "Разворот на руках у стены на полный круг",
+    "aliases": [
+      "360 Handstand Wall Walk"
+    ],
+    "video": "https://www.youtube.com/watch?v=YhEjJfzAssM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1076,
+    "key": "bench-elevated-push-ups",
+    "name": "Отжимания с руками на скамье",
+    "aliases": [
+      "Bench Elevated Push Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=SXXN1_y2p6c",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1077,
+    "key": "banded-extended-rear-foot-elevated-split-squat",
+    "name": "Болгарские сплит-приседания с резиной",
+    "aliases": [
+      "Banded Extended Rear Foot Elevated Split Squat"
+    ],
+    "video": "https://www.youtube.com/watch?v=Iw6M31AmaYw",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1078,
+    "key": "rear-foot-elevated-split-jumps",
+    "name": "Прыжки в выпаде с задней ногой на опоре",
+    "aliases": [
+      "Rear Foot Elevated Split Jumps"
+    ],
+    "video": "https://www.youtube.com/watch?v=8w_nqLtc5iQ",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1079,
+    "key": "banded-strict-pull-up",
+    "name": "Строгие подтягивания с резиной",
+    "aliases": [
+      "Banded Strict Pull Up"
+    ],
+    "video": "https://www.youtube.com/watch?v=w_BtFUl5H7A",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1080,
+    "key": "straight-bar-dips",
+    "name": "Отжимания на перекладине",
+    "aliases": [
+      "Straight Bar Dips"
+    ],
+    "video": "https://www.youtube.com/watch?v=wQqH3kYv6BE",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1081,
+    "key": "handstand-walking-to-wall-progressions",
+    "name": "Подводящие к ходьбе на руках к стене",
+    "aliases": [
+      "Handstand Walking to Wall Progressions"
+    ],
+    "video": "https://www.youtube.com/watch?v=yhhryelbh1A",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1083,
+    "key": "death-march",
+    "name": "Шаги с наклоном на одной ноге",
+    "aliases": [
+      "Death March"
+    ],
+    "video": "https://www.youtube.com/watch?v=hIoLkrNBEzo",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1084,
+    "key": "pogo-lateral-jumps",
+    "name": "Пружинящие прыжки в стороны",
+    "aliases": [
+      "Pogo Lateral Jumps"
+    ],
+    "video": "https://www.youtube.com/watch?v=YuF_pkZOzeY",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1085,
+    "key": "banded-lateral-shoulder-raise",
+    "name": "Подъём рук в стороны с резиной",
+    "aliases": [
+      "Banded Lateral Shoulder Raise"
+    ],
+    "video": "https://www.youtube.com/watch?v=k8_41tPHGeY",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1086,
+    "key": "banded-front-raise",
+    "name": "Подъём рук перед собой с резиной",
+    "aliases": [
+      "Banded Front Raise"
+    ],
+    "video": "https://www.youtube.com/watch?v=rFex4CZ5-Vg",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1087,
+    "key": "banded-reverse-fly",
+    "name": "Обратные разведения с резиной",
+    "aliases": [
+      "Banded Reverse Fly"
+    ],
+    "video": "https://www.youtube.com/watch?v=H3viyrNMKcs",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1088,
+    "key": "jumping-air-squats",
+    "name": "Приседания с выпрыгиванием",
+    "aliases": [
+      "Jumping Air Squats"
+    ],
+    "video": "https://www.youtube.com/watch?v=lWnvANk5NLM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1089,
+    "key": "chin-over-bar-pull-up-hold",
+    "name": "Удержание подбородка над перекладиной",
+    "aliases": [
+      "Chin Over Bar Pull Up Hold"
+    ],
+    "video": "https://www.youtube.com/watch?v=5VfSPYOousE",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1090,
+    "key": "single-arm-db-suitcase-deadlift",
+    "name": "Чемоданная тяга гантели одной рукой",
+    "aliases": [
+      "Single Arm DB Suitcase Deadlift"
+    ],
+    "video": "https://www.youtube.com/watch?v=N2jvkUMaBX4",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1091,
+    "key": "jumping-jack",
+    "name": "Прыжки ноги врозь с подъёмом рук",
+    "aliases": [
+      "Jumping Jack",
+      "Jumping jacks"
+    ],
+    "video": "https://www.youtube.com/watch?v=ribNHH6Vk4g",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1092,
+    "key": "russian-kettlebell-swing",
+    "name": "Русские махи гирей",
+    "aliases": [
+      "Russian Kettlebell Swing"
+    ],
+    "video": "https://www.youtube.com/watch?v=9l9Ckl7zZHw",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1093,
+    "key": "kettlebell-goblet-squat",
+    "name": "Кубковый присед с гирей",
+    "aliases": [
+      "Kettlebell Goblet Squat"
+    ],
+    "video": "https://www.youtube.com/watch?v=L3i_45hSvH0",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1094,
+    "key": "kb-close-grip-push-up",
+    "name": "Отжимания узким хватом на гире",
+    "aliases": [
+      "KB Close Grip Push Up"
+    ],
+    "video": "https://www.youtube.com/watch?v=X6evH5r8YQ8",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1095,
+    "key": "hang-kettlebell-squat-clean",
+    "name": "Взятие гири с виса в сед",
+    "aliases": [
+      "Hang Kettlebell Squat Clean"
+    ],
+    "video": "https://www.youtube.com/watch?v=1wcgB8GAu_w",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1096,
+    "key": "kettlebell-front-rack-lunge",
+    "name": "Выпады с гирей у плеча",
+    "aliases": [
+      "Kettlebell Front Rack Lunge"
+    ],
+    "video": "https://www.youtube.com/watch?v=nVMiueZ5Tbo",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1097,
+    "key": "kb-windmill",
+    "name": "Мельница с гирей",
+    "aliases": [
+      "KB Windmill"
+    ],
+    "video": "https://www.youtube.com/watch?v=iHZD87PGXEg",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1098,
+    "key": "kettlebell-swing",
+    "name": "Махи гирей",
+    "aliases": [
+      "Kettlebell Swing"
+    ],
+    "video": "https://www.youtube.com/watch?v=euJMLlgiwUA",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1099,
+    "key": "sprawls-reverse-lunges",
+    "name": "Выход в упор лёжа прыжком и выпады назад",
+    "aliases": [
+      "Sprawls + Reverse Lunges"
+    ],
+    "video": "https://www.youtube.com/watch?v=67ZVYQwWd80",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1100,
+    "key": "alternating-db-snatch",
+    "name": "Рывок гантели со сменой рук",
+    "aliases": [
+      "Alternating DB Snatch"
+    ],
+    "video": "https://www.youtube.com/watch?v=NtuEtGQCo-Y",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1101,
+    "key": "kb-snatch",
+    "name": "Рывок гири",
+    "aliases": [
+      "KB Snatch"
+    ],
+    "video": "https://www.youtube.com/watch?v=QZ0wJeM7zIY",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1102,
+    "key": "chainsaw-row",
+    "name": "Тяга «бензопила»",
+    "aliases": [
+      "Chainsaw Row"
+    ],
+    "video": "https://www.youtube.com/watch?v=gdU46CPrUQo",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1103,
+    "key": "strict-pull-ups",
+    "name": "Строгие подтягивания",
+    "aliases": [
+      "Strict Pull Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=KPsOzut6byM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1104,
+    "key": "kb-l-sit-hold",
+    "name": "Удержание уголка на гирях",
+    "aliases": [
+      "KB L Sit Hold"
+    ],
+    "video": "https://www.youtube.com/watch?v=9AhgbOPF5r4",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1105,
+    "key": "prisoner-switch-lunges",
+    "name": "Прыжковые выпады с руками за головой",
+    "aliases": [
+      "Prisoner Switch Lunges"
+    ],
+    "video": "https://www.youtube.com/watch?v=9vTHcAvYN9s",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1106,
+    "key": "dumbbell-row",
+    "name": "Тяга гантели",
+    "aliases": [
+      "Dumbbell Row"
+    ],
+    "video": "https://www.youtube.com/watch?v=sTUgu2K8vvo",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1107,
+    "key": "handstand-push-up-negatives",
+    "name": "Негативные отжимания в стойке на руках",
+    "aliases": [
+      "Handstand Push Up Negatives"
+    ],
+    "video": "https://www.youtube.com/watch?v=GbC3ijLIxR8",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1108,
+    "key": "face-the-wall-handstand-plate-walks",
+    "name": "Шаги руками на диски в стойке лицом к стене",
+    "aliases": [
+      "Face the Wall Handstand Plate Walks"
+    ],
+    "video": "https://www.youtube.com/watch?v=hhXDyVaPUV8",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1109,
+    "key": "push-ups",
+    "name": "Отжимания от пола",
+    "aliases": [
+      "Push Ups",
+      "Push-up"
+    ],
+    "video": "https://www.youtube.com/watch?v=AubZA29CJ64",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1110,
+    "key": "devil-press",
+    "name": "Дьявольский жим",
+    "aliases": [
+      "Devil Press"
+    ],
+    "video": "https://www.youtube.com/watch?v=d3M9YRoH4jY",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1111,
+    "key": "active-spiderman-stretch",
+    "name": "Динамическая растяжка «человек-паук»",
+    "aliases": [
+      "Active Spiderman Stretch"
+    ],
+    "video": "https://www.youtube.com/watch?v=bapKqekgqQU",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1112,
+    "key": "sit-ups",
+    "name": "Подъёмы корпуса лёжа",
+    "aliases": [
+      "Sit Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=4CD3nEjMxPA",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1113,
+    "key": "double-dumbbell-clusters",
+    "name": "Кластеры с двумя гантелями",
+    "aliases": [
+      "Double Dumbbell Clusters"
+    ],
+    "video": "https://www.youtube.com/watch?v=m_7ahFugZnI",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1114,
+    "key": "lateral-db-burpees",
+    "name": "Бёрпи с боковым прыжком через гантель",
+    "aliases": [
+      "Lateral DB Burpees"
+    ],
+    "video": "https://www.youtube.com/watch?v=SHwYGgdcXB8",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1115,
+    "key": "single-arm-db-overhead-lunge",
+    "name": "Выпады с гантелью над головой в одной руке",
+    "aliases": [
+      "Single Arm DB Overhead Lunge"
+    ],
+    "video": "https://www.youtube.com/watch?v=hGsmLu4ang4",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1116,
+    "key": "wide-grip-push-ups",
+    "name": "Отжимания широким хватом",
+    "aliases": [
+      "Wide Grip Push Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=HTEnh19eJ_w",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1117,
+    "key": "hand-release-push-ups",
+    "name": "Отжимания с отрывом ладоней",
+    "aliases": [
+      "Hand Release Push Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=vc99I79j-Cs",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1118,
+    "key": "side-plank-hold-elbow",
+    "name": "Боковая планка на локте",
+    "aliases": [
+      "Side Plank Hold Elbow"
+    ],
+    "video": "https://www.youtube.com/watch?v=KWitgZPHw6A",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1119,
+    "key": "star-plank",
+    "name": "Планка «звезда»",
+    "aliases": [
+      "Star Plank"
+    ],
+    "video": "https://www.youtube.com/watch?v=Ec2WXL2sNfA",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1120,
+    "key": "single-arm-alternating-devils-press",
+    "name": "Дьявольский жим одной рукой со сменой рук",
+    "aliases": [
+      "Single Arm Alternating Devils Press"
+    ],
+    "video": "https://youtu.be/UewFnVur6as",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1121,
+    "key": "jump-squat-jump-lunge-l-jump-lunge-r",
+    "name": "Выпрыгивание из приседа и два прыжковых выпада",
+    "aliases": [
+      "Jump Squat+Jump Lunge L +Jump Lunge R"
+    ],
+    "video": "https://youtu.be/KlNqVYLXynQ",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1122,
+    "key": "banded-bent-over-row",
+    "name": "Тяга резины в наклоне",
+    "aliases": [
+      "Banded Bent Over Row"
+    ],
+    "video": "https://youtu.be/GWFtb4heyuM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1123,
+    "key": "dummbell-hollow-hold",
+    "name": "Удержание «лодочки» с гантелью",
+    "aliases": [
+      "Dummbell Hollow Hold",
+      "Dumbbell hollow hold"
+    ],
+    "video": "https://youtu.be/7Yr532h7Vv8",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1124,
+    "key": "weighted-sit-up",
+    "name": "Подъёмы корпуса с отягощением",
+    "aliases": [
+      "Weighted Sit-Up"
+    ],
+    "video": "https://youtu.be/kSqILUcLUaE",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1125,
+    "key": "renegade-row",
+    "name": "Тяга гантелей в планке",
+    "aliases": [
+      "Renegade Row"
+    ],
+    "video": "https://youtu.be/Wkz-eGVg4B4",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1126,
+    "key": "muscle-snatch",
+    "name": "Рывковая протяжка",
+    "aliases": [
+      "Muscle Snatch"
+    ],
+    "video": "https://youtu.be/lTUrGVEw-bQ",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1127,
+    "key": "shoulder-flow",
+    "name": "Комплекс на подвижность плеч",
+    "aliases": [
+      "Shoulder Flow"
+    ],
+    "video": "https://youtu.be/60yfz7yjejk",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1128,
+    "key": "snatch-wu",
+    "name": "Рывковая разминка",
+    "aliases": [
+      "Snatch WU"
+    ],
+    "video": "https://youtu.be/in794dm_jGA",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1129,
+    "key": "snatch-high-pull",
+    "name": "Высокая рывковая тяга",
+    "aliases": [
+      "Snatch High Pull",
+      "Тяга рывковая высокая"
+    ],
+    "video": "https://www.youtube.com/watch?v=WCzGm7NoF_w",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1131,
+    "key": "power-snatch-slow-pull",
+    "name": "Рывок в стойку с медленной тягой",
+    "aliases": [
+      "Power Snatch Slow Pull"
+    ],
+    "video": "https://youtu.be/yuk68R8aIaM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1132,
+    "key": "power-snatch-with-pause-below-knees",
+    "name": "Рывок в стойку с паузой ниже колен",
+    "aliases": [
+      "Power Snatch with Pause Below Knees"
+    ],
+    "video": "https://youtu.be/HJXgEeETMyk",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1133,
+    "key": "segmented-power-snatch",
+    "name": "Рывок в стойку по фазам",
+    "aliases": [
+      "Segmented Power Snatch"
+    ],
+    "video": "https://youtu.be/5wsaZZhQ3R4",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1134,
+    "key": "hang-power-snatch-below-knees",
+    "name": "Рывок в стойку с виса ниже колен",
+    "aliases": [
+      "Hang Power Snatch Below Knees"
+    ],
+    "video": "https://youtu.be/8kuPpD61TuA",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1135,
+    "key": "hang-power-snatch-above-knees",
+    "name": "Рывок в стойку с виса выше колен",
+    "aliases": [
+      "Hang Power Snatch Above Knees"
+    ],
+    "video": "https://youtu.be/lM2b25g187g",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1136,
+    "key": "shrugs",
+    "name": "Шраги",
+    "aliases": [
+      "Shrugs"
+    ],
+    "video": "https://youtu.be/bmv95gnj65Q",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1137,
+    "key": "snatch-shrugs",
+    "name": "Шраги рывковым хватом",
+    "aliases": [
+      "Snatch Shrugs"
+    ],
+    "video": "https://youtu.be/PR5tcKzT4pQ",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1140,
+    "key": "clean-high-pull",
+    "name": "Высокая толчковая тяга",
+    "aliases": [
+      "Clean High Pull",
+      "Тяга толчковая высокая"
+    ],
+    "video": "https://youtu.be/DAaZs-gVUq4",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1141,
+    "key": "snatch-pull-below-knees",
+    "name": "Рывковая тяга до уровня ниже колен",
+    "aliases": [
+      "Snatch Pull Below Knees"
+    ],
+    "video": "https://youtu.be/No0SXRRPtyQ",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1142,
+    "key": "clean-pull-below-knees",
+    "name": "Толчковая тяга до колен",
+    "aliases": [
+      "Clean Pull Below Knees"
+    ],
+    "video": "https://youtu.be/kHNY2HqNA-I",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1143,
+    "key": "snatch-pull",
+    "name": "Рывковая тяга без подрыва",
+    "aliases": [
+      "Snatch Pull",
+      "Тяга рывковая без подрыва"
+    ],
+    "video": "https://youtu.be/E5Q7rZhNZeY",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1144,
+    "key": "clean-pull",
+    "name": "Толчковая тяга без подрыва",
+    "aliases": [
+      "Clean Pull"
+    ],
+    "video": "https://youtu.be/EHn8VCm5gVs",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1146,
+    "key": "snatch-dl",
+    "name": "Рывковая становая тяга",
+    "aliases": [
+      "Snatch DL"
+    ],
+    "video": "https://youtu.be/EgEjJNSD-Nk",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1147,
+    "key": "reverse-grip-pull-ups",
+    "name": "Подтягивания обратным хватом",
+    "aliases": [
+      "Reverse Grip Pull Ups"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1148,
+    "key": "banded-bar-mu",
+    "name": "Выход силой на перекладине с резиной",
+    "aliases": [
+      "Banded Bar MU"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1149,
+    "key": "t2b",
+    "name": "Подносы ног к турнику",
+    "aliases": [
+      "T2B",
+      "Toes to bar"
+    ],
+    "video": "https://youtu.be/Un_UR3BwmXo",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1150,
+    "key": "db-thrusters",
+    "name": "Трастеры с гантелями",
+    "aliases": [
+      "DB Thrusters"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1151,
+    "key": "bulgarian-split-squat",
+    "name": "Болгарские сплит-приседания",
+    "aliases": [
+      "Bulgarian Split Squat"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1152,
+    "key": "oh-squat-pvc",
+    "name": "Присед с палкой над головой",
+    "aliases": [
+      "OH Squat PVC"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1153,
+    "key": "leg-extencion-kb",
+    "name": "Разгибание ног с гирей",
+    "aliases": [
+      "Leg Extencion KB",
+      "KB leg extension"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1154,
+    "key": "kipping-hspu",
+    "name": "Отжимания в стойке на руках киппингом",
+    "aliases": [
+      "Kipping HSPU"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1155,
+    "key": "hspu",
+    "name": "Отжимания в стойке на руках",
+    "aliases": [
+      "HSPU",
+      "Handstand push up"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1157,
+    "key": "hold-plate",
+    "name": "Удержание диска",
+    "aliases": [
+      "Hold Plate"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1158,
+    "key": "hold-ghd-hip-extencion",
+    "name": "Удержание разгибания бедра на GHD",
+    "aliases": [
+      "Hold GHD Hip Extencion",
+      "GHD hip extension hold"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1160,
+    "key": "db-french-press",
+    "name": "Французский жим с гантелями",
+    "aliases": [
+      "DB French Press"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1162,
+    "key": "shoulder-to-overhead",
+    "name": "Подъём от плеч над головой",
+    "aliases": [
+      "Shoulder to Overhead",
+      "S2OH"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1163,
+    "key": "wall-ball",
+    "name": "Броски мяча в стену из приседа",
+    "aliases": [
+      "Wall Ball"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1164,
+    "key": "elevated-child-pose",
+    "name": "Поза ребёнка с руками на возвышении",
+    "aliases": [
+      "Elevated Child Pose"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1165,
+    "key": "world-s-greatest-stretch",
+    "name": "Выпад с поворотом корпуса и растяжкой",
+    "aliases": [
+      "World's Greatest stretch"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1166,
+    "key": "sumo-squat-hold",
+    "name": "Удержание приседа сумо",
+    "aliases": [
+      "Sumo Squat Hold"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1167,
+    "key": "banded-face-pull-to-cuban-press",
+    "name": "Тяга резины к лицу с кубинским жимом",
+    "aliases": [
+      "Banded Face Pull to Cuban Press"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1169,
+    "key": "single-leg-bodyweight-hip-thrust",
+    "name": "Подъём таза на одной ноге с опорой спиной на скамью",
+    "aliases": [
+      "Single Leg Bodyweight Hip Thrust"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1170,
+    "key": "single-db-upright-row",
+    "name": "Тяга одной гантели к подбородку",
+    "aliases": [
+      "Single DB Upright Row"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1171,
+    "key": "kneeling-thoracic-rotation",
+    "name": "Вращение грудного отдела на коленях",
+    "aliases": [
+      "Kneeling Thoracic Rotation"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1172,
+    "key": "ring-kip-swings",
+    "name": "Раскачка на кольцах киппингом",
+    "aliases": [
+      "Ring Kip Swings"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1173,
+    "key": "db-bench-press",
+    "name": "Жим гантелей лёжа на скамье",
+    "aliases": [
+      "DB Bench Press"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1174,
+    "key": "scorpions",
+    "name": "Скручивания «скорпион»",
+    "aliases": [
+      "Scorpions"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1175,
+    "key": "hang-db-snatch",
+    "name": "Рывок гантели с виса",
+    "aliases": [
+      "Hang DB Snatch"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1176,
+    "key": "single-arm-tripod-db-row",
+    "name": "Тяга гантели одной рукой с опорой на три точки",
+    "aliases": [
+      "Single arm Tripod DB Row"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1177,
+    "key": "band-shoulder-external-rotation",
+    "name": "Наружная ротация плеча с резиной",
+    "aliases": [
+      "Band Shoulder External Rotation"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1178,
+    "key": "single-arm-kb-sotts-press",
+    "name": "Жим Сотса с гирей одной рукой",
+    "aliases": [
+      "Single Arm KB Sotts Press"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1179,
+    "key": "hip-openers",
+    "name": "Упражнения на раскрытие таза",
+    "aliases": [
+      "Hip Openers"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1180,
+    "key": "hang-from-pull-up-bar",
+    "name": "Вис на перекладине",
+    "aliases": [
+      "Hang from Pull-up Bar"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1181,
+    "key": "pvc-shoulder-dislocates",
+    "name": "Выкруты плеч с палкой",
+    "aliases": [
+      "PVC Shoulder Dislocates"
+    ],
+    "video": "https://youtu.be/6c1zwNAVnMw",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1182,
+    "key": "lateral-band-steps",
+    "name": "Приставные шаги с резиной",
+    "aliases": [
+      "Lateral Band Steps"
+    ],
+    "video": "https://youtu.be/vzmAkMLapOI",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1185,
+    "key": "t2r",
+    "name": "Подносы ног к кольцам",
+    "aliases": [
+      "T2R",
+      "Toes to rings"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1186,
+    "key": "arch-hold",
+    "name": "Удержание прогиба лёжа на животе",
+    "aliases": [
+      "Arch Hold"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1187,
+    "key": "hollow-hold",
+    "name": "Удержание «лодочки» на спине",
+    "aliases": [
+      "Hollow Hold"
+    ],
+    "video": "",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1188,
+    "key": "clean-warm-up",
+    "name": "Разминка перед взятием на грудь",
+    "aliases": [
+      "Clean Warm Up"
+    ],
+    "video": "https://youtu.be/WHYV7VMT8bI",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1190,
+    "key": "banded-triceps-extanded",
+    "name": "Разгибание рук с резиной на трицепс",
+    "aliases": [
+      "Banded Triceps Extanded",
+      "Разгибание резины",
+      "Banded triceps extension"
+    ],
+    "video": "https://youtu.be/Q0Sa_HM1oL4",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1191,
+    "key": "split-strict-press",
+    "name": "Строгий жим в ножницах",
+    "aliases": [
+      "Split Strict Press"
+    ],
+    "video": "https://youtu.be/7K-2mDB0NzE",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1192,
+    "key": "push-jerk",
+    "name": "Толчковый швунг",
+    "aliases": [
+      "Push Jerk"
+    ],
+    "video": "https://youtu.be/ERZVyB3Smv4",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1193,
+    "key": "barbell-jump-squats",
+    "name": "Выпрыгивания из приседа с грифом",
+    "aliases": [
+      "Barbell Jump Squats",
+      "Прыжки с грифом"
+    ],
+    "video": "https://youtu.be/uHaD4JxQLrw",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1194,
+    "key": "ring-row",
+    "name": "Горизонтальные подтягивания на кольцах",
+    "aliases": [
+      "Ring Row"
+    ],
+    "video": "https://youtu.be/Ty8iYCFO6UI",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1195,
+    "key": "ring-support-hold",
+    "name": "Удержание упора на кольцах",
+    "aliases": [
+      "Ring Support Hold",
+      "Удержание в упоре на кольцах"
+    ],
+    "video": "https://youtu.be/GsucRgjsX1A",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1196,
+    "key": "t2e",
+    "name": "Подносы коленей к локтям",
+    "aliases": [
+      "T2E"
+    ],
+    "video": "https://youtu.be/RVWOl81vJcA",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1198,
+    "key": "seated-strict-press",
+    "name": "Строгий жим сидя",
+    "aliases": [
+      "Seated Strict Press",
+      "Жим сидя"
+    ],
+    "video": "https://youtu.be/mvpL5PHTL1U",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1199,
+    "key": "squat-box-jump",
+    "name": "Прыжок на тумбу из приседа",
+    "aliases": [
+      "Squat Box Jump",
+      "Прыжки на бокс из седа"
+    ],
+    "video": "https://youtu.be/QIjTbRWJL1I",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1201,
+    "key": "ohs",
+    "name": "Присед со штангой над головой",
+    "aliases": [
+      "OHS",
+      "Оверхед приседания",
+      "Overhead squat"
+    ],
+    "video": "https://youtu.be/hJeN8FBy8uQ",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1202,
+    "key": "split-push-press",
+    "name": "Жимовой швунг в ножницах",
+    "aliases": [
+      "Split Push Press"
+    ],
+    "video": "https://youtu.be/7vEaKGktJtI",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1203,
+    "key": "strict-press-snatch-grip",
+    "name": "Жим штанги из-за головы рывковым хватом",
+    "aliases": [
+      "Strict Press Snatch Grip"
+    ],
+    "video": "https://youtu.be/VVi8qbPGqW8",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1204,
+    "key": "hang-squat-clean",
+    "name": "Взятие на грудь с виса в сед",
+    "aliases": [
+      "Hang Squat Clean",
+      "Взятие с виса в сед"
+    ],
+    "video": "https://youtu.be/-XGoEneJVKE",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1205,
+    "key": "hang-power-clean",
+    "name": "Взятие на грудь с виса в стойку",
+    "aliases": [
+      "Hang Power Clean",
+      "Взятие с виса в стойку"
+    ],
+    "video": "https://youtu.be/OKWfwsqR9UY",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1206,
+    "key": "snatch",
+    "name": "Рывок штанги",
+    "aliases": [
+      "Snatch",
+      "Рывок"
+    ],
+    "video": "https://youtu.be/9HMDUrmWaW0",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1207,
+    "key": "snatch-from-blocks-below-knees",
+    "name": "Рывок с плинтов ниже колен",
+    "aliases": [
+      "Snatch From Blocks Below Knees"
+    ],
+    "video": "https://youtu.be/exwR7K-AhwA",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1208,
+    "key": "power-snatch-from-blocks-below-knees",
+    "name": "Рывок в стойку с плинтов ниже колен",
+    "aliases": [
+      "Power Snatch From Blocks Below Knees"
+    ],
+    "video": "https://youtu.be/hVnD7NTX93Q",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1209,
+    "key": "power-clean-from-blocks-below-knees",
+    "name": "Взятие на грудь в стойку с плинтов ниже колен",
+    "aliases": [
+      "Power Clean From Blocks Below Knees",
+      "Взятие в стойку с плинтов ниже колен"
+    ],
+    "video": "https://youtu.be/YCSyttRyZfo",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1210,
+    "key": "squat-clean-from-blocks-below-knees",
+    "name": "Взятие на грудь в сед с плинтов ниже колен",
+    "aliases": [
+      "Squat Clean From Blocks Below Knees",
+      "Взятие в сед с плинтов ниже колен"
+    ],
+    "video": "https://youtu.be/-CvDensmwLo",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1212,
+    "key": "squat-clean",
+    "name": "Взятие на грудь в сед",
+    "aliases": [
+      "Squat Clean",
+      "Взятие в сед"
+    ],
+    "video": "https://youtu.be/Sd-oElJ3LJ0",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1213,
+    "key": "push-press",
+    "name": "Жимовой швунг",
+    "aliases": [
+      "Push Press",
+      "Швунг жимовой"
+    ],
+    "video": "https://youtu.be/9zTHz_cWWhw",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1215,
+    "key": "strict-press",
+    "name": "Строгий жим штанги стоя",
+    "aliases": [
+      "Strict Press",
+      "Жим стоя"
+    ],
+    "video": "https://youtu.be/BZLt7Pd590Y",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1216,
+    "key": "power-clean-from-blocks-above-knees",
+    "name": "Взятие на грудь в стойку с плинтов выше колен",
+    "aliases": [
+      "Power Clean From Blocks Above Knees",
+      "Взятие в стойку с плинтов выше колен"
+    ],
+    "video": "https://youtu.be/WNWdJUwvi3c",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1217,
+    "key": "clean-from-blocks-above-knees",
+    "name": "Взятие на грудь в сед с плинтов выше колен",
+    "aliases": [
+      "Clean From Blocks Above Knees",
+      "Взятие в сед с плинтов выше колен"
+    ],
+    "video": "https://youtu.be/3x0avD3ZJRU",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1218,
+    "key": "clean-pull-from-blocks-above-knees",
+    "name": "Толчковая тяга с плинтов выше колен",
+    "aliases": [
+      "Clean Pull From Blocks Above Knees",
+      "Тяга толчковая с плинтов выше колен"
+    ],
+    "video": "https://youtu.be/Rc42fUczzkQ",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1219,
+    "key": "power-snatch-from-blocks-above-knees",
+    "name": "Рывок в стойку с плинтов выше колен",
+    "aliases": [
+      "Power Snatch From Blocks Above Knees"
+    ],
+    "video": "https://youtu.be/UibK-XfzHQE",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1220,
+    "key": "snatch-from-blocks-above-knees",
+    "name": "Рывок с плинтов выше колен",
+    "aliases": [
+      "Snatch From Blocks Above Knees"
+    ],
+    "video": "https://youtu.be/rVPkGTKGbmM",
+    "usual": "",
+    "uses": 0
+  },
+  {
+    "id": -1221,
+    "key": "snatch-pull-from-blocks-above-knees",
+    "name": "Рывковая тяга с плинтов выше колен",
+    "aliases": [
+      "Snatch Pull From Blocks Above Knees",
+      "Тяга рывковая с плинтов выше колен"
+    ],
+    "video": "https://youtu.be/v6kDWjj496U",
+    "usual": "",
+    "uses": 0
+  }
+]

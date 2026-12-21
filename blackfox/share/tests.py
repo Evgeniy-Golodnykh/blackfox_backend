@@ -7,7 +7,7 @@ from rest_framework.test import APITestCase
 
 from activity.models import ActivityDay
 from programs.models import (
-    ProgramDay, ProgramEnrollment, TrainingProgram, WorkoutLog,
+    OwnWorkout, ProgramDay, ProgramEnrollment, TrainingProgram, WorkoutLog,
 )
 from training.models import FoodDiary
 
@@ -42,6 +42,24 @@ class DataTests(TestCase):
 
     def setUp(self):
         self.anna = make_user()
+
+    def test_all_completed_training_in_a_week(self):
+        def own(user, when, done=True):
+            OwnWorkout.objects.create(user=user, done_on=when,
+                                      done=done, kind='run')
+        own(self.anna, TODAY)
+        own(self.anna, TODAY, False)
+        own(self.anna, TODAY + timedelta(days=1))
+        own(make_user('bob'), TODAY)
+        self.assertTrue(options(self.anna, TODAY)['training'])
+        program = TrainingProgram.objects.get(slug='hyrox')
+        day = ProgramDay.objects.create(program=program, day=1,
+                                        title='Сила', base='x')
+        WorkoutLog.objects.create(user=self.anna, day=day, done_on=TODAY)
+        data = build(self.anna, 26, {}, TODAY)
+        self.assertEqual(data['count'], 2)
+        self.assertEqual(data['rows'][0]['titles'], ['Сила', 'Бег'])
+        self.assertIsNone(build(self.anna, 26, {}, TODAY - timedelta(days=7)))
 
     def test_a_day_of_food(self):
         for back in range(3):
@@ -213,12 +231,30 @@ class DataTests(TestCase):
         self.assertEqual(found['weeks'][0]['label'], 'Эта неделя')
         self.assertEqual(found['weight'], [])
         self.assertIsNone(found['reason'])
-        self.assertEqual(found['streak'], {'days': 2, 'date': '2026-12-03',
-                                           'label': '2 дня'})
+        self.assertIsNone(found['streak'])
         food(self.anna, TODAY - timedelta(days=2))
+        pair = options(self.anna, TODAY)['streak']
+        self.assertEqual(pair, {'days': 2, 'date': '2026-12-02',
+                                'label': '2 дня'})
+        sticker = build(self.anna, 19, {'date': pair['date']}, TODAY)
+        self.assertEqual(sticker['streak'], 2)
+        food(self.anna, TODAY - timedelta(days=3))
         reason = options(self.anna, TODAY)['reason']
         self.assertEqual(reason['title'], '🔥 3 дня подряд в норме')
         self.assertEqual(reason['variant'], 19)
+
+    def test_evening_sticker_and_default_cutoff(self):
+        for n in range(1, 31):
+            food(self.anna, TODAY - timedelta(days=n - 1))
+            if n in (7, 14, 30):
+                params = {'date': TODAY.isoformat()}
+                for when in (TODAY, TODAY + timedelta(days=1)):
+                    card = build(self.anna, 19, params, when)
+                    self.assertEqual(card['streak'], n)
+                    self.assertEqual(card['date'], params['date'])
+                self.assertEqual(
+                    build(self.anna, 19, {}, TODAY)['streak'], n - 1
+                )
 
     def test_streak(self):
         self.assertIsNone(build(self.anna, 19, {}, TODAY))

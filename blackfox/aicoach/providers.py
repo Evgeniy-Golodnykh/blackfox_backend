@@ -24,6 +24,10 @@ class ProviderError(Exception):
     """The service failed or is not configured."""
 
 
+class IncompleteResponseError(ProviderError):
+    """Response exhausted the completion budget."""
+
+
 def name():
     return (getattr(settings, 'AI_PROVIDER', '') or '').strip().lower()
 
@@ -343,8 +347,16 @@ class OpenAIProvider:
         except (ValueError, KeyError, IndexError, TypeError) as error:
             raise ProviderError('Непонятный ответ сервиса ИИ.') from error
         usage = data.get('usage') or {}
-        self.usage = (int(usage.get('prompt_tokens') or 0),
-                      int(usage.get('completion_tokens') or 0))
+        self.usage = (
+            int(usage.get('prompt_tokens') or 0),
+            int(usage.get('completion_tokens') or 0),
+        )
+        if data['choices'][0].get('finish_reason') == 'length':
+            logger.warning(
+                'Фокс: ответ обрезан на лимите %s токенов',
+                body['max_completion_tokens'],
+            )
+            raise IncompleteResponseError('Ответ ИИ обрезан.')
         if not text.strip():
             raise ProviderError('Пустой ответ сервиса ИИ.')
         return text
