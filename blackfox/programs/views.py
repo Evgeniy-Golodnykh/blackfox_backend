@@ -16,7 +16,7 @@ from programs.access import (
     trial_left, weeks_of,
 )
 from programs.models import (
-    ProgramDay, ProgramEnrollment, TrainingProgram, WorkoutLog,
+    ProgramDay, ProgramEnrollment, TrainingProgram, WorkoutLog, WorkoutSkip,
 )
 from programs.preview import staff_overview, teaser
 from programs.staff import can_manage
@@ -53,6 +53,7 @@ def log_data(log):
         'feel': log.feel,
         'note': log.note,
         'effort': log.effort,
+        'actual_minutes': log.actual_minutes,
     }
 
 
@@ -288,7 +289,7 @@ class LogSerializer(serializers.ModelSerializer):
     class Meta:
         model = WorkoutLog
         fields = ('level', 'result', 'feel', 'note', 'effort',
-                  'exercises')
+                  'actual_minutes', 'exercises')
 
 
 def open_day(request, slug, day, writing=False):
@@ -328,14 +329,35 @@ class ProgramDayView(APIView):
             return found
         enrollment, row, _ = found
         log = WorkoutLog.objects.filter(user=request.user, day=row).first()
-        return Response(self.data(row, log))
+        return Response(self.data(row, log, request.user))
 
+    @transaction.atomic
     def put(self, request, slug, day):
         found = open_day(request, slug, day, writing=True)
         if isinstance(found, Response):
             return found
         enrollment, row, today = found
         log = WorkoutLog.objects.filter(user=request.user, day=row).first()
+        ProgramEnrollment.objects.select_for_update().get(pk=enrollment.pk)
+        skips = WorkoutSkip.objects.filter(user=request.user, day=row)
+        if 'skip_reason' in request.data:
+            reason = request.data['skip_reason']
+            if len(request.data) != 1 or WorkoutLog.objects.filter(
+                    user=request.user, day=row).exists():
+                raise serializers.ValidationError('Уже есть результат')
+            if reason is None:
+                skips.delete()
+            else:
+                if day_date(enrollment, row.day) > today:
+                    raise serializers.ValidationError('День ещё не наступил')
+                reason = serializers.CharField(max_length=160).run_validation(
+                    reason)
+                WorkoutSkip.objects.update_or_create(
+                    user=request.user, day=row, defaults={'reason': reason})
+            return Response(self.data(row, None, request.user))
+        if not request.data and skips.exists():
+            raise serializers.ValidationError('Укажите результат')
+        skips.delete()
         serializer = LogSerializer(log, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
@@ -343,7 +365,7 @@ class ProgramDayView(APIView):
                 user=request.user, day=row, defaults={'done_on': today})
             serializer.instance = log
             log = serializer.save()
-        return Response(self.data(row, log))
+        return Response(self.data(row, log, request.user))
 
     def delete(self, request, slug, day):
         found = open_day(request, slug, day, writing=True)
@@ -353,7 +375,7 @@ class ProgramDayView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @staticmethod
-    def data(row, log):
+    def data(row, log, user):
         days = list(row.program.days.values_list('day', flat=True))
         later = [d for d in days if d > row.day]
         earlier = [d for d in days if d < row.day]
@@ -371,6 +393,8 @@ class ProgramDayView(APIView):
                 'hard': row.hard or row.base,
             },
             'log': log_data(log),
+            'skip_reason': WorkoutSkip.objects.filter(
+                user=user, day=row).values_list('reason', flat=True).first(),
             'prev_day': earlier[-1] if earlier else None,
             'next_day': later[0] if later else None,
         }

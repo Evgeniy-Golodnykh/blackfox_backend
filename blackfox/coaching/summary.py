@@ -270,7 +270,7 @@ def replies_block(coach, ids, today):
 def summary(viewer, period=30, now=None):
     from coaching.models import DayComment
     from coaching.panel import panel_rows
-    from programs.load import sessions_by_user
+    from programs.load import focus, sessions_by_user
     from programs.models import ProgramEnrollment
     from training.models import Project
     from users.analytics import retention
@@ -356,7 +356,9 @@ def summary(viewer, period=30, now=None):
         'retention_30': {'percent': retention_now,
                          'previous': retention_then},
         'food': food_block(food_ids, planned, projects, fed, today, period),
-        'training': training_block(train_ids, sessions, today, period),
+        'training': training_block(
+            train_ids, {u: focus(v, viewer) for u, v in sessions.items()},
+            today, period),
         'programs': programs_block(train_ids, sessions, today),
         'attention': sorted(attention, key=lambda a: -a['severity']),
         # A plan first: a client without one has nothing to follow yet.

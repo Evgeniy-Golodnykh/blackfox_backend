@@ -130,25 +130,28 @@ def checkin_reasons(user, today):
     return reasons
 
 
-def training_reasons(sessions, own, today):
+def training_reasons(sessions, own, today, viewer=None):
     """Workouts harder than planned, skipped ones, a jump in the load —
     the same signals as on the client's «Тренировки» card."""
 
-    from programs.load import signals
+    from programs.load import focus, signals
 
     now = signals(sessions, own, today)
+    plan = signals(focus(sessions, viewer), [], today)
     reasons = []
-    if now['tolerance'] and now['tolerance']['state'] == 'harder':
+    if plan['tolerance'] and plan['tolerance']['state'] == 'harder':
         reasons.append(reason('harder', 'Тяжелее плана 2 раза подряд',
                               URGENT))
-    for alert in now['alerts']:
+    alerts = [a for a in now['alerts'] if a['kind'] == 'spike']
+    alerts += [a for a in plan['alerts'] if a['kind'] == 'missed']
+    for alert in alerts:
         if alert['kind'] == 'spike':
             reasons.append(reason(
                 'spike', f"Нагрузка +{alert['pct']}% за неделю", URGENT))
         else:
             count = alert['count']
             reasons.append(reason(
-                'missed', f'Пропуски тренировок подряд: {count}',
+                'missed', f'Тренировок без отчёта подряд: {count}',
                 URGENT if count >= MISSED_URGENT else WATCH))
     return reasons
 
@@ -162,11 +165,11 @@ def waiting_reasons(user, project, joined_at, now):
 
 
 def reasons_for(user, project, joined_at, sessions, own, now, today,
-                food=True):
+                food=True, viewer=None):
     """Why this client needs a word, most urgent first. Without `food` —
     a coach who leads only their workouts — just the training ones."""
 
-    reasons = training_reasons(sessions, own, today)
+    reasons = training_reasons(sessions, own, today, viewer)
     if food:
         reasons = (waiting_reasons(user, project, joined_at, now)
                    + food_reasons(user, project, today)
@@ -206,7 +209,7 @@ def attention_for(coach, now=None):
         project = projects.get(user.pk)
         reasons = reasons_for(user, project,
                               joined.get(user.pk), sessions[user.pk],
-                              own[user.pk], now, today)
+                              own[user.pk], now, today, viewer=coach)
         if not reasons:
             continue
         rows.append({

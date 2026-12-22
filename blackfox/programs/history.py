@@ -20,11 +20,12 @@ def history(user):
     OwnWorkout or None; `minutes` — None when nobody wrote them."""
 
     rows = [{
-        'date': on, 'sport': SPORTS.get(sport or slug), 'minutes': minutes,
-    } for on, sport, slug, minutes in WorkoutLog.objects.filter(
+        'date': on, 'sport': SPORTS.get(sport or slug),
+        'minutes': actual or minutes,
+    } for on, sport, slug, minutes, actual in WorkoutLog.objects.filter(
         user=user,
     ).values_list('done_on', 'day__program__info__sport',
-                  'day__program__slug', 'day__minutes')]
+                  'day__program__slug', 'day__minutes', 'actual_minutes')]
     rows += [{
         'date': on, 'minutes': minutes,
         'sport': None if kind == OwnWorkout.Kind.OTHER else kind,

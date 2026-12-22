@@ -11,6 +11,8 @@ load against the last, whether the client finds them harder or easier
 than planned, and a warning when the load jumps or workouts are missed.
 """
 
+from collections import Counter
+from copy import copy
 from datetime import timedelta
 
 from django.shortcuts import get_object_or_404
@@ -28,9 +30,10 @@ from programs.access import (
 )
 from programs.admin_api import CanManageProgram
 from programs.models import (
-    OwnWorkout, ProgramEnrollment, TrainingProgram, WorkoutLog,
+    OwnWorkout, ProgramEnrollment, TrainingProgram, WorkoutLog, WorkoutSkip,
 )
 
+LEGACY = object()
 EFFORT = 6  # «нормально» when nothing is known
 MINUTES = 60
 WEEKS_BACK = 8
@@ -54,7 +57,8 @@ def planned_load(day):
 
 def done_load(log):
     day = log.day
-    return (log.effort or day.effort or EFFORT) * (day.minutes or MINUTES)
+    return (log.effort or day.effort or EFFORT) * (
+        log.actual_minutes or day.minutes or MINUTES)
 
 
 def own_load(own):
@@ -97,6 +101,8 @@ def sessions_by_user(ids, today):
     logs = {(log.user_id, log.day_id): log
             for log in WorkoutLog.objects.filter(
                 user_id__in=ids).select_related('day')}
+    skips = set(WorkoutSkip.objects.filter(
+        user_id__in=ids).values_list('user_id', 'day_id'))
     rows = {pk: [] for pk in ids}
     for e in enrollments:
         start = visible_from(e)
@@ -105,11 +111,58 @@ def sessions_by_user(ids, today):
             log = logs.get((e.user_id, day.pk))
             if on >= start and (log or in_reach(e, on, today)):
                 # The prefetched program: titles without more queries.
+                day = copy(day)
+                day.reported_skip = (e.user_id, day.pk) in skips
                 day.program = e.program
                 rows[e.user_id].append((on, day, log))
     for mine in rows.values():
         mine.sort(key=lambda r: r[0])
     return rows
+
+
+def primary(sessions, viewer):
+    """Only an active assignment by this coach is a default plan."""
+    for _, day, _ in sessions:
+        personal = personal_of(day.program)
+        if (personal and personal.status == 'active'
+                and personal.coach_id == getattr(viewer, 'pk', None)):
+            return day.program.slug
+    return None
+
+
+def focus(sessions, viewer):
+    slug = primary(sessions, viewer)
+    if slug is None:
+        if any(personal_of(d.program) for _, d, _ in sessions):
+            return []
+        ids = {d.program_id for _, d, _ in sessions}
+        return sessions if len(ids) == 1 else []
+    return [s for s in sessions if s[1].program.slug == slug]
+
+
+def actual(user, today):
+    logs = WorkoutLog.objects.filter(
+        user=user, done_on__lte=today).select_related(
+            'day__program__info').order_by('done_on', 'pk')
+    return [(log.done_on, log.day, log) for log in logs]
+
+
+def scopes(request, user, today):
+    from rest_framework.exceptions import NotFound
+
+    rows = sessions_of(user, today)
+    programs = {d.program.slug: d.program.title for _, d, _ in rows}
+    slug = request.query_params.get('program')
+    mode = request.query_params.get('scope')
+    if mode == 'coach' and not slug:
+        slug = primary(rows, request.user)
+    if slug and slug not in programs:
+        raise NotFound('Программа недоступна')
+    if not slug and not mode and len(programs) <= 1:
+        return rows, LEGACY, programs
+    if not slug:
+        return actual(user, today), None, programs
+    return [r for r in rows if r[1].program.slug == slug], slug, programs
 
 
 def sessions_of(user, today):
@@ -135,7 +188,7 @@ def tolerance(sessions, today):
             'plan': last[-1][1]}
 
 
-def signals(sessions, own, today):
+def signals(sessions, own, today, skipped=()):
     """This week against the last (rolling 7 days, so Monday isn't
     «−90%»), how the client takes it, and what needs the coach's eye."""
 
@@ -162,8 +215,9 @@ def signals(sessions, own, today):
         alerts.append({'kind': 'spike', 'pct': change})
     missed = 0
     since = today - timedelta(days=FRESH_DAYS)
-    for _, _, log in reversed([s for s in sessions if since <= s[0] < today]):
-        if log:
+    for _, day, log in reversed([s for s in sessions
+                                 if since <= s[0] < today]):
+        if log or day.pk in skipped or getattr(day, 'reported_skip', False):
             break
         missed += 1
     if missed >= MISSED:
@@ -200,17 +254,18 @@ def own_by_user(ids, today):
     return rows
 
 
-def summaries(ids, today):
+def summaries(ids, today, viewer=None):
     """{user id: {programs, done, planned}} for the coach's list — None
     for a client who neither takes a program nor trains on their own."""
 
     ids = list(ids)
-    sessions, own = sessions_by_user(ids, today), own_by_user(ids, today)
+    sessions = sessions_by_user(ids, today)
     rows = {}
     for pk in ids:
-        dots = dots_of(sessions[pk], own[pk], today)
+        mine = focus(sessions[pk], viewer)
+        dots = dots_of(mine, [], today)
         programs = []
-        for _, day, _ in sessions[pk]:
+        for _, day, _ in mine:
             if day.program.title not in programs:
                 programs.append(day.program.title)
         planned = sum(len(w) for w in dots)
@@ -220,11 +275,14 @@ def summaries(ids, today):
     return rows
 
 
-def week_rows(user, start, today):
+def week_rows(user, start, today, selection):
     """One week's workouts for the coach: what was planned, how it went,
     the client's result and words."""
 
+    sessions, slug, _ = selection
     end = start + timedelta(days=6)
+    skips = dict(WorkoutSkip.objects.filter(user=user).values_list(
+        'day_id', 'reason'))
     rows = [{
         'date': on,
         'kind': 'program',
@@ -232,11 +290,15 @@ def week_rows(user, start, today):
         'title': day.title,
         'plan': day.effort,
         'minutes': day.minutes,
+        'actual_minutes': log.actual_minutes if log else None,
+        'skip_reason': skips.get(day.pk) if not log else None,
         'done': bool(log),
         'effort': log.effort if log else None,
         'result': log.result if log else '',
         'note': log.note if log else '',
-    } for on, day, log in sessions_of(user, today) if start <= on <= end]
+    } for on, day, log in sessions if start <= on <= end]
+    if slug and slug != LEGACY:
+        return rows
     rows += [{
         'date': own.done_on,
         'kind': 'own',
@@ -250,6 +312,8 @@ def week_rows(user, start, today):
         'note': own.note,
     } for own in OwnWorkout.objects.filter(
         user=user, done_on__gte=start, done_on__lte=end)]
+    if not slug:
+        rows = [r for r in rows if r['done'] and r['date'] <= today]
     rows.sort(key=lambda r: r['date'])
     return rows
 
@@ -271,14 +335,57 @@ def span_of(sessions, today, whole):
     return first, count
 
 
-def load_of(user, today, whole=False):
-    sessions = sessions_of(user, today)
+def week_quality(sessions, own, today, skipped):
+    """Only scheduled program days count towards program completion."""
+    logged = [(day, log) for _, day, log in sessions if log]
+    extra = [o for o in own if o.done]
+    missed = [day for _, day, log in sessions if not log and day.pk in skipped]
+    missing = [on for on, day, log in sessions
+               if not log and day.pk not in skipped]
+    missing.extend(o.done_on for o in own if not o.done)
+    rated = sum(bool(log.effort) for _, log in logged)
+    rated += sum(bool(o.effort) for o in extra)
+    planned = sum(bool(day.effort) and not log.effort
+                  for day, log in logged)
+    return {
+        'assigned': len(sessions),
+        'skipped': len(missed),
+        'completed': len(logged),
+        'own_done': len(extra),
+        'unreported': sum(on < today for on in missing),
+        'pending': sum(on >= today for on in missing),
+        'rated': rated,
+        'plan_effort': planned,
+        'default_effort': len(logged) + len(extra) - rated - planned,
+        'reported_minutes': (sum(o.minutes or 0 for o in extra)
+                             + sum(log.actual_minutes or 0
+                                   for _, log in logged)),
+        'plan_minutes': sum(day.minutes or 0 for day, log in logged
+                            if not log.actual_minutes),
+        'default_minutes': MINUTES * (
+            sum(not (log.actual_minutes or day.minutes)
+                for day, log in logged)
+            + sum(not o.minutes for o in extra)),
+    }
+
+
+def load_of(user, today, selection, whole=False):
+    sessions, slug, programs = selection
+    general = slug is None
+    scoped = slug not in (None, LEGACY)
+    skipped = set(WorkoutSkip.objects.filter(user=user).values_list(
+        'day_id', flat=True))
     first, count = span_of(sessions, today, whole)
     own = list(OwnWorkout.objects.filter(
         user=user,
         done_on__gte=min(first, monday(today) - timedelta(weeks=WEEKS_BACK)),
         done_on__lte=max(first + timedelta(weeks=count),
                          today + timedelta(weeks=WEEKS_AHEAD))))
+
+    if general:
+        own = [o for o in own if o.done and o.done_on <= today]
+    if scoped:
+        own = []
 
     weeks = []
     for i in range(count):
@@ -289,25 +396,48 @@ def load_of(user, today, whole=False):
         done = [s for s in mine if s[2]] + [o for o in mine_own if o.done]
         weeks.append({
             'start': start,
-            'plan': sum(planned_load(day) for _, day, _ in mine),
+            'plan': 0 if general else sum(planned_load(d) for _, d, _ in mine),
             'fact': (sum(done_load(log) for _, _, log in mine if log)
                      + sum(own_load(o) for o in mine_own if o.done)
                      if start <= today else None),
             'planned': len(mine) + len(mine_own),
             'done': len(done),
+            'quality': week_quality(mine, mine_own, today, skipped),
             'effort': mean([log.effort for _, _, log in mine
                             if log and log.effort]
                            + [o.effort for o in mine_own
                               if o.done and o.effort]),
         })
 
+        if general:
+            from programs.history import SPORTS
+
+            types = Counter(o.kind for o in mine_own)
+            for _, d, _ in mine:
+                sport = getattr(getattr(d.program, 'info', None), 'sport', '')
+                kind = SPORTS.get(sport or d.program.slug, 'other')
+                types[kind] += 1
+            labels = dict(OwnWorkout.Kind.choices)
+            counts = Counter(d.program.slug for _, d, _ in mine)
+            weeks[-1]['by_program'] = dict(counts)
+            weeks[-1]['sports'] = [
+                {'name': labels.get(k, 'Другое'), 'count': v}
+                for k, v in types.most_common()]
+            weeks[-1]['planned'] = 0
+            weeks[-1]['quality']['assigned'] = 0
+
     dots = dots_of(sessions, own, today)
-    now = signals(sessions, own, today)
+    now = signals(sessions, own, today, skipped)
+    if general:
+        now['tolerance'] = None
+        now['alerts'] = [a for a in now['alerts'] if a['kind'] == 'spike']
     return {
+        'programs': [{'slug': k, 'title': v} for k, v in programs.items()],
+        'selected': slug if scoped else None,
         'weeks': weeks,
-        'has_program': bool(sessions),
+        'has_program': bool(slug and sessions),
         'done': sum(sum(w) for w in dots),
-        'planned': sum(len(w) for w in dots),
+        'planned': 0 if general else sum(len(w) for w in dots),
         'dots': dots,
         'week_load': now['week'],
         'last_load': now['last'],
@@ -332,8 +462,9 @@ class LoadView(APIView):
 
     def get(self, request):
         user = target_user(request)
+        today = local_today(user)
         return Response(load_of(
-            user, local_today(user),
+            user, today, selection=scopes(request, user, today),
             whole=request.query_params.get('period') == 'all'))
 
 
@@ -349,7 +480,9 @@ class LoadWeekView(APIView):
         if day is None:
             return Response({'detail': 'Укажите неделю: start=ГГГГ-ММ-ДД.'},
                             status=status.HTTP_400_BAD_REQUEST)
-        return Response(week_rows(user, monday(day), local_today(user)))
+        today = local_today(user)
+        return Response(week_rows(user, monday(day), today,
+                                  scopes(request, user, today)))
 
 
 def program_insights(program, today):

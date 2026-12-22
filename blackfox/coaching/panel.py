@@ -109,7 +109,7 @@ def personal_of(personal, sessions, own, today):
             week.append('done')
         else:
             week.append('ahead' if on >= today else 'missed')
-    tolerance = now['tolerance']
+    tolerance = signals(mine, [], today)['tolerance']
     return {
         'slug': program.slug,
         'until': until,
@@ -192,7 +192,8 @@ def panel_rows(viewer, now=None):
         if user.is_active:
             reasons = reasons_for(
                 user, project, link.joined_at if link else None,
-                sessions[user.pk], own[user.pk], now, today, food=food)
+                sessions[user.pk], own[user.pk], now, today, food=food,
+                viewer=viewer)
             if train is not None:
                 reasons = runway_reasons(train, today) + reasons
         row = {

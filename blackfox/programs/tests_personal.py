@@ -545,6 +545,8 @@ class AssistTests(PersonalCase):
             json.loads(data)['completed_by_week_oldest_first'], [2, 0, 0, 1]
         )
         self.assertEqual(json.loads(data)['completed_total'], 3)
+        self.assertEqual(json.loads(data)['target_completed'], 1)
+        self.assertEqual(json.loads(data)['additional_completed'], 2)
         url = '/api/coach/personal/first-week/load/'
         args = {
             'start': str(START + timedelta(days=1)),

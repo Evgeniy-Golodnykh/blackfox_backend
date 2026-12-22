@@ -135,7 +135,7 @@ class MyClientsView(APIView):
             'user_id', 'id'))
         users = User.objects.filter(pk__in=ids)
         contacts = contacts_of(list(ids))
-        training = summaries(ids, timezone.localdate())
+        training = summaries(ids, timezone.localdate(), coach)
         rows = [{
             'id': u.pk,
             'username': u.username,

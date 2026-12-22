@@ -38,6 +38,115 @@ class LoadTests(APITestCase):
             user=self.anna, day=self.days[day], effort=effort,
             done_on=START + timedelta(days=day - 1))
 
+    def test_quality(self):
+        self.log(1, None)
+        OwnWorkout.objects.create(user=self.anna, done=True, minutes=35,
+                                  effort=8, done_on=START)
+        with at(5):
+            weeks = self.client.get(URL).json()['weeks']
+        week = next(w for w in weeks if w['start'] == str(START))
+        self.assertEqual(week['quality'], {
+            'skipped': 0, 'assigned': 3, 'completed': 1, 'own_done': 1,
+            'pending': 1, 'unreported': 1,
+            'rated': 1, 'plan_effort': 1, 'default_effort': 0,
+            'reported_minutes': 35, 'plan_minutes': 60,
+            'default_minutes': 0,
+        })
+        self.assertEqual(week['fact'], 640)
+
+    def test_quality_without_plan(self):
+        self.enrollment.delete()
+        OwnWorkout.objects.create(user=self.anna, done=True, done_on=START)
+        with at(3):
+            weeks = self.client.get(URL).json()['weeks']
+        q = next(w['quality'] for w in weeks if w['start'] == str(START))
+        self.assertEqual(q['assigned'], 0)
+        self.assertEqual(q['default_effort'], 1)
+        self.assertEqual(q['default_minutes'], 60)
+        self.assertEqual(q['unreported'], 0)
+
+    @mock.patch('programs.views.local_today', return_value=START)
+    def test_skip_and_replace(self, _):
+        url = '/api/programs/hyrox/days/1/'
+
+        def put(**data):
+            return self.client.put(url, data, format='json')
+
+        self.assertEqual(put(skip_reason=' ').status_code, 400)
+        self.assertEqual(put(skip_reason='Работа').status_code, 200)
+        with at(3):
+            w = self.client.get(URL).json()['weeks'][7]
+        self.assertEqual(w['quality']['skipped'], 1)
+        self.assertEqual(w['quality']['unreported'], 0)
+        self.assertEqual(w['fact'], 0)
+        self.assertEqual(put(actual_minutes=0).status_code, 400)
+        self.assertEqual(self.client.get(url).json()['skip_reason'], 'Работа')
+        self.assertEqual(put(skip_reason=None).status_code, 200)
+        put(skip_reason='Отдых')
+        result = put(actual_minutes=42, effort=8).json()
+        self.assertIsNone(result['skip_reason'])
+        self.assertEqual(put(skip_reason='Работа').status_code, 400)
+        with at(3):
+            w = self.client.get(URL).json()['weeks'][7]
+        self.assertEqual(w['quality']['reported_minutes'], 42)
+        self.assertEqual(w['quality']['plan_minutes'], 0)
+        self.assertEqual(w['fact'], 336)
+
+    def test_separate_plans(self):
+        from programs.models import PersonalProgram
+        from coaching.models import CoachClient
+
+        fox = coach('max')
+        CoachClient.objects.create(client=self.anna, coach=fox)
+        other = TrainingProgram.objects.create(slug='second', title='Strength')
+        PersonalProgram.objects.create(
+            program=other, client=self.anna, coach=fox)
+        ProgramEnrollment.objects.create(
+            user=self.anna, program=other, started_on=START)
+        day = ProgramDay.objects.create(
+            program=other, day=1, minutes=50, effort=7)
+        WorkoutLog.objects.create(
+            day=day, user=self.anna, done_on=START,
+            actual_minutes=40, effort=7)
+        self.log(3, 6)
+        OwnWorkout.objects.create(user=self.anna, done_on=START,
+                                  done=True, minutes=30, effort=4)
+        with at(6):
+            overall = self.client.get(URL, {'scope': 'all'}).json()
+            self.assertEqual(overall['weeks'][7]['fact'], 760)
+            self.assertEqual(overall['weeks'][7]['done'], 3)
+            self.assertEqual(overall['weeks'][7]['plan'], 0)
+            self.assertFalse(overall['alerts'])
+            self.assertEqual(self.client.get(
+                URL, {'program': 'other'}).status_code, 404)
+            selected = self.client.get(URL, {'program': 'second'}).json()
+            self.assertEqual(selected['weeks'][7]['fact'], 280)
+            self.assertEqual(selected['weeks'][7]['planned'], 1)
+            self.assertEqual(selected['weeks'][7]['done'], 1)
+            self.client.force_authenticate(fox)
+            data = self.client.get(
+                URL, {'scope': 'coach', 'user': 'anna'}).json()
+            self.assertEqual(data['selected'], 'second')
+            self.assertEqual(data['weeks'][7]['fact'], 280)
+
+    def test_late_workout_is_counted_once_on_actual_date(self):
+        WorkoutLog.objects.create(
+            day=self.days[1], user=self.anna,
+            done_on=START + timedelta(days=7),
+            actual_minutes=50, effort=8)
+        with at(10):
+            all_weeks = self.client.get(URL, {'scope': 'all'}).json()['weeks']
+            selected = self.client.get(URL, {'program': 'hyrox'}).json()
+            days = self.client.get(URL + 'week/', {
+                'scope': 'all', 'start': str(START + timedelta(days=7)),
+            }).json()
+        self.assertEqual([w['fact'] for w in all_weeks[6:8]], [0, 400])
+        self.assertEqual(all_weeks[7]['by_program'], {'hyrox': 1})
+        self.assertEqual(selected['weeks'][6]['done'], 1)
+        self.assertEqual(selected['weeks'][7]['done'], 0)
+        self.assertEqual(len(days), 1)
+        self.assertEqual(days[0]['actual_minutes'], 50)
+
     def test_signals(self):
         for d in DAYS[:6]:
             self.log(d, 6)

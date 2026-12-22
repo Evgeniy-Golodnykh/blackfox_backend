@@ -69,12 +69,17 @@ def timeline(program, day, viewer=None, *, client=None, anchor=None):
     shared = viewer is not None and can_view(viewer, client)
     rows = []
 
-    def add(on, source, title, text, minutes, effort, log, name=''):
+    def add(on, source, title, text, minutes, effort, log, name='',
+            target=False, skipped=False):
         rows.append(
             dict(
                 day=day + (on - anchor).days,
                 date=on,
                 source=source,
+                target_program=target,
+                skipped=skipped,
+                actual_minutes=(minutes if source == 'own' else
+                                getattr(log, 'actual_minutes', None)),
                 program=name,
                 title=title,
                 text=text,
@@ -93,6 +98,10 @@ def timeline(program, day, viewer=None, *, client=None, anchor=None):
         planned = program.days.filter(
             day__gte=max(day - BACK_DAYS, 1), day__lt=day
         )
+        from programs.models import WorkoutSkip
+        skipped = set(WorkoutSkip.objects.filter(
+            user=client, day__program=program).values_list(
+                'day_id', flat=True))
         for d in planned.exclude(logs__user=client):
             add(
                 day_date(enrollment, d.day),
@@ -102,7 +111,7 @@ def timeline(program, day, viewer=None, *, client=None, anchor=None):
                 d.minutes,
                 d.effort,
                 None,
-                program.title,
+                program.title, target=True, skipped=d.pk in skipped,
             )
     logs = WorkoutLog.objects.filter(
         user=client, done_on__gte=since, done_on__lt=anchor
@@ -117,7 +126,7 @@ def timeline(program, day, viewer=None, *, client=None, anchor=None):
         source = ('personal' if hasattr(d.program, 'personal') else
                   'standard' if is_once(d.program) else 'subscription')
         add(log.done_on, source, d.title, d.base if mine else '',
-            d.minutes, d.effort, log, d.program.title)
+            d.minutes, d.effort, log, d.program.title, target=mine)
     if shared:
         for own in OwnWorkout.objects.filter(
             user=client, done=True, done_on__gte=since, done_on__lt=anchor
@@ -163,8 +172,13 @@ def brief(program, day, title, text, viewer=None):
                 else ''
             )
         )
+        if d['skipped']:
+            done = 'отмечен пропуск'
+        if d['actual_minutes']:
+            done += f", факт {d['actual_minutes']} мин"
+        scope = 'этот план' if d['target_program'] else 'доп. нагрузка'
         parts.append(
-            f'## {d["date"]} · {d["program"]} · {d["title"]} '
+            f'## {scope} · {d["date"]} · {d["program"]} · {d["title"]} '
             f'(план тяжести {d["effort"] or "—"}, {done})'
         )
     past = '\n'.join(parts) or 'Прошлых тренировок нет.'
@@ -173,7 +187,10 @@ def brief(program, day, title, text, viewer=None):
         for d in reversed(days)
         if d['text']
     )
-    head = f'Прошлые тренировки (сначала новые):\n{past}\n{plans}'[:LIMIT]
+    rule = ('Оцени выполнение только по этому плану. Для общей нагрузки '
+            'учти все сделанные занятия, включая дополнительные.\n')
+    head = (rule + f'Прошлые тренировки (сначала новые):\n{past}\n'
+            f'{plans}')[:LIMIT]
     if text is None:
         return head
     return f'{head}\n\nНовый день {day} · {title}:\n{text}'
@@ -269,6 +286,13 @@ REVIEW = (
     'из них. Сравни каждый новый\n'
     'семидневный период с предыдущими четырьмя, '
     'включая уже назначенные занятия.\n'
+    'Выполнение оценивай только по target_program=true. '
+    'Другие подписки и свои занятия не входят в план. '
+    'Для нагрузки и восстановления учитывай все выполненные '
+    'занятия, включая дополнительные, по одному разу. '
+    'actual_minutes — факт, minutes у программ — план. '
+    'skipped=true — явный пропуск. Без отметки нет отчёта. '
+    'Не вычисляй процент выполнения по числу всех занятий.\n'
     'Различай планы и фактические результаты. Нет '
     'отметки — выполнение неизвестно.\n'
     'Дни до start_day, включая отрицательные, '
@@ -331,6 +355,9 @@ def review_input(
                 day=entry['day'],
                 date=str(entry['date']),
                 source=entry['source'],
+                target_program=entry['target_program'],
+                skipped=entry['skipped'],
+                actual_minutes=entry['actual_minutes'],
                 program=clean(entry['program']),
                 title=clean(entry['title']),
                 plan=clean(entry['text'])[:750],
@@ -356,6 +383,8 @@ def review_input(
                 title=clean(d.title),
                 plan=text[:1000],
                 shortened=len(text) > 1000,
+                target_program=True,
+                actual_minutes=log.actual_minutes if log else None,
                 minutes=d.minutes,
                 effort=d.effort,
                 result=clean(log.result)[:300] if log else None,
@@ -370,6 +399,10 @@ def review_input(
     return json.dumps(
         dict(
             completed_total=sum(weekly),
+            target_completed=sum(bool(e['log']) and e['target_program']
+                                 for e in previous['days']),
+            additional_completed=sum(bool(e['log']) and not e['target_program']
+                                     for e in previous['days']),
             completed_by_week_oldest_first=weekly,
             start_date=str(anchor),
             combined=previous['combined'],

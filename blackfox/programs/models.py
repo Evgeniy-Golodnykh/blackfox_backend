@@ -104,8 +104,22 @@ class ProgramEnrollment(models.Model):
         return f'{self.user} · {self.program} с {self.started_on:%d.%m.%Y}'
 
 
+class WorkoutSkip(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    day = models.ForeignKey(ProgramDay, on_delete=models.CASCADE)
+    reason = models.CharField(max_length=160)
+
+    class Meta:
+        unique_together = ('user', 'day')
+
+
 class WorkoutLog(models.Model):
     """The diary: one entry per training day."""
+
+    actual_minutes = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(1440)])
 
     exercises = models.JSONField(default=list, blank=True)
 
