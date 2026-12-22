@@ -1,0 +1,48 @@
+name: bfn-fox62-2
+on:
+  push:
+    tags: ['bfn-fox62-2']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          sudo docker compose exec -T backend python manage.py migrate --check
+          sudo docker compose exec -T backend python manage.py check
+          sudo docker compose exec -T backend python manage.py shell <<'PY'
+          from programs.fox_result import PROMPT,preview
+          from aicoach import coach,providers
+          import hashlib,pathlib
+          assert hashlib.sha256(pathlib.Path('programs/fox_result.py').read_bytes()).hexdigest()=='87dfcdac5e68a9571ef9b7e70a322bc39369180730e3115122b22c84a616f3cc'
+          print('BFN_CODE_OK')
+          from django.conf import settings
+          from django.contrib.auth import get_user_model
+          from django.db import transaction,connection
+          from django.urls import resolve
+          from rest_framework.test import APIRequestFactory,force_authenticate
+          import json,requests
+          def fox():
+              from users.serializers import CustomUserSerializer
+              u=get_user_model().objects.filter(username='fayustov',is_active=True).first()
+              if not u or not coach.workout_preview_for(u):
+                  u=next((x for x in get_user_model().objects.filter(is_active=True,role='user') if coach.workout_preview_for(x)),None)
+              print('BFN_ELIGIBLE',bool(u),settings.AI_WORKOUT_PREVIEW, bool(u and CustomUserSerializer(u).data['ai_workout']), coach.over_budget(),flush=True)
+              assert not coach.over_budget()
+              out=providers.get().complete(PROMPT,[dict(role='user',content='Сделал пять кругов. В каждом 400 м бега за 1:40, потом 500 м гребли. Между кругами 90 секунд отдыха.')],max_tokens=1600,timeout=40)
+              result=preview(out)
+              print('BFN_LIVE',json.dumps(result,ensure_ascii=False),flush=True)
+              if not result or result['seconds']!=500:print('BFN_RAW',json.dumps(out[:500],ensure_ascii=False),flush=True)
+              return 'PREVIEW_OK'
+          for i in range(3):fox()
+          PY
