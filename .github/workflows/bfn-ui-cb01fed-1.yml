@@ -1,0 +1,52 @@
+name: bfn-ui-cb01fed-1
+on:
+  push:
+    tags: ['bfn-ui-cb01fed-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          ref=fayustovna/app-bfn-web:latest
+          old=$(sudo docker compose ps -q frontend)
+          test -n "$old"
+          vol=$(sudo docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app/dist"}}{{.Name}}{{end}}{{end}}' "$old")
+          test "$vol" = root_frontend_build
+          sudo docker pull "$ref" > /dev/null
+          sudo docker image inspect "$ref" -f '{{range .RepoDigests}}{{println .}}{{end}}' | grep -F 'sha256:850458d212f0e89ed64f8e03adb44f99b55b1ee44075b04bc851acd1dcb0cb9f'
+          umask 077
+          mkdir -p "$HOME/ui_backups"
+          backup="$HOME/ui_backups/before_cb01fed_$(date +%Y%m%d_%H%M%S).tgz"
+          sudo docker run --rm -v "$vol:/site:ro" "$ref" tar -czf - -C /site . > "$backup"
+          tar tzf "$backup" | grep -Fx './index.html'
+          gzip -t "$backup"
+          echo BFN_UI_BACKUP_OK
+          sudo docker run --rm -v "$vol:/site" "$ref" sh -ec '
+            cd /app/dist
+            test -s index.html
+            test -d _expo/static/js/web
+            new=$(ls _expo/static/js/web/entry-*.js)
+            test -s "$new"
+            grep -Fq "$new" index.html
+            for f in *; do
+              if [ "$f" != index.html ];then cp -a "$f" /site/; fi
+            done
+            cmp "$new" "/site/$new"
+            cp index.html /site/.cb01fed.tmp
+            mv -f /site/.cb01fed.tmp /site/index.html
+            echo BFN_UI_ENTRY "$new"
+          '
+          sudo docker compose up -d --no-deps --no-build --pull never frontend
+          sudo docker compose exec -T backend python manage.py migrate --check
+          echo BFN_UI_RELEASE_OK
