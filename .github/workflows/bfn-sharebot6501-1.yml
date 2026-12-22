@@ -1,0 +1,41 @@
+name: bfn-sharebot6501-1
+on:
+  push:
+    tags: ['bfn-sharebot6501-1']
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          sudo docker compose exec -T backend python manage.py shell <<'PY'
+          import hashlib
+          from django.core.cache import cache
+          from rest_framework.test import APIRequestFactory,force_authenticate
+          from tgbot.models import TelegramAccount
+          from share.views import SendView
+          from unittest.mock import patch
+          def identity(user):
+              return hashlib.sha256(('bfn-share65-'+user.get_full_name().strip().casefold()).encode()).hexdigest()
+          targets={a.telegram_id:a.user for a in TelegramAccount.objects.select_related('user').filter(user__is_active=True,can_write=True,telegram_id__gt=0) if identity(a.user)=='60e3cee5194b1710ddf417a1dd82cb1743f15023fec2cf85888a9398c710a950'}
+          if len(targets)!=1:
+              print('BFN_NO_UNIQUE_RECIPIENT')
+          elif cache.add('bfn:share65:one-demo:01',1,86400):
+              user=next(iter(targets.values()))
+              request=APIRequestFactory().post('/api/share/send/',{'variant':26},format='json')
+              force_authenticate(request,user=user)
+              demo=dict(variant=26,range='Тест BFN · Демо',count=2,hidden=False,rows=[dict(day='Пн',titles=['Силовая']),dict(day='Ср',titles=['Бег'])])
+              with patch('share.views.build',return_value=demo):
+                  res=SendView.as_view()(request)
+              print('BFN_TELEGRAM_HTTP',res.status_code)
+              assert res.status_code==200 and res.data['sent']
+          else:
+              print('BFN_ALREADY_ATTEMPTED')
+          PY
