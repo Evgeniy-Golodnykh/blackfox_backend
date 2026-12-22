@@ -674,3 +674,40 @@ class Movement(models.Model):
                     usual='', uses=0,
                     equipment=self.equipment, movement=self.movement,
                     muscles=self.muscles, level=self.level)
+
+
+class TrainingPhase(models.Model):
+    class Kind(models.TextChoices):
+        BASE = 'base', 'База'
+        VOLUME = 'volume', 'Набор объёма'
+        INTENSITY = 'intensity', 'Интенсивность'
+        DELOAD = 'deload', 'Разгрузка'
+        PEAK = 'peak', 'Подводка'
+        RACE = 'race', 'Соревнования'
+        RECOVERY = 'recovery', 'Восстановление'
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    start = models.DateField()
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name='+',
+        on_delete=models.SET_NULL, null=True)
+
+    class Meta:
+        unique_together = ('user', 'start')
+
+
+class SharedAdvice(models.Model):
+    """One current snapshot per client and workout, shared across roles."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    slot = models.PositiveBigIntegerField(default=0)
+    day = models.DateField()
+    fingerprint = models.CharField(max_length=64)
+    decision = models.JSONField(default=dict)
+    started = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('user', 'slot')

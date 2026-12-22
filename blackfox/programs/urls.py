@@ -25,6 +25,7 @@ from programs.exercises import (
     RecognizeView,
 )
 from programs.fox_result import ResultPreviewView
+from programs.recovery import RecoveryView
 from programs.load import LoadView, LoadWeekView, ProgramInsightsView
 from programs.history import HistoryView
 from programs.maxes import LiftMaxesView, LiftMaxView
@@ -90,6 +91,7 @@ urlpatterns = [
     path('admin/programs/<slug:slug>/days/<int:day>/copy/',
          CopyDayView.as_view(), name='admin-program-day-copy'),
     path('training/result-preview/', ResultPreviewView.as_view()),
+    path('training/recovery/', RecoveryView.as_view()),
     path('training/load/', LoadView.as_view(), name='training-load'),
     path('training/load/week/', LoadWeekView.as_view(),
          name='training-load-week'),

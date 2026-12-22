@@ -227,10 +227,17 @@ def training():
 
 
 def workout_lines(user, today):
-    from programs.models import ProgramEnrollment
+    from programs.load import monday
+    from programs.models import ProgramEnrollment, TrainingPhase
     from programs.views import overview
 
     lines = []
+    phase = TrainingPhase.objects.filter(
+        user=user, start=monday(today)).first()
+    if phase:
+        lines.append(f'Этап недели — {phase.get_kind_display()}. '
+                     'Учитывай плановое снижение нагрузки при разгрузке, '
+                     'подводке и восстановлении.')
     for enrollment in ProgramEnrollment.objects.filter(
             user=user, left_on__isnull=True).select_related('program'):
         data = overview(enrollment, today)

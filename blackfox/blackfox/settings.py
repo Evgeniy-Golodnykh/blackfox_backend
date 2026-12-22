@@ -300,6 +300,9 @@ AI_BETA_USERS = os.getenv('AI_BETA_USERS', '')
 # diaries and weight only.
 AI_TRAINING = os.getenv('AI_TRAINING', '').strip().lower() in (
     '1', 'true', 'yes')
+# Explicit Balance button only. Independent of general chat context.
+AI_READINESS = os.getenv('AI_READINESS', '1').strip().lower() in (
+    '1', 'true', 'yes')
 # User-initiated parsing sends only the submitted text. AI_TRAINING
 # independently controls access to the diary in the general chat.
 AI_WORKOUT_PREVIEW = os.getenv('AI_WORKOUT_PREVIEW', '1').lower() in (
