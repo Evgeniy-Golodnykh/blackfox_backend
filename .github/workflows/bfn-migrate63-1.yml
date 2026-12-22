@@ -1,0 +1,39 @@
+name: bfn-migrate63-1
+on:
+  push:
+    tags: ['bfn-migrate63-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          for i in $(seq 1 90);do
+            if sudo docker compose exec -T backend test -f programs/migrations/0030_shared_advice.py;then break;fi
+            sleep 5
+          done
+          sudo docker compose exec -T backend python manage.py shell <<'PY'
+          from pathlib import Path
+          import hashlib
+          from django.db import connection
+          from django.db.migrations.executor import MigrationExecutor
+          plan=MigrationExecutor(connection).migration_plan([('programs','0030_shared_advice')])
+          assert all(not back and m.app_label=='programs' and m.name in ('0029_training_phase','0030_shared_advice') for m,back in plan)
+          assert hashlib.sha256(Path('programs/migrations/0029_training_phase.py').read_bytes()).hexdigest()=='940c0762038dd9fb4de0f65dac35d6901fe73aef56d19a9fcdc770c80da1f92e'
+          assert hashlib.sha256(Path('programs/migrations/0030_shared_advice.py').read_bytes()).hexdigest()=='8a7c6c86ff19a3850aec44e6b0e171bcecb7b8c90855c4ad345e383f29bf30b8'
+          assert hashlib.sha256(Path('programs/readiness.py').read_bytes()).hexdigest()=='f890f364ce48de22602114104f918e905272cb0c6334ce71907ea1c5e37d4ecf'
+          assert hashlib.sha256(Path('programs/recovery.py').read_bytes()).hexdigest()=='d89d779dd004eb4d30a197525601eb477ff2d0358a381b271bee0b8d0731f478'
+          PY
+          sudo docker compose exec -T backend python manage.py migrate programs 0030_shared_advice --noinput
+          sudo docker compose exec -T backend python manage.py migrate --check
+          echo BFN_MIGRATIONS_OK
