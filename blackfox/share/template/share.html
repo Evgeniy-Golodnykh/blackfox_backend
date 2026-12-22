@@ -1,11 +1,11 @@
 <!doctype html>
 <!--
-  Картинки «Поделиться» (как у Strava): 22 варианта — питание за день и за
+  Картинки «Поделиться» (как у Strava): 29 вариантов — питание за день и за
   неделю, вес, программа тренировок, серия дней в норме, «до и после»
   по фото прогресса (21, 22 — целая картинка для сторис, не наклейка). share/render.py открывает этот файл в
   headless Chromium, вызывает window.renderShare(data) и снимает #sticker в
   PNG с прозрачным фоном: человек кладёт картинку на своё фото в сторис.
-  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #25.
+  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #29.
   Макеты — docs/share-cards/ в репозитории приложения.
 -->
 <html lang="ru">
@@ -208,6 +208,12 @@
   const weightWord = (v) => (v < 0 ? 'Минус' : v > 0 ? 'Плюс' : 'Вес');
 
   // [вид, подпись, (data) => html, узкая]
+  function weekly(title,d,value,unit,detail,caption) {
+    return `<div class="t">${esc(title)}</div><div class="pill">${esc(d.range)}</div>
+      <div class="n" style="font-size:48px;margin:22px 0 12px;color:${G}">${Number(value).toLocaleString('ru-RU')} <small style="font-size:21px">${unit}</small></div>
+      <div style="font-weight:600;overflow-wrap:anywhere">${esc(detail)}</div>
+      <div style="margin-top:9px;font-size:13px;color:#afb6bc">${esc(caption)}</div>`;
+  }
   const V = {
     // Питание за день — калории и БЖУ.
     1: ['clear', 'text', (d) => `
@@ -405,11 +411,13 @@
     // Неделя программы: что за тренировки и какие сделаны.
     26: ['dark', 'insta', (d) => `
       <div class="t">Мои тренировки</div>
-      <div class="pill" style="margin-top:10px">${esc(d.range)} · Выполнено ${d.count}</div>
+      <div class="pill">${esc(d.range)} · Выполнено ${d.count}</div>
       <div class="plan">${d.rows.map(r => `<div class="r">
-        <div class="d">${esc(r.day)}</div><span style="min-width:0;overflow-wrap:anywhere">${esc(r.titles.join(' · '))}</span>
-        <b style="color:${G}">×${r.titles.length}</b></div>`).join('')}</div>`],
-
+        <div class="d">${esc(r.day)}</div><span style="min-width:0;overflow-wrap:anywhere">${d.hidden ? 'Выполнено' : esc(r.titles.join(' · '))}</span>
+        <b style="color:${G}">${r.titles.length>1?'×'+r.titles.length:'✓'}</b></div>`).join('')}</div>`],
+    27: ['dark', 'insta', d => weekly('Нагрузка недели',d,d.load,'ед.',d.minutes+' мин · учтено '+d.measured+' из '+d.count,'Только занятия с оценкой усилия и временем')],
+    28: ['dark', 'insta', d => weekly('Силовой объём',d,d.volume,'кг','Подходы · '+d.sets+'   /   Повторы · '+d.reps,'Вес × повторы в записанных подходах')],
+    29: ['dark', 'insta', d => weekly('Максимальный вес',d,d.kg,'кг',d.hidden||!d.name?'Силовая тренировка':d.name,d.reps+' повт.'+(d.previous?' · Лучший вес за прошлые 4 недели — '+Number(d.previous).toLocaleString('ru-RU')+' кг':'' ))],
     16: ['dark', 'insta', (d) => `
       <div class="t">${esc(d.program)}</div>
       <div class="pill" style="margin-top:10px">Неделя ${d.week}${d.weeks ? ` из ${d.weeks}` : ''} · ${d.done}/${d.rows.length}</div>
@@ -589,7 +597,7 @@
     const photos = { pose: 'front', period: '3 месяца', weight: -6.4, weightFrom: 88, weightTo: 81.6, waist: -8, waistFrom: 94, waistTo: 86,
       before: { month: 'Сентябрь', short: 'Сен', src: shot('#2B2D31') }, after: { month: 'Декабрь', short: 'Дек', src: shot('#33363B') } };
     const recap = { kind: 'month', head: 'Итоги месяца', title: 'Ноябрь 2026', weight: -3.4, weightFrom: 86.1, weightTo: 82.7, normPct: 73, logged: 28, loggedWord: 'дней', streak: 12, streakWord: 'дней' };
-    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak, photos, photos, recap, recap, { medal: 'sp-run-5', date: '2 декабря 2026' }][n];
+    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak, photos, photos, recap, recap, { medal: 'sp-run-5', date: '2 декабря 2026' }, {range:'24–30 ноября',count:3,rows:[{day:'Пн',titles:['Силовая','Бег']},{day:'Чт',titles:['Гребля']}]}, {range:'24–30 ноября',count:3,measured:2,minutes:90,load:630}, {range:'24–30 ноября',volume:4810,sets:9,reps:67}, {range:'24–30 ноября',kg:85,reps:6,previous:80,name:'Присед со штангой'}][n];
     document.body.className = 'demo';
     window.renderShare({ ...data, variant: n });
   }

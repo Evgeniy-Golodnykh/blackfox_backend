@@ -10,6 +10,8 @@
                                      file (keeps the transparent background)
 """
 
+from hashlib import sha256
+
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.http import HttpResponse
@@ -25,7 +27,8 @@ from .data import build, options
 from .render import render
 
 PARAMS = ('date', 'weeks', 'log', 'program', 'day', 'before', 'after',
-          'pose', 'kind', 'start', 'medal')
+          'pose', 'kind', 'start', 'medal', 'sessions', 'hidden',
+          'preview')
 # Whole pictures with the client's photos, not stickers.
 STORY_VARIANTS = (21, 22, 24)
 LINK_SALT = 'share-file'
@@ -37,8 +40,12 @@ def params_of(source):
         variant = int(source.get('variant'))
     except (TypeError, ValueError):
         variant = 0
-    return variant, {key: str(source[key]) for key in PARAMS
-                     if source.get(key) not in (None, '')}
+    params = {key: str(source[key]) for key in PARAMS
+              if source.get(key) not in (None, '')}
+    # Explicitly clearing the selection must never export the full week.
+    if 'sessions' in source and 'sessions' not in params:
+        params['sessions'] = ''
+    return variant, params
 
 
 def picture(user, variant, params):
@@ -58,12 +65,16 @@ def picture(user, variant, params):
         return None, Response({'detail': 'Не получилось нарисовать '
                                'картинку. Попробуйте ещё раз.'},
                               status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    if params.get('preview') and params['preview'] != sha256(png).hexdigest():
+        return None, Response({'detail': 'Картинка изменилась. Обновите '
+                               'предпросмотр.'}, status=409)
     return png, None
 
 
 def png_response(png, variant, download=False):
     response = HttpResponse(png, content_type='image/png')
-    response['Cache-Control'] = 'private, max-age=300'
+    response['Cache-Control'] = 'private, no-store'
+    response['X-BFN-Preview'] = sha256(png).hexdigest()
     if download:
         response['Content-Disposition'] = (
             f'attachment; filename="blackfox-{variant}.png"')

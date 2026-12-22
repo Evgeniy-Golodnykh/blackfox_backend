@@ -43,6 +43,47 @@ class DataTests(TestCase):
     def setUp(self):
         self.anna = make_user()
 
+    def test_private_selection(self):
+        lift = dict(name='Жим', unit='повт', sets=[dict(kg=70, value=6)])
+        item = OwnWorkout.objects.create(
+            user=self.anna, done_on=TODAY, kind='run', title='Секрет',
+            done=True, minutes=45, effort=7, exercises=[lift])
+        OwnWorkout.objects.create(user=self.anna, done_on=TODAY,
+                                  done=True, kind='run', title='Второе')
+        params = dict(sessions=f's{item.pk}', hidden='1')
+        cards = [build(self.anna, n, params, TODAY) for n in range(26, 30)]
+        for card in cards:
+            self.assertEqual(card['count'], 1)
+            for text in ('Секрет', 'Второе', 'Жим'):
+                self.assertNotIn(text, str(card))
+        self.assertEqual(cards[1]['load'], 315)
+        self.assertEqual(cards[2]['volume'], 420)
+        self.assertEqual(cards[3]['kg'], 70)
+        with self.assertRaises(ValueError):
+            build(make_user('other'), 26, params, TODAY)
+        with self.assertRaises(ValueError):
+            build(self.anna, 26, dict(sessions='s999999'), TODAY)
+
+    def test_comparable_lift(self):
+        def session(days, kg, reps, name='Жим'):
+            row = dict(name=name, unit='повт', sets=[dict(kg=kg, value=reps)])
+            OwnWorkout.objects.create(
+                user=self.anna, done_on=TODAY - timedelta(days=days),
+                kind='run', done=True, exercises=[row])
+        session(0, 75, 8)
+        session(8, 70, 8)
+        session(10, 85, 6)
+        session(12, 150, 8, 'Присед')
+        session(40, 90, 8)
+        result = build(self.anna, 29, {}, TODAY)
+        self.assertEqual((result['kg'], result['previous']), (75, 70))
+
+    def test_missing_results(self):
+        OwnWorkout.objects.create(user=self.anna, done_on=TODAY, done=True,
+                                  kind='run', minutes=45)
+        for n in (27, 28, 29):
+            self.assertIsNone(build(self.anna, n, {}, TODAY))
+
     def test_all_completed_training_in_a_week(self):
         def own(user, when, done=True):
             OwnWorkout.objects.create(user=user, done_on=when,
@@ -313,6 +354,14 @@ class ViewTests(APITestCase):
         self.anna = make_user()
         food(self.anna, TODAY)
         self.client.force_authenticate(self.anna)
+
+    def test_preview_matches_download(self):
+        pic = self.client.get('/api/share/image/?variant=1')
+        for token, code in [(pic['X-BFN-Preview'], 200), ('stale', 409)]:
+            link = self.client.post('/api/share/link/', {
+                'variant': 1, 'preview': token}, format='json')
+            self.assertEqual(self.client.get(link.data['url']).status_code,
+                             code)
 
     def test_the_picture(self):
         response = self.client.get('/api/share/image/?variant=1')
