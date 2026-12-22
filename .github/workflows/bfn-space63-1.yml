@@ -1,0 +1,27 @@
+name: bfn-space63-1
+on:
+  push:
+    tags: ['bfn-space63-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          sudo apt-get clean
+          sudo docker builder prune --filter until=24h -f
+          sudo docker image prune -f --filter until=24h
+          df -h / |tail -1|sed 's/^/BFN_DISK /'
+          sudo docker system df |sed 's/^/BFN_USE /'
+          sudo docker image ls --format 'BFN_IMAGE {{.Repository}} {{.Tag}} {{.Size}}'|grep -E 'bfn|blackfox|postgres'|head -36
+          sudo du -sh /var/log/journal "$HOME/db_backups" "$HOME/ui_backups" /var/cache/apt |sed 's/^/BFN_SIZE /'
+          if [ "$(df -Pk /|tail -1|awk '{print $4}')" -gt 20480 ];then sudo docker compose up -d --no-deps database; sleep 4; sudo docker compose exec -T database sh -c 'pg_isready -U "$POSTGRES_USER"' && echo BFN_READY; fi
