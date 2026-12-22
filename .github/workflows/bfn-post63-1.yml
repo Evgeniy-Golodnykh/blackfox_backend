@@ -1,0 +1,183 @@
+name: bfn-post63-1
+on:
+  push:
+    tags: ['bfn-post63-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          sudo docker compose exec -T backend python manage.py migrate --check
+          sudo docker compose exec -T backend python manage.py check
+          sudo docker compose exec -T backend python manage.py shell <<'PY'
+          from programs.fox_result import PROMPT,preview
+          from aicoach import coach,providers
+          import hashlib,pathlib
+          assert hashlib.sha256(pathlib.Path('programs/fox_result.py').read_bytes()).hexdigest()=='87dfcdac5e68a9571ef9b7e70a322bc39369180730e3115122b22c84a616f3cc'
+          print('BFN_CODE_OK')
+          from django.conf import settings
+          from django.contrib.auth import get_user_model
+          from django.db import transaction,connection
+          from django.urls import resolve
+          from rest_framework.test import APIRequestFactory,force_authenticate
+          import json,requests
+          def check(label,fn):
+              try:
+                  result=fn()
+                  print("RESULT",label,result,flush=True)
+              except Exception as e:
+                  print("RESULT",label,"FAIL",type(e).__name__,flush=True)
+          def screen(role,path):
+              with transaction.atomic():
+                  with connection.cursor() as cursor:
+                      cursor.execute("SET TRANSACTION READ ONLY")
+                  user=get_user_model().objects.filter(role=role,is_active=True).order_by('pk').first()
+                  if not user:return 'NO_ROLE'
+                  req=APIRequestFactory().get(path)
+                  force_authenticate(req,user=user)
+                  view=resolve(req.path)
+                  res=view.func(req,*view.args,**view.kwargs)
+                  res.render()
+                  if 'progress=1' in path and res.status_code==200:
+                      assert isinstance(res.data['progress']['rows'],list)
+                      return '200 PROGRESS_OK'
+                  if 'catalog=page' in path and res.status_code==200:return (200,res.data['count'],len(res.data['items']))
+                  if path.startswith('/api/coach/exercises') and res.status_code==200:return (200,len(res.data)>0)
+                  return res.status_code
+          for role in ['user','coach','admin']:
+              for path in ['/api/training/recovery/','/api/programs/','/api/training/load/?scope=all&progress=1','/api/training/own/','/api/coach/templates/','/api/coach/personal/','/api/staff/programs/','/api/coach/exercises/?catalog=1','/api/clients/panel/','/api/admin/analytics/','/api/share/options/','/api/labs/','/api/project/','/api/training/history/','/api/training/load/','/api/training/load/?scope=all','/api/training/load/week/?scope=all&start=2026-12-21','/api/coach/exercises/?catalog=page&q=BSq']:
+                  check(role+path,lambda:screen(role,path))
+          def scoped():
+              from programs.models import ProgramEnrollment
+              from programs.load import scopes,load_of,week_rows,monday
+              from course.progress import local_today
+              from rest_framework.request import Request
+              from coaching.access import target_user
+              from types import SimpleNamespace
+              with transaction.atomic():
+                  with connection.cursor() as cursor:cursor.execute('SET TRANSACTION READ ONLY')
+                  found=0
+                  for e in ProgramEnrollment.objects.filter(left_on__isnull=True,user__is_active=True).select_related('user','program','program__personal')[:50]:
+                      u=e.user
+                      today=local_today(u)
+                      def get(viewer,params):
+                          req=SimpleNamespace(user=viewer,query_params=params)
+                          assert target_user(req)==u
+                          selection=scopes(req,u,today)
+                          from programs.progress import progress
+                          slug=params.get('program')
+                          assert isinstance(progress(u,today,slug)['rows'],list)
+                          return load_of(u,today,selection),week_rows(u,monday(today),today,selection)
+                      general,rows=get(u,{'scope':'all'})
+                      assert all(w['plan']==0 and w['planned']==0 for w in general['weeks'])
+                      assert all(r['done'] for r in rows)
+                      if not any(x['slug']==e.program.slug for x in general['programs']):continue
+                      personal,rows=get(u,{'program':e.program.slug})
+                      assert personal['selected']==e.program.slug
+                      assert all(r['kind']=='program' and r['program']==e.program.title for r in rows)
+                      found+=1
+                      if hasattr(e.program,'personal') and e.program.personal.status=='active':
+                          coach=e.program.personal.coach
+                          detail,_=get(coach,{'scope':'coach','user':u.username})
+                          assert detail['selected']==e.program.slug
+                          return ('PASS',found,'COACH_OK')
+                  return ('PASS',found,'NO_ACTIVE_PERSONAL') if found else 'NO_ENROLLMENT'
+          check('PROGRAM_SCOPE',scoped)
+          def food():
+              from meals.base import call
+              return bool(call({'method':'foods.search','search_expression':'apple','max_results':2}).get('foods',{}).get('food'))
+          def diary():
+              from fatsecret.tools import read_day
+              from course.progress import local_today
+              from meals.services import linked
+              u=get_user_model().objects.filter(username='fayustov',is_active=True).first()
+              if not u or not linked(u):return 'not_linked'
+              with transaction.atomic():
+                  with connection.cursor() as cursor:cursor.execute("SET TRANSACTION READ ONLY")
+                  return not read_day(u,local_today(u),reconcile=False)[1]
+          def fox():
+              from programs.models import TrainingProgram,ProgramDay,ProgramEnrollment,SharedAdvice
+              from programs.recovery import RecoveryView
+              from programs.tests import make
+              from programs.tests_personal import coach as trainer
+              from coaching.models import CoachClient
+              from checkins.models import DailyCheckin
+              from course.progress import local_today
+              from aicoach.models import AiUsage
+              import uuid
+              suffix=uuid.uuid4().hex[:10]
+              print('BFN_AI_FLAGS',settings.AI_READINESS,settings.AI_TRAINING,providers.name()=='openai')
+              assert providers.name()=='openai' and settings.AI_READINESS and not settings.AI_TRAINING
+              with transaction.atomic():
+                  u=make('qau'+suffix)
+                  c=trainer('qac'+suffix)
+                  other=trainer('qax'+suffix)
+                  CoachClient.objects.create(client=u,coach=c)
+                  today=local_today(u)
+                  DailyCheckin.objects.create(user=u,date=today,sleep=2,wellbeing=2,hunger=2,stress=3)
+                  p=TrainingProgram.objects.create(slug='qa-'+suffix,title='Тест',is_published=True)
+                  ProgramEnrollment.objects.create(user=u,program=p,started_on=today)
+                  d=ProgramDay.objects.create(program=p,day=1,title='Спина',base='Подтягивания 4×6–8 при RPE 7–8. Отдых 2 минуты.',minutes=60,effort=7)
+                  def call(who,method,data=None):
+                      path='/api/training/recovery/'+('' if who==u else '?user='+u.username)
+                      req=getattr(APIRequestFactory(),method)(path,data or {},format='json')
+                      force_authenticate(req,user=who)
+                      return RecoveryView.as_view()(req)
+                  assert call(other,'get').status_code==403
+                  assert call(u,'put',{'start':str(today),'phase':'base','weeks':1}).status_code==403
+                  from programs.load import monday
+                  assert call(c,'put',{'start':str(monday(today)),'phase':'base','weeks':1}).status_code==200
+                  state=call(u,'get')
+                  print('BFN_RECOVERY',state.status_code,state.data.get('fox'),len(state.data.get('plans',[])),flush=True)
+                  assert state.data['fox'] and state.data['plans'][0]['id']==d.pk
+                  assert not AiUsage.objects.filter(user=u).exists()
+                  first=call(u,'post',{'day':d.pk})
+                  print('BFN_LIVE_STATUS',first.status_code,flush=True)
+                  assert first.status_code==200
+                  second=call(c,'post',{'day':d.pk})
+                  assert second.status_code==200
+                  assert all(first.data[k]==second.data[k] for k in ('condition','action','reason')) and first.data['cue']!=second.data['cue']
+                  assert SharedAdvice.objects.filter(user=u).count()==1
+                  print('BFN_AI_CALLS',AiUsage.objects.filter(user=u).count(),flush=True)
+                  print('BFN_LIVE_ACTION',first.data['action'][:200],flush=True)
+                  transaction.set_rollback(True)
+              assert not get_user_model().objects.filter(username='qau'+suffix).exists()
+              return 'SHARED_OK_ROLLED_BACK'
+          def access():
+              from aicoach.coach import workout_preview_for
+              from programs.fox_result import ResultPreviewView
+              for role in ['coach','admin']:
+                  u=get_user_model().objects.filter(role=role,is_active=True).first()
+                  assert u and not workout_preview_for(u)
+                  req=APIRequestFactory().post('/api/training/result-preview/',{'text':'test'},format='json')
+                  force_authenticate(req,user=u)
+                  assert ResultPreviewView.as_view()(req).status_code==403
+              return 'OK'
+          check('ACCESS',access)
+          def telegram():
+              api='https://api.telegram.org/bot'+settings.TELEGRAM_BOT_TOKEN+'/'
+              bot=requests.get(api+'getMe',timeout=10).json()
+              wh=requests.get(api+'getWebhookInfo',timeout=10).json()
+              return (bot.get('ok'),wh.get('ok'),wh.get('result',{}).get('url')==settings.TELEGRAM_WEBHOOK_URL)
+          def sticker():
+              from share.render import render
+              png=render(dict(variant=19,streak=7,streakWord='дней',range='16–22 декабря',date='2026-12-22',solid=True))
+              return bool(png and png.startswith(bytes.fromhex('89504e47')))
+          def mail():
+              from django.core.mail import get_connection
+              c=get_connection(timeout=10)
+              try:return c.open()
+              finally:c.close()
+          for label,fn in [('FS_SEARCH',food),('FS_READ',diary),('TELEGRAM',telegram),('EMAIL',mail),('PNG',sticker),('FOX',fox)]:check(label,fn)
+          PY
