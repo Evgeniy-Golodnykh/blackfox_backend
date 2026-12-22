@@ -19,6 +19,7 @@ from programs.admin_api import (
 )
 from programs.exercises import (
     CopyDayView,
+    CatalogVideoView,
     ExercisesView,
     ExerciseView,
     RecognizeView,
@@ -95,6 +96,7 @@ urlpatterns = [
     path('coach/exercises/recognize/', RecognizeView.as_view()),
     path('coach/templates/', TemplatesView.as_view()),
     path('coach/templates/<int:pk>/', RemoveTemplateView.as_view()),
+    path('coach/exercises/catalog/<slug:key>/', CatalogVideoView.as_view()),
     path('coach/exercises/', ExercisesView.as_view(), name='exercises'),
     path('coach/exercises/<int:pk>/', ExerciseView.as_view(),
          name='exercise'),

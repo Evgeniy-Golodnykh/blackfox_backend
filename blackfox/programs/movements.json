@@ -14,7 +14,8 @@
       "Barbell back squat"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -2,
@@ -27,7 +28,8 @@
       "FSQ"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -3,
@@ -40,7 +42,8 @@
       "DB Bulgarian split squat"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -4,
@@ -52,7 +55,8 @@
       "Barbell glute bridge"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -5,
@@ -65,7 +69,8 @@
       "Румынская становая тяга с гантелями"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -6,
@@ -77,7 +82,8 @@
       "Dumbbell standing calf raise"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -7,
@@ -89,7 +95,8 @@
       "Dead Bug"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -8,
@@ -101,7 +108,8 @@
       "Планка боковая"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -9,
@@ -113,7 +121,8 @@
       "Overhand pull-up"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -10,
@@ -125,7 +134,8 @@
       "Neutral grip pull-up"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -11,
@@ -137,7 +147,8 @@
       "Single arm dumbbell row on bench"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -12,
@@ -149,7 +160,8 @@
       "Chest supported incline dumbbell row"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -13,
@@ -161,7 +173,8 @@
       "Seated dumbbell shoulder press with back support"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -14,
@@ -173,7 +186,8 @@
       "Dumbbell lateral raise"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -15,
@@ -185,7 +199,8 @@
       "Incline reverse dumbbell fly"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -16,
@@ -196,7 +211,8 @@
       "Bird-dog"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -17,
@@ -208,7 +224,8 @@
       "Forearm plank"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -18,
@@ -221,7 +238,8 @@
       "Жим лёжа со штангой"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -19,
@@ -233,7 +251,8 @@
       "Incline dumbbell bench press"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -20,
@@ -245,7 +264,8 @@
       "Ring push-up"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -21,
@@ -258,7 +278,8 @@
       "DB Curls"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -22,
@@ -272,7 +293,8 @@
       "Разгибания с гантелями на трицепс"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -23,
@@ -284,7 +306,8 @@
       "McGill curl up"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -24,
@@ -297,7 +320,8 @@
       "Dead Lift"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -25,
@@ -311,7 +335,8 @@
       "Румынская тяга"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -26,
@@ -324,7 +349,8 @@
       "Взятие в стойку"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -27,
@@ -336,7 +362,8 @@
       "Power snatch"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -28,
@@ -348,7 +375,8 @@
       "Double-unders"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Другие"
   },
   {
     "id": -29,
@@ -361,7 +389,8 @@
       "Burpees"
     ],
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1001,
@@ -372,7 +401,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=GEi-AuXkJws",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1002,
@@ -381,9 +411,10 @@
     "aliases": [
       "Flutter"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=e_s7uBNPnow",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1003,
@@ -394,7 +425,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=uB9YTnJ9Y_I",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1004,
@@ -405,7 +437,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=V5ZpUs9ojK8",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1005,
@@ -414,9 +447,10 @@
     "aliases": [
       "Hollow Rock"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=hGwi6-YyjPo",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1007,
@@ -427,7 +461,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=FFB_vtvltU0",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1008,
@@ -438,7 +473,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=NPjyp1JhSpQ",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1009,
@@ -449,7 +485,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=OuSOrkf4ATg",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1010,
@@ -460,7 +497,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=US3_9Z6WE14",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1011,
@@ -480,9 +518,10 @@
     "aliases": [
       "DB Swing"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=xEiSfSJZqqg",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1013,
@@ -493,7 +532,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=1UMU0WOKJh0",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1014,
@@ -502,9 +542,10 @@
     "aliases": [
       "Banded Dead Lifts"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=1IlmRIpkM_Y",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1015,
@@ -515,7 +556,8 @@
     ],
     "video": "https://youtu.be/T-lXTu120WA",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1016,
@@ -524,9 +566,10 @@
     "aliases": [
       "DB Strict Press"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=T6_6qVKP-gM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1017,
@@ -537,7 +580,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=KiJ_iwefie8",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1018,
@@ -548,7 +592,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=K4NRHvwAO1k",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1019,
@@ -559,7 +604,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=pTu5XS__BQ0",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1020,
@@ -570,7 +616,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=KsqWJPvUbq4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1021,
@@ -581,7 +628,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=90pWLCGnBxQ",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1022,
@@ -592,7 +640,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=-4G_ezw6faQ",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1023,
@@ -605,7 +654,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=k8Ow1NKVab4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1024,
@@ -616,7 +666,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=HWOPvFwKte8",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1025,
@@ -627,7 +678,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=VxN_TPP3oNw",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1026,
@@ -638,7 +690,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=LWfM88bVQkI",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1027,
@@ -649,7 +702,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=WUrUo8zVwZE",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1028,
@@ -660,7 +714,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=KR4ko-tNaGw",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1029,
@@ -671,7 +726,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=97S-76M2ODE",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1030,
@@ -682,7 +738,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=pRHVTf7sUlU",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1031,
@@ -693,7 +750,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=vkEhLDDPRUk",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1032,
@@ -704,7 +762,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=isVZ7NrrlhU",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1034,
@@ -715,7 +774,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=GA3bJSs-zyM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1035,
@@ -727,7 +787,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=pUhIO3hhFBE",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1036,
@@ -738,7 +799,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=RqSOUMK4JKk",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1037,
@@ -749,7 +811,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=ZLlOHagPdjY",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1038,
@@ -760,7 +823,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=oHVQGd-lu64",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1039,
@@ -771,7 +835,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=iaoIYhQKi2Q",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1040,
@@ -782,7 +847,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=jFlZg4Xq1SM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1041,
@@ -793,7 +859,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=BNlbvM2lRe4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1042,
@@ -804,7 +871,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=w23LCQKQaQk",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1043,
@@ -815,7 +883,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=gd_k4ADei1Y",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1044,
@@ -826,7 +895,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=D5Up2lGd8SQ",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1045,
@@ -837,7 +907,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=798SGB_g6W8",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1046,
@@ -849,7 +920,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=ea3d0zLKdiE",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1047,
@@ -860,7 +932,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=aaY-cypi-FI",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1048,
@@ -871,7 +944,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=YUaJ7YMypJg",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1049,
@@ -882,7 +956,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=O0_8oKSmlBc",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1050,
@@ -893,7 +968,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=6QBxhjxNgVg",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1051,
@@ -904,7 +980,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=7jj0wrD_LiA",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1052,
@@ -915,7 +992,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=p3LxMeB8HPY",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1053,
@@ -926,7 +1004,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=lErfWhgsQQ4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1054,
@@ -937,7 +1016,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=-29vsJCbIPU",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1055,
@@ -948,7 +1028,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=U0MzLE-GMhM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1056,
@@ -959,7 +1040,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=S1K4iAvzWW0",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1057,
@@ -970,7 +1052,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=_ZbYApdzSEI",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1058,
@@ -981,7 +1064,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=KdgWYJ-Y3ys",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1059,
@@ -992,7 +1076,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=eyMRc2ujNuM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1060,
@@ -1003,7 +1088,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=CuGUOnPf4f0",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1061,
@@ -1014,7 +1100,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=C9a1MlztlzE",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1062,
@@ -1025,7 +1112,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=jQjR75ZLimM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1063,
@@ -1036,7 +1124,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=33OgjLFNfEI",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1064,
@@ -1047,7 +1136,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=1o7kF6mx3P8",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1065,
@@ -1058,7 +1148,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=fDX1u62Bgbw",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1066,
@@ -1069,7 +1160,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=7Ira6tdXazU",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1067,
@@ -1080,7 +1172,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=YlwyQ5dGSTM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1068,
@@ -1091,7 +1184,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=WQXUeY1ugEk",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1069,
@@ -1102,7 +1196,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=C9ulf4Eb1tg",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1070,
@@ -1113,7 +1208,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=Vg0O81mEnoU",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1071,
@@ -1124,7 +1220,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=XjPEgTYe8Fc",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1072,
@@ -1135,7 +1232,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=yXyUxRriULQ",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1073,
@@ -1146,7 +1244,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=GXA0W8WO-C8",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1074,
@@ -1157,7 +1256,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=hQ5q8xQS7pM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1075,
@@ -1168,7 +1268,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=YhEjJfzAssM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1076,
@@ -1179,7 +1280,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=SXXN1_y2p6c",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1077,
@@ -1190,7 +1292,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=Iw6M31AmaYw",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1078,
@@ -1201,7 +1304,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=8w_nqLtc5iQ",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1079,
@@ -1212,7 +1316,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=w_BtFUl5H7A",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1080,
@@ -1223,7 +1328,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=wQqH3kYv6BE",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1081,
@@ -1234,7 +1340,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=yhhryelbh1A",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1083,
@@ -1245,7 +1352,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=hIoLkrNBEzo",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1084,
@@ -1256,7 +1364,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=YuF_pkZOzeY",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1085,
@@ -1267,7 +1376,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=k8_41tPHGeY",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1086,
@@ -1278,7 +1388,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=rFex4CZ5-Vg",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1087,
@@ -1289,7 +1400,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=H3viyrNMKcs",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1088,
@@ -1300,7 +1412,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=lWnvANk5NLM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1089,
@@ -1311,7 +1424,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=5VfSPYOousE",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1090,
@@ -1322,7 +1436,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=N2jvkUMaBX4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1091,
@@ -1334,7 +1449,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=ribNHH6Vk4g",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1092,
@@ -1345,7 +1461,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=9l9Ckl7zZHw",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1093,
@@ -1356,7 +1473,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=L3i_45hSvH0",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1094,
@@ -1367,7 +1485,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=X6evH5r8YQ8",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1095,
@@ -1378,7 +1497,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=1wcgB8GAu_w",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1096,
@@ -1389,7 +1509,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=nVMiueZ5Tbo",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1097,
@@ -1400,7 +1521,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=iHZD87PGXEg",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1098,
@@ -1411,7 +1533,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=euJMLlgiwUA",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1099,
@@ -1422,7 +1545,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=67ZVYQwWd80",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1100,
@@ -1433,7 +1557,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=NtuEtGQCo-Y",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1101,
@@ -1444,7 +1569,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=QZ0wJeM7zIY",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1102,
@@ -1455,7 +1581,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=gdU46CPrUQo",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1103,
@@ -1466,7 +1593,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=KPsOzut6byM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1104,
@@ -1477,7 +1605,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=9AhgbOPF5r4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1105,
@@ -1488,7 +1617,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=9vTHcAvYN9s",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1106,
@@ -1499,7 +1629,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=sTUgu2K8vvo",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1107,
@@ -1510,7 +1641,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=GbC3ijLIxR8",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1108,
@@ -1521,7 +1653,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=hhXDyVaPUV8",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1109,
@@ -1533,7 +1666,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=AubZA29CJ64",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1110,
@@ -1544,7 +1678,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=d3M9YRoH4jY",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1111,
@@ -1555,7 +1690,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=bapKqekgqQU",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1112,
@@ -1566,7 +1702,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=4CD3nEjMxPA",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1113,
@@ -1577,7 +1714,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=m_7ahFugZnI",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1114,
@@ -1588,7 +1726,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=SHwYGgdcXB8",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1115,
@@ -1599,7 +1738,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=hGsmLu4ang4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1116,
@@ -1610,7 +1750,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=HTEnh19eJ_w",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1117,
@@ -1621,7 +1762,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=vc99I79j-Cs",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1118,
@@ -1632,7 +1774,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=KWitgZPHw6A",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1119,
@@ -1643,7 +1786,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=Ec2WXL2sNfA",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1120,
@@ -1654,7 +1798,8 @@
     ],
     "video": "https://youtu.be/UewFnVur6as",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1121,
@@ -1665,7 +1810,8 @@
     ],
     "video": "https://youtu.be/KlNqVYLXynQ",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1122,
@@ -1676,7 +1822,8 @@
     ],
     "video": "https://youtu.be/GWFtb4heyuM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1123,
@@ -1688,7 +1835,8 @@
     ],
     "video": "https://youtu.be/7Yr532h7Vv8",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1124,
@@ -1699,7 +1847,8 @@
     ],
     "video": "https://youtu.be/kSqILUcLUaE",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1125,
@@ -1710,7 +1859,8 @@
     ],
     "video": "https://youtu.be/Wkz-eGVg4B4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1126,
@@ -1721,7 +1871,8 @@
     ],
     "video": "https://youtu.be/lTUrGVEw-bQ",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1127,
@@ -1732,7 +1883,8 @@
     ],
     "video": "https://youtu.be/60yfz7yjejk",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1128,
@@ -1743,7 +1895,8 @@
     ],
     "video": "https://youtu.be/in794dm_jGA",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1129,
@@ -1755,7 +1908,8 @@
     ],
     "video": "https://www.youtube.com/watch?v=WCzGm7NoF_w",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1131,
@@ -1766,7 +1920,8 @@
     ],
     "video": "https://youtu.be/yuk68R8aIaM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1132,
@@ -1777,7 +1932,8 @@
     ],
     "video": "https://youtu.be/HJXgEeETMyk",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1133,
@@ -1788,7 +1944,8 @@
     ],
     "video": "https://youtu.be/5wsaZZhQ3R4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1134,
@@ -1799,7 +1956,8 @@
     ],
     "video": "https://youtu.be/8kuPpD61TuA",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1135,
@@ -1810,7 +1968,8 @@
     ],
     "video": "https://youtu.be/lM2b25g187g",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1136,
@@ -1821,7 +1980,8 @@
     ],
     "video": "https://youtu.be/bmv95gnj65Q",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1137,
@@ -1832,7 +1992,8 @@
     ],
     "video": "https://youtu.be/PR5tcKzT4pQ",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1140,
@@ -1844,7 +2005,8 @@
     ],
     "video": "https://youtu.be/DAaZs-gVUq4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1141,
@@ -1855,7 +2017,8 @@
     ],
     "video": "https://youtu.be/No0SXRRPtyQ",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1142,
@@ -1866,7 +2029,8 @@
     ],
     "video": "https://youtu.be/kHNY2HqNA-I",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1143,
@@ -1878,7 +2042,8 @@
     ],
     "video": "https://youtu.be/E5Q7rZhNZeY",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1144,
@@ -1889,7 +2054,8 @@
     ],
     "video": "https://youtu.be/EHn8VCm5gVs",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1146,
@@ -1900,7 +2066,8 @@
     ],
     "video": "https://youtu.be/EgEjJNSD-Nk",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1147,
@@ -1909,9 +2076,10 @@
     "aliases": [
       "Reverse Grip Pull Ups"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=nMngQ4nxUU0",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1148,
@@ -1934,7 +2102,8 @@
     ],
     "video": "https://youtu.be/Un_UR3BwmXo",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1150,
@@ -1943,9 +2112,10 @@
     "aliases": [
       "DB Thrusters"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=VdPjfmRcQfw",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1151,
@@ -1954,9 +2124,10 @@
     "aliases": [
       "Bulgarian Split Squat"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=FIevJlyC8-I",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1152,
@@ -1965,9 +2136,10 @@
     "aliases": [
       "OH Squat PVC"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=uHCTA-gSCTM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1153,
@@ -1988,9 +2160,10 @@
     "aliases": [
       "Kipping HSPU"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=8rziRrOVRuo",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1155,
@@ -2000,9 +2173,10 @@
       "HSPU",
       "Handstand push up"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=ic8cg0SQ8A4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1157,
@@ -2057,9 +2231,10 @@
     "aliases": [
       "Wall Ball"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=xMO8WZrZk-U",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1164,
@@ -2079,9 +2254,10 @@
     "aliases": [
       "World's Greatest stretch"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=ByopOca5lKE",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1166,
@@ -2112,9 +2288,10 @@
     "aliases": [
       "Single Leg Bodyweight Hip Thrust"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=3KKVWOATE-Q",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1170,
@@ -2123,9 +2300,10 @@
     "aliases": [
       "Single DB Upright Row"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=kSrITY6J7qo",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1171,
@@ -2156,9 +2334,10 @@
     "aliases": [
       "DB Bench Press"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=rkvSI8A7MJs",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1174,
@@ -2200,9 +2379,10 @@
     "aliases": [
       "Band Shoulder External Rotation"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=h6RPi2nD78k",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1178,
@@ -2233,9 +2413,10 @@
     "aliases": [
       "Hang from Pull-up Bar"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=XwryUTVQNIU",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1181,
@@ -2246,7 +2427,8 @@
     ],
     "video": "https://youtu.be/6c1zwNAVnMw",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1182,
@@ -2257,7 +2439,8 @@
     ],
     "video": "https://youtu.be/vzmAkMLapOI",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1185,
@@ -2267,9 +2450,10 @@
       "T2R",
       "Toes to rings"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=cVoAmk1Rs9s",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1186,
@@ -2289,9 +2473,10 @@
     "aliases": [
       "Hollow Hold"
     ],
-    "video": "",
+    "video": "https://www.youtube.com/watch?v=VqtPkI5pP3o",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   },
   {
     "id": -1188,
@@ -2302,7 +2487,8 @@
     ],
     "video": "https://youtu.be/WHYV7VMT8bI",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1190,
@@ -2315,7 +2501,8 @@
     ],
     "video": "https://youtu.be/Q0Sa_HM1oL4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1191,
@@ -2326,7 +2513,8 @@
     ],
     "video": "https://youtu.be/7K-2mDB0NzE",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1192,
@@ -2337,7 +2525,8 @@
     ],
     "video": "https://youtu.be/ERZVyB3Smv4",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1193,
@@ -2349,7 +2538,8 @@
     ],
     "video": "https://youtu.be/uHaD4JxQLrw",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1194,
@@ -2360,7 +2550,8 @@
     ],
     "video": "https://youtu.be/Ty8iYCFO6UI",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1195,
@@ -2372,7 +2563,8 @@
     ],
     "video": "https://youtu.be/GsucRgjsX1A",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1196,
@@ -2383,7 +2575,8 @@
     ],
     "video": "https://youtu.be/RVWOl81vJcA",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1198,
@@ -2395,7 +2588,8 @@
     ],
     "video": "https://youtu.be/mvpL5PHTL1U",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1199,
@@ -2407,7 +2601,8 @@
     ],
     "video": "https://youtu.be/QIjTbRWJL1I",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1201,
@@ -2420,7 +2615,8 @@
     ],
     "video": "https://youtu.be/hJeN8FBy8uQ",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1202,
@@ -2431,7 +2627,8 @@
     ],
     "video": "https://youtu.be/7vEaKGktJtI",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1203,
@@ -2442,7 +2639,8 @@
     ],
     "video": "https://youtu.be/VVi8qbPGqW8",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1204,
@@ -2454,7 +2652,8 @@
     ],
     "video": "https://youtu.be/-XGoEneJVKE",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1205,
@@ -2466,7 +2665,8 @@
     ],
     "video": "https://youtu.be/OKWfwsqR9UY",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1206,
@@ -2478,7 +2678,8 @@
     ],
     "video": "https://youtu.be/9HMDUrmWaW0",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1207,
@@ -2489,7 +2690,8 @@
     ],
     "video": "https://youtu.be/exwR7K-AhwA",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1208,
@@ -2500,7 +2702,8 @@
     ],
     "video": "https://youtu.be/hVnD7NTX93Q",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1209,
@@ -2512,7 +2715,8 @@
     ],
     "video": "https://youtu.be/YCSyttRyZfo",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1210,
@@ -2524,7 +2728,8 @@
     ],
     "video": "https://youtu.be/-CvDensmwLo",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1212,
@@ -2536,7 +2741,8 @@
     ],
     "video": "https://youtu.be/Sd-oElJ3LJ0",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1213,
@@ -2548,7 +2754,8 @@
     ],
     "video": "https://youtu.be/9zTHz_cWWhw",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1215,
@@ -2560,7 +2767,8 @@
     ],
     "video": "https://youtu.be/BZLt7Pd590Y",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1216,
@@ -2572,7 +2780,8 @@
     ],
     "video": "https://youtu.be/WNWdJUwvi3c",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1217,
@@ -2584,7 +2793,8 @@
     ],
     "video": "https://youtu.be/3x0avD3ZJRU",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1218,
@@ -2596,7 +2806,8 @@
     ],
     "video": "https://youtu.be/Rc42fUczzkQ",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1219,
@@ -2607,7 +2818,8 @@
     ],
     "video": "https://youtu.be/UibK-XfzHQE",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1220,
@@ -2618,7 +2830,8 @@
     ],
     "video": "https://youtu.be/rVPkGTKGbmM",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
   },
   {
     "id": -1221,
@@ -2630,6 +2843,756 @@
     ],
     "video": "https://youtu.be/v6kDWjj496U",
     "usual": "",
-    "uses": 0
+    "uses": 0,
+    "videoSource": "BFN"
+  },
+  {
+    "id": -2001,
+    "key": "elbow-to-tall-plank",
+    "name": "Переход из планки на локтях в высокую планку",
+    "aliases": [
+      "Elbow to Tall Plank"
+    ],
+    "video": "https://www.youtube.com/watch?v=Uv_H1aNW9RA",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2002,
+    "key": "weighted-plank",
+    "name": "Планка с отягощением",
+    "aliases": [
+      "Weighted Plank"
+    ],
+    "video": "https://www.youtube.com/watch?v=7fUVg_A3mdk",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2003,
+    "key": "zottman-curls",
+    "name": "Сгибания Зоттмана с гантелями",
+    "aliases": [
+      "Zottman Curls"
+    ],
+    "video": "https://www.youtube.com/watch?v=Kh7oukUJWEM",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2004,
+    "key": "weighted-push-ups",
+    "name": "Отжимания с отягощением",
+    "aliases": [
+      "Weighted Push Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=b4XSxpLGThk",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2005,
+    "key": "box-jump-overs",
+    "name": "Прыжки через тумбу",
+    "aliases": [
+      "Box Jump Overs"
+    ],
+    "video": "https://www.youtube.com/watch?v=5mDWHNohSAw",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2006,
+    "key": "burpee-broad-jump",
+    "name": "Бёрпи с прыжком в длину",
+    "aliases": [
+      "Burpee Broad Jump"
+    ],
+    "video": "https://www.youtube.com/watch?v=8m7kZSS46vY",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2007,
+    "key": "plank-walk-outs",
+    "name": "Выходы в планку на руках",
+    "aliases": [
+      "Plank Walk Outs"
+    ],
+    "video": "https://www.youtube.com/watch?v=BFcpwemUvE8",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2008,
+    "key": "curtsy-squat",
+    "name": "Присед реверанс",
+    "aliases": [
+      "Curtsy Squat"
+    ],
+    "video": "https://www.youtube.com/watch?v=J_pRaGTXcNM",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2009,
+    "key": "parallette-push-ups",
+    "name": "Отжимания на паралетсах",
+    "aliases": [
+      "Parallette Push Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=Kbhl_O1N4aw",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2010,
+    "key": "deadlift-off-blocks",
+    "name": "Становая тяга с плинтов",
+    "aliases": [
+      "Deadlift Off Blocks"
+    ],
+    "video": "https://www.youtube.com/watch?v=P5szyUT2b3s",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2011,
+    "key": "broad-jump",
+    "name": "Прыжок в длину с места",
+    "aliases": [
+      "Broad Jump"
+    ],
+    "video": "https://www.youtube.com/watch?v=QE6dEnPAW4U",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2012,
+    "key": "kang-squat",
+    "name": "Присед Канга",
+    "aliases": [
+      "Kang Squat"
+    ],
+    "video": "https://www.youtube.com/watch?v=_zTWEzBctNI",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2013,
+    "key": "clapping-push-ups",
+    "name": "Отжимания с хлопком",
+    "aliases": [
+      "Clapping Push Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=ee5FZ_8Drbc",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2014,
+    "key": "glute-bridge-hold",
+    "name": "Удержание ягодичного моста",
+    "aliases": [
+      "Glute Bridge Hold"
+    ],
+    "video": "https://www.youtube.com/watch?v=l-fuSDY8xRQ",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2015,
+    "key": "dumbbell-bent-over-row",
+    "name": "Тяга гантелей в наклоне",
+    "aliases": [
+      "Dumbbell Bent Over Row",
+      "DB Bent Over Row"
+    ],
+    "video": "https://www.youtube.com/watch?v=mYDrddj3fj8",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2016,
+    "key": "barbell-prone-row",
+    "name": "Тяга штанги лёжа на скамье",
+    "aliases": [
+      "Barbell Prone Row"
+    ],
+    "video": "https://www.youtube.com/watch?v=oFGj8pVnG4c",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2017,
+    "key": "ring-plank",
+    "name": "Планка на кольцах",
+    "aliases": [
+      "Ring Plank"
+    ],
+    "video": "https://www.youtube.com/watch?v=-WArq8wMWQg",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2018,
+    "key": "supinated-ring-row",
+    "name": "Тяга на кольцах обратным хватом",
+    "aliases": [
+      "Supinated Ring Row"
+    ],
+    "video": "https://www.youtube.com/watch?v=SPm-tjvalCA",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2019,
+    "key": "plank-march",
+    "name": "Планка с шагами",
+    "aliases": [
+      "Plank March"
+    ],
+    "video": "https://www.youtube.com/watch?v=Sf4ZExONpKY",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2020,
+    "key": "rowing",
+    "name": "Гребля на тренажёре",
+    "aliases": [
+      "Rowing"
+    ],
+    "video": "https://www.youtube.com/watch?v=alUQWwPJ9aM",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2021,
+    "key": "side-plank-rotations",
+    "name": "Боковая планка с поворотами",
+    "aliases": [
+      "Side Plank Rotations"
+    ],
+    "video": "https://www.youtube.com/watch?v=oMF8P-FT_eo",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2022,
+    "key": "jefferson-curl",
+    "name": "Наклон Джефферсона",
+    "aliases": [
+      "Jefferson Curl"
+    ],
+    "video": "https://www.youtube.com/watch?v=orI6Vf6Wa14",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2023,
+    "key": "banded-plank",
+    "name": "Планка с резиной",
+    "aliases": [
+      "Banded Plank"
+    ],
+    "video": "https://www.youtube.com/watch?v=J9MFdSEUtWg",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2024,
+    "key": "archer-ring-row",
+    "name": "Тяга лучника на кольцах",
+    "aliases": [
+      "Archer Ring Row"
+    ],
+    "video": "https://www.youtube.com/watch?v=Dnw_1fh1frk",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2025,
+    "key": "bottom-of-ring-dip-hold",
+    "name": "Удержание в нижней точке отжимания на кольцах",
+    "aliases": [
+      "Bottom Of Ring Dip Hold"
+    ],
+    "video": "https://www.youtube.com/watch?v=FwdcSV0vY9o",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2026,
+    "key": "burpee-box-jump-over",
+    "name": "Бёрпи с прыжком через тумбу",
+    "aliases": [
+      "Burpee Box Jump Over"
+    ],
+    "video": "https://www.youtube.com/watch?v=2BpegnTg2q0",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2027,
+    "key": "close-grip-bench-press",
+    "name": "Жим штанги лёжа узким хватом",
+    "aliases": [
+      "Close Grip Bench Press"
+    ],
+    "video": "https://www.youtube.com/watch?v=YVam5_zIA4M",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2028,
+    "key": "jump-lunges",
+    "name": "Выпады со сменой ног в прыжке",
+    "aliases": [
+      "Jump Lunges"
+    ],
+    "video": "https://www.youtube.com/watch?v=-bItd3j6yjU",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2029,
+    "key": "ghd-sit-up",
+    "name": "Подъёмы корпуса на GHD",
+    "aliases": [
+      "GHD Sit Up"
+    ],
+    "video": "https://www.youtube.com/watch?v=KyHut2y53zo",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2030,
+    "key": "feet-elevated-ring-row",
+    "name": "Тяга на кольцах с ногами на возвышении",
+    "aliases": [
+      "Feet Elevated Ring Row"
+    ],
+    "video": "https://www.youtube.com/watch?v=6tRv--sINuQ",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2032,
+    "key": "no-push-up-burpee",
+    "name": "Бёрпи без отжимания",
+    "aliases": [
+      "No Push Up Burpee"
+    ],
+    "video": "https://www.youtube.com/watch?v=pSxPDG1mvKE",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2033,
+    "key": "ring-row-hold",
+    "name": "Удержание в тяге на кольцах",
+    "aliases": [
+      "Ring Row Hold"
+    ],
+    "video": "https://www.youtube.com/watch?v=ZVo4tLD49oA",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2034,
+    "key": "ring-side-plank",
+    "name": "Боковая планка на кольцах",
+    "aliases": [
+      "Ring Side Plank"
+    ],
+    "video": "https://www.youtube.com/watch?v=K_407M0vIxo",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2035,
+    "key": "archer-ring-push-ups",
+    "name": "Отжимания лучника на кольцах",
+    "aliases": [
+      "Archer Ring Push Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=Go96FtKDQIA",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2036,
+    "key": "bear-crawl",
+    "name": "Медвежья проходка",
+    "aliases": [
+      "Bear Crawl"
+    ],
+    "video": "https://www.youtube.com/watch?v=f9mA-V-PIDE",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2037,
+    "key": "weighted-pull-up",
+    "name": "Подтягивания с отягощением",
+    "aliases": [
+      "Weighted Pull Up"
+    ],
+    "video": "https://www.youtube.com/watch?v=chJcUHfhlHc",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2038,
+    "key": "walking-lunges",
+    "name": "Выпады в ходьбе",
+    "aliases": [
+      "Walking Lunges"
+    ],
+    "video": "https://www.youtube.com/watch?v=adn4iQE7psM",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2039,
+    "key": "side-plank-walks",
+    "name": "Приставные шаги в планке",
+    "aliases": [
+      "Side Plank Walks"
+    ],
+    "video": "https://www.youtube.com/watch?v=MObC1MdFeIM",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2040,
+    "key": "supine-leg-raises",
+    "name": "Подъёмы ног лёжа на спине",
+    "aliases": [
+      "Supine Leg Raises"
+    ],
+    "video": "https://www.youtube.com/watch?v=q0JVBRHoLz4",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2041,
+    "key": "single-leg-plank",
+    "name": "Планка на одной ноге",
+    "aliases": [
+      "Single Leg Plank"
+    ],
+    "video": "https://www.youtube.com/watch?v=BXlZRLC4q_M",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2042,
+    "key": "single-leg-jump-rope",
+    "name": "Прыжки на скакалке на одной ноге",
+    "aliases": [
+      "Single Leg Jump Rope"
+    ],
+    "video": "https://www.youtube.com/watch?v=MH93LVL3oSg",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2043,
+    "key": "single-arm-plank",
+    "name": "Планка на одной руке",
+    "aliases": [
+      "Single Arm Plank"
+    ],
+    "video": "https://www.youtube.com/watch?v=X-gv0Ygb3yI",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2044,
+    "key": "dual-kettlebell-clean",
+    "name": "Взятие двух гирь на грудь",
+    "aliases": [
+      "Dual Kettlebell Clean",
+      "Dual KB Clean"
+    ],
+    "video": "https://www.youtube.com/watch?v=gkNfyuUYAHM",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2045,
+    "key": "false-grip-ring-rows",
+    "name": "Тяга на кольцах глубоким хватом",
+    "aliases": [
+      "False Grip Ring Rows"
+    ],
+    "video": "https://www.youtube.com/watch?v=szJbY03A0Y4",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2046,
+    "key": "goblet-curtsy-squat",
+    "name": "Присед реверанс с весом у груди",
+    "aliases": [
+      "Goblet Curtsy Squat"
+    ],
+    "video": "https://www.youtube.com/watch?v=H2Zzn5YJvOk",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2047,
+    "key": "banded-glute-bridges",
+    "name": "Ягодичный мост с резиной",
+    "aliases": [
+      "Banded Glute Bridges"
+    ],
+    "video": "https://www.youtube.com/watch?v=wUlNK8QbX6w",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2048,
+    "key": "ring-scapular-push-ups",
+    "name": "Лопаточные отжимания на кольцах",
+    "aliases": [
+      "Ring Scapular Push Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=0FiO0jrDjzI",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2049,
+    "key": "single-arm-ring-rows",
+    "name": "Тяга на кольцах одной рукой",
+    "aliases": [
+      "Single Arm Ring Rows"
+    ],
+    "video": "https://www.youtube.com/watch?v=w4Jhh82Ilos",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2050,
+    "key": "kettlebell-z-press",
+    "name": "Жим гири сидя на полу",
+    "aliases": [
+      "Kettlebell Z Press",
+      "KB Z Press"
+    ],
+    "video": "https://www.youtube.com/watch?v=6GbGvGvedOc",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2051,
+    "key": "kettlebell-clean",
+    "name": "Взятие гири на грудь",
+    "aliases": [
+      "Kettlebell Clean",
+      "KB Clean"
+    ],
+    "video": "https://www.youtube.com/watch?v=Wbo_3yQJFdA",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2052,
+    "key": "dumbbell-power-clean",
+    "name": "Взятие гантелей на грудь в стойку",
+    "aliases": [
+      "Dumbbell Power Clean",
+      "DB Power Clean"
+    ],
+    "video": "https://www.youtube.com/watch?v=3PnWQwabq4Y",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2053,
+    "key": "burpee-high-jump",
+    "name": "Бёрпи с прыжком в высоту",
+    "aliases": [
+      "Burpee High Jump"
+    ],
+    "video": "https://www.youtube.com/watch?v=_G937VJdXYI",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2054,
+    "key": "box-jump-step-down",
+    "name": "Запрыгивание на тумбу с шагом вниз",
+    "aliases": [
+      "Box Jump Step Down"
+    ],
+    "video": "https://www.youtube.com/watch?v=P9KY1d_86aI",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2055,
+    "key": "burpee-box-jumps",
+    "name": "Бёрпи с запрыгиванием на тумбу",
+    "aliases": [
+      "Burpee Box Jumps"
+    ],
+    "video": "https://www.youtube.com/watch?v=YBzJ0ODKsTI",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2056,
+    "key": "goblet-cossack-squat",
+    "name": "Казачий присед с весом у груди",
+    "aliases": [
+      "Goblet Cossack Squat"
+    ],
+    "video": "https://www.youtube.com/watch?v=wrYqfSLWqdE",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2057,
+    "key": "kneeling-jumps",
+    "name": "Прыжки с колен на стопы",
+    "aliases": [
+      "Kneeling Jumps"
+    ],
+    "video": "https://www.youtube.com/watch?v=mkYYUjDaLFc",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2058,
+    "key": "reverse-bear-crawl",
+    "name": "Медвежья проходка назад",
+    "aliases": [
+      "Reverse Bear Crawl"
+    ],
+    "video": "https://www.youtube.com/watch?v=kyBjkKUyeZ8",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2059,
+    "key": "reverse-crunches",
+    "name": "Обратные скручивания",
+    "aliases": [
+      "Reverse Crunches"
+    ],
+    "video": "https://www.youtube.com/watch?v=aIyadD7d7OA",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2060,
+    "key": "reverse-lunge",
+    "name": "Выпады назад",
+    "aliases": [
+      "Reverse Lunge"
+    ],
+    "video": "https://www.youtube.com/watch?v=dwl6udmeGS4",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2061,
+    "key": "weight-plate-squats",
+    "name": "Приседания с диском",
+    "aliases": [
+      "Weight Plate Squats"
+    ],
+    "video": "https://www.youtube.com/watch?v=1_r-jPvEVoc",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2062,
+    "key": "slider-reverse-lunge",
+    "name": "Выпады назад со слайдером",
+    "aliases": [
+      "Slider Reverse Lunge"
+    ],
+    "video": "https://www.youtube.com/watch?v=q62hOW-RzFE",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
+  },
+  {
+    "id": -2064,
+    "key": "archer-ring-pull-ups",
+    "name": "Подтягивания лучника на кольцах",
+    "aliases": [
+      "Archer Ring Pull Ups"
+    ],
+    "video": "https://www.youtube.com/watch?v=H49htfRg6Tw",
+    "usual": "",
+    "uses": 0,
+    "videoSource": "Functional Bodybuilding"
   }
 ]

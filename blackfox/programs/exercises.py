@@ -8,10 +8,10 @@ changes it in every day of the coach's programs."""
 
 import json
 import re
-from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Case, Q, When
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 
 from api.permissions import IsAdminOrCoach
 from programs.admin_api import CanManageProgram
+from programs.models import CatalogVideo, Movement, VideoReport
 from programs.models import CoachExercise, ProgramDay, TrainingProgram
 
 TEXTS = ('base', 'easy', 'hard')
@@ -175,9 +176,79 @@ def listed(user, rows):
             for row in rows]
 
 
-CATALOG = json.loads(
-    Path(__file__).with_name('movements.json').read_text(encoding='utf-8')
-)
+def shortlist(names):
+    # Keep the AI prompt bounded even for a full month of training.
+    import difflib
+
+    rows = list(Movement.objects.values_list('key', 'name', 'search_text'))
+    if not rows:
+        return {}
+    selected = {k: n for k, n, _ in rows[:29]}
+    for title in names:
+        query = title.lower().replace('ё', 'е')
+        tokens = re.findall('[а-яa-z0-9]+', query)[:10]
+        if not tokens:
+            continue
+
+        def score(row):
+            text = row[2]
+            return (int(' '.join(tokens) in text),
+                    sum(len(t) for t in tokens if t in text), -len(text))
+        best = sorted(rows, key=score, reverse=True)
+        if not score(best[0])[1]:
+            best = sorted(rows, key=lambda x: difflib.SequenceMatcher(
+                None, title.lower(), x[1].lower()).quick_ratio(), reverse=True)
+        for key, name, _ in best[:max(4, min(30, 180 // len(names)))]:
+            selected[key] = name
+    return selected
+
+
+def filter_catalog(params, all_rows, changed, missing):
+    results = all_rows
+    if params.get('video') == 'novideo':
+        results = results.filter(missing)
+    elif params.get('video') == 'video':
+        results = results.exclude(missing)
+    source = params.get('source')
+    if source == 'BFN · админ':
+        results = results.filter(key__in=changed)
+    elif source:
+        results = results.filter(source=source).exclude(key__in=changed)
+    for field in ('equipment', 'movement', 'level'):
+        if params.get(field):
+            tag = params[field][:60]
+            results = results.filter(tags__contains=f'|{tag}|')
+    query = params.get('q', '')[:120].lower().replace('ё', 'е')
+    words = re.findall('[а-яa-z0-9]+', query)
+    for word in words[:12]:
+        results = results.filter(search_text__contains=word)
+    if words:
+        priority = Case(When(source='BFN', then=0), default=1)
+        results = results.order_by(priority, 'position', 'id')
+    return results
+
+
+def catalog_page(request, mine):
+    params = request.query_params
+    try:
+        offset = max(0, int(params.get('offset', 0)))
+    except ValueError:
+        return Response(status=400)
+    if offset > 1000000:
+        return Response(status=400)
+    changed = CatalogVideo.objects.exclude(video='').values('key')
+    all_rows = Movement.objects.all()
+    missing = Q(video='') & ~Q(key__in=changed)
+    results = filter_catalog(params, all_rows, changed, missing)
+    reports = []
+    if request.user.is_admin and not offset:
+        reports = catalog_for(request.user, all_rows.filter(
+            key__in=VideoReport.objects.values('key')))
+    return Response(dict(
+        total=all_rows.count(), missing=all_rows.filter(missing).count(),
+        count=results.count(), mine=mine, reports=reports,
+        hasOverrides=changed.exists(),
+        items=catalog_for(request.user, results[offset:offset + 30])))
 
 
 class RecognizeView(APIView):
@@ -206,7 +277,7 @@ class RecognizeView(APIView):
             return Response(
                 {'detail': 'Дневной лимит исчерпан.'}, status=429
             )
-        options = {row['key']: row['name'] for row in CATALOG}
+        options = shortlist(names)
         prompt = (
             'Сопоставь названия упражнений с каталогом. Учитывай опечатки, '
             'сокращения и перевод. Не меняй хват, '
@@ -269,10 +340,16 @@ class ExercisesView(APIView):
     permission_classes = (IsAuthenticated, IsAdminOrCoach)
 
     def get(self, request):
+        params = request.query_params
+        if (params.get('catalog') == 'page'
+                and params.get('offset', '0') != '0'):
+            return catalog_page(request, [])
         rows = list(CoachExercise.objects.filter(owner=request.user))
         mine = listed(request.user, rows)
+        if request.query_params.get('catalog') == 'page':
+            return catalog_page(request, mine)
         return Response(
-            mine + CATALOG
+            mine + catalog_for(request.user)
             if request.query_params.get('catalog') == '1'
             else mine
         )
@@ -371,3 +448,102 @@ class CopyDayView(APIView):
                 created += new
                 replaced += not new
         return Response({'created': created, 'replaced': replaced})
+
+
+def catalog_for(user, rows=None):
+    overrides = dict(CatalogVideo.objects.values_list('key', 'video'))
+    reports = {}
+    if user.is_admin:
+        queue = VideoReport.objects.select_related('author')
+        for r in queue.order_by('created_at'):
+            name = f'{r.author.first_name} {r.author.last_name}'.strip()
+            reports.setdefault(r.key, []).append({
+                'id': r.pk, 'reason': r.reason, 'video': r.video,
+                'author': name or r.author.username,
+            })
+    result = []
+    for obj in (Movement.objects.all() if rows is None else rows):
+        item = obj.as_item()
+        key = item['key']
+        row = item.copy()
+        if overrides.get(key) and overrides[key] != item['video']:
+            row.update(video=overrides[key], videoSource='BFN · админ')
+        if key in reports:
+            row['reports'] = reports[key]
+        result.append(row)
+    return result
+
+
+class VideoAction(serializers.Serializer):
+    action = serializers.ChoiceField(
+        choices=('personal', 'report', 'global', 'dismiss'))
+    video = serializers.URLField(max_length=500, required=False)
+    previous = serializers.CharField(max_length=500, allow_blank=True)
+    reason = serializers.CharField(max_length=500, required=False)
+    report = serializers.IntegerField(required=False)
+
+
+def save_personal_video(user, item, url):
+    existing = CoachExercise.objects.select_for_update().filter(
+        owner=user, name__iexact=item['name']).first()
+    if existing:
+        existing.video = url
+        existing.save(update_fields=['video', 'updated_at'])
+    else:
+        CoachExercise.objects.update_or_create(
+            owner=user, name=item['name'], defaults={'video': url})
+    return Response(status=204)
+
+
+class CatalogVideoView(APIView):
+    permission_classes = (IsAuthenticated, IsAdminOrCoach)
+
+    @transaction.atomic
+    def post(self, request, key):
+        item = get_object_or_404(
+            Movement.objects.values('video', 'name'), key=key)
+        data = VideoAction(data=request.data)
+        data.is_valid(raise_exception=True)
+        fields = data.validated_data
+        action = fields['action']
+        user = request.user
+        if action in ('global', 'dismiss') and not user.is_admin:
+            return Response(status=403)
+        if action == 'personal' or action == 'global':
+            url = fields.get('video', '')
+            parsed = urlsplit(url)
+            hosts = ('youtube.com', 'youtu.be', 'youtube-nocookie.com',
+                     'rutube.ru', 'vk.com', 'vk.ru', 'vkvideo.ru',
+                     'kinescope.io', 'vimeo.com')
+            host = parsed.hostname or ''
+            supported = any(host == h or host.endswith('.' + h) for h in hosts)
+            file = parsed.path.lower().endswith(
+                ('.mp4', '.webm', '.mov', '.m4v'))
+            if (parsed.scheme != 'https' or parsed.username is not None
+                    or not (supported or file)):
+                return Response(status=400)
+        if action == 'personal':
+            return save_personal_video(user, item, url)
+        current, _ = CatalogVideo.objects.select_for_update().get_or_create(
+            key=key, defaults={'video': ''})
+        previous = current.video or item['video']
+        if previous != fields['previous']:
+            transaction.set_rollback(True)
+            return Response(status=409)
+        reports = VideoReport.objects.filter(key=key)
+        if action == 'report':
+            if not previous or not fields.get('reason'):
+                transaction.set_rollback(True)
+                return Response(status=400)
+            VideoReport.objects.update_or_create(
+                key=key, author=user,
+                defaults={'video': previous, 'reason': fields['reason']})
+        elif action == 'dismiss':
+            get_object_or_404(reports, pk=fields.get('report')).delete()
+        else:
+            if previous == url:
+                return Response(status=400)
+            current.video = '' if url == item['video'] else url
+            current.save()
+            reports.delete()
+        return Response(status=204)

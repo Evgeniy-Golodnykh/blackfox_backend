@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from coaching.access import target_user
 from course.progress import local_today
+from programs.execution import ExerciseResult
 from programs.models import OwnWorkout
 
 REACH_DAYS = 366
@@ -22,11 +23,13 @@ early_done_message = 'Отметить можно в день тренировк
 
 class OwnWorkoutSerializer(serializers.ModelSerializer):
     label = serializers.CharField(read_only=True)
+    exercises = serializers.ListField(child=ExerciseResult(), required=False,
+                                      max_length=100)
 
     class Meta:
         model = OwnWorkout
         fields = ('id', 'done_on', 'kind', 'title', 'label', 'minutes',
-                  'result', 'feel', 'note', 'done', 'effort')
+                  'result', 'feel', 'note', 'done', 'effort', 'exercises')
         extra_kwargs = {'done': {'required': False}}
 
     def validate_done_on(self, value):

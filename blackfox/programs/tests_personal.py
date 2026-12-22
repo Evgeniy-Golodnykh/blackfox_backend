@@ -258,6 +258,63 @@ class PersonalProgramTests(PersonalCase):
         self.assertEqual(data['days'][0]['date'], later)
         self.assertEqual(self.states(slug), {1: 'later'})
 
+    def test_exercise_feedback(self):
+        slug = self.create()['slug']
+        self.write_days(slug, 3, 5)
+        path = f'/api/programs/{slug}/days/3/'
+        self.as_(self.anna)
+        attempt = dict(key='0-1', name='Присед', unit='повт', plan='4×6',
+                       thread='q1', question='Какой вес?',
+                       sets=[dict(kg=w, value=6, rpe=8)
+                             for w in (60, 65, 70, 75)])
+        for _ in range(2):
+            res = self.client.put(path, dict(exercises=[attempt]),
+                                  format='json')
+            self.assertEqual(res.json()['log']['exercises'], [attempt])
+        for bad in [{}, dict(attempt, sets=[{'value': 6}])]:
+            self.assertEqual(self.client.put(path, dict(exercises=[bad]),
+                                             format='json').status_code, 400)
+        invalid = dict(attempt, sets=[dict(kg=-1, value=2, rpe=11)])
+        self.assertEqual(self.client.put(path, dict(exercises=[invalid]),
+                                         format='json').status_code, 400)
+        reply = dict(thread='q1', text='Повтори 75 кг')
+        self.assertEqual(self.client.post(path + 'comments/', reply,
+                                          format='json').status_code, 403)
+        self.as_(self.fox)
+
+        def pending():
+            data = self.client.get(f'{URL}{slug}/').json()
+            row = next(d for d in data['days'] if d['day'] == 3)
+            return row['waiting']
+
+        self.assertTrue(pending())
+        for _ in range(2):
+            self.client.post(path + 'comments/', reply, format='json')
+        self.assertFalse(pending())
+        self.as_(self.anna)
+        talk = self.client.get(path + 'comments/').json()
+        self.assertEqual([c['thread'] for c in talk], ['q1'])
+        for _ in range(2):
+            self.client.post(path + 'comments/', dict(
+                thread='q1', message_id='follow', text='На 7 повторов?'),
+                format='json')
+        self.as_(self.fox)
+        self.assertTrue(pending())
+        self.client.post(path + 'comments/', dict(
+            thread='q1', message_id='next', text='Да'), format='json')
+        self.assertFalse(pending())
+        self.assertEqual(len(self.client.get(path + 'comments/').json()), 3)
+        self.as_(self.anna)
+        for _ in range(2):
+            self.client.post(path + 'comments/', dict(
+                text='Какой отдых?', message_id='rest'), format='json')
+        self.as_(self.fox)
+        self.assertEqual(pending(), 'Какой отдых?')
+        self.client.post(path + 'comments/', dict(
+            text='2 минуты', message_id='answer'), format='json')
+        self.assertIsNone(pending())
+        self.assertEqual(len(self.client.get(path + 'comments/').json()), 5)
+
     def test_the_talk_under_a_workout(self):
         slug = self.create()['slug']
         self.write_days(slug, 3, 5)

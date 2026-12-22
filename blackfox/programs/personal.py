@@ -164,6 +164,22 @@ def detail(personal, request, today):
     enrollment = enrollment_for(personal)
     logs = {log.day_id: log for log in WorkoutLog.objects.filter(
         user=personal.client, day__program=program)}
+    latest = {
+        day: (author, text)
+        for day, author, text in WorkoutComment.objects.filter(
+            day__program=program).order_by('id')
+        .values_list('day_id', 'author_id', 'text')
+    }
+
+    def waiting(day):
+        if day in latest:
+            author, text = latest[day]
+            return text if author == personal.client_id else None
+        if day in logs:
+            return next((x['question'] for x in logs[day].exercises
+                         if x['question']), None)
+        return None
+
     counts = {row['day']: row for row in WorkoutComment.objects.filter(
         day__program=program).values('day').annotate(
         total=Count('id'),
@@ -185,8 +201,10 @@ def detail(personal, request, today):
             'title': d.title,
             'state': day_state(d.day, enrollment, today),
             'effort': d.effort,
+            'waiting': waiting(d.pk),
             'log': ({'done_on': logs[d.pk].done_on,
                      'result': logs[d.pk].result,
+                     'exercises': logs[d.pk].exercises,
                      'feel': logs[d.pk].feel,
                      'effort': logs[d.pk].effort,
                      'note': logs[d.pk].note} if d.pk in logs else None),
@@ -588,10 +606,33 @@ class ShiftPersonalView(APIView):
                         status=status.HTTP_400_BAD_REQUEST)
 
 
+@transaction.atomic
+def save_reply(request, personal, row, thread, text):
+    author = request.user
+    token = request.data.get('message_id', '')
+    if not isinstance(token, str) or len(token) > 64:
+        return Response(status=400), False
+    if author.pk not in (personal.client_id, personal.coach_id):
+        return Response(status=403), False
+    log = WorkoutLog.objects.select_for_update().filter(
+        user=personal.client, day=row).first()
+    if not log or not any(x['thread'] == thread and x['question']
+                          for x in log.exercises):
+        return Response(status=400), False
+    messages = WorkoutComment.objects.filter(day=row, thread=thread)
+    if author.pk == personal.client_id and not messages.filter(
+            author=personal.coach).exists():
+        return Response(status=403), False
+    return messages.get_or_create(
+        day=row, author=author, thread=thread, message_id=token,
+        defaults={'text': text})
+
+
 def comment_data(comment, viewer):
     return {
         'id': comment.pk,
         'text': comment.text,
+        'thread': comment.thread,
         'created_at': comment.created_at,
         'mine': comment.author_id == viewer.pk,
         'author': name_of(comment.author),
@@ -651,8 +692,27 @@ class WorkoutCommentsView(APIView):
         if not text:
             return Response({'text': [empty_message]},
                             status=status.HTTP_400_BAD_REQUEST)
-        comment = WorkoutComment.objects.create(day=row, author=request.user,
-                                                text=text)
+        thread = request.data.get('thread')
+        if thread:
+            comment, created = save_reply(request, personal, row, thread, text)
+            if isinstance(comment, Response):
+                return comment
+            if not created:
+                return Response(comment_data(comment, request.user))
+        elif request.data.get('message_id'):
+            token = request.data['message_id']
+            if not isinstance(token, str) or len(token) > 64:
+                return Response(status=400)
+            with transaction.atomic():
+                ProgramDay.objects.select_for_update().get(pk=row.pk)
+                comment, created = WorkoutComment.objects.get_or_create(
+                    day=row, author=request.user, thread='', message_id=token,
+                    defaults={'text': text})
+            if not created:
+                return Response(comment_data(comment, request.user))
+        else:
+            comment = WorkoutComment.objects.create(
+                day=row, author=request.user, text=text)
         program = personal.program
         short = text if len(text) <= 300 else text[:300] + '…'
         if request.user.pk == personal.client_id:

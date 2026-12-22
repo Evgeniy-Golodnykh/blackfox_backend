@@ -1,0 +1,3336 @@
+{
+ "db-calf": {
+  "movement": "Подъёмы на носки"
+ },
+ "db-lateral": {
+  "movement": "Подъёмы и разведения"
+ },
+ "db-reverse": {
+  "movement": "Подъёмы и разведения"
+ },
+ "db-curl": {
+  "movement": "Сгибание рук"
+ },
+ "db-extension": {
+  "movement": "Разгибание рук"
+ },
+ "supine-scapular-retraction-push-ups": {
+  "movement": "Другие"
+ },
+ "banded-curls": {
+  "movement": "Сгибание рук"
+ },
+ "single-arm-resistance-band-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "wty": {
+  "movement": "Подъёмы и разведения"
+ },
+ "wall-walk": {
+  "movement": "Другие"
+ },
+ "glute-bridge-dumbbell-floor-press": {
+  "aliases": [
+   "Glute Bridge Dumbbell Floor Press",
+   "Жим лёжа на полу с гантелями в ягодичном мосту",
+   "Dumbbell Glute Bridge Floor Press",
+   "DB Glute Bridge Floor Press"
+  ],
+  "movement": "Жимы"
+ },
+ "shoulder-flow": {
+  "movement": "Другие"
+ },
+ "snatch-pull": {
+  "merge": "snatch-dl"
+ },
+ "clean-pull": {
+  "aliases": [
+   "Clean DL",
+   "Clean Deadlift"
+  ],
+  "movement": "Тяги"
+ },
+ "snatch-dl": {
+  "name": "Рывковая тяга без подрыва",
+  "aliases": [
+   "Snatch DL",
+   "Рывковая становая тяга",
+   "Snatch Deadlift",
+   "Тяга рывковая без подрыва"
+  ],
+  "movement": "Тяги"
+ },
+ "leg-extencion-kb": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "db-french-press": {
+  "movement": "Разгибание рук"
+ },
+ "shoulder-to-overhead": {
+  "movement": "Подъёмы и разведения"
+ },
+ "band-shoulder-external-rotation": {
+  "movement": "Другие"
+ },
+ "hang-from-pull-up-bar": {
+  "name": "Пассивный вис на перекладине",
+  "aliases": [
+   "Hang from Pull-up Bar",
+   "Вис на перекладине"
+  ]
+ },
+ "pvc-shoulder-dislocates": {
+  "movement": "Другие"
+ },
+ "banded-triceps-extanded": {
+  "movement": "Разгибание рук"
+ },
+ "seated-strict-press": {
+  "equipment": [
+   "Штанга"
+  ]
+ },
+ "zottman-curls": {
+  "movement": "Сгибание рук"
+ },
+ "close-grip-bench-press": {
+  "aliases": [
+   "Close Grip Bench Press",
+   "Жим лёжа на скамье узким хватом",
+   "Narrow Grip Bench Press"
+  ]
+ },
+ "ring-scapular-push-ups": {
+  "movement": "Жимы"
+ },
+ "reverse-lunge": {
+  "name": "Выпады назад ",
+  "aliases": [
+   "Reverse Lunge",
+   "Выпады назад"
+  ]
+ },
+ "fbb-alternating-single-arm-db-rack-cossack-squat": {
+  "name": "Казачий присед с гантелью у плеча со сменой рук",
+  "aliases": [
+   "Alternating Single Arm Dumbbell Rack Cossack Squat",
+   "Alternating Single Arm DB Rack Cossack Squat",
+   "Казачий присед с гантелью с чередованием рук у плеча"
+  ]
+ },
+ "fbb-alternating-single-arm-db-rack-curtsy-squat": {
+  "name": "Присед реверанс с гантелью со сменой рук у плеча",
+  "aliases": [
+   "Alternating Single Arm Dumbbell Rack Curtsy Squat",
+   "Alternating Single Arm DB Rack Curtsy Squat",
+   "Присед реверанс с гантелью с чередованием рук у плеча"
+  ]
+ },
+ "fbb-alternating-single-arm-db-rack-kickstand-squat": {
+  "name": "Приседания с гантелью со сменой рук у плеча с опорой на носок задней ноги",
+  "aliases": [
+   "Alternating Single Arm Dumbbell Rack Kickstand Squat",
+   "Alternating Single Arm DB Rack Kickstand Squat",
+   "Приседания с гантелью с чередованием рук у плеча с опорой на носок"
+  ]
+ },
+ "fbb-alternating-goblet-kickstand-squat": {
+  "name": "Приседания поочерёдно у груди с опорой на носок задней ноги",
+  "aliases": [
+   "Alternating Goblet Kickstand Squat",
+   "Приседания поочерёдно у груди с опорой на носок"
+  ]
+ },
+ "fbb-prone-reverse-fly": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-band-pull-through": {
+  "name": "Протяжка резины между ног",
+  "aliases": [
+   "Band Pull Through",
+   "Протяжка между ног с резиной"
+  ]
+ },
+ "fbb-kb-front-rack-rnt-split-squat": {
+  "merge": "fbb-single-arm-kb-front-rack-rnt-split-squat"
+ },
+ "fbb-incline-bench-db-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-db-suitcase-rnt-reverse-lunge": {
+  "name": "Выпады назад с гантелями по бокам с сопротивлением RNT",
+  "aliases": [
+   "Dumbbell Suitcase RNT Reverse Lunge",
+   "DB Suitcase RNT Reverse Lunge",
+   "Выпады с гантелями по бокам с сопротивлением RNT назад"
+  ]
+ },
+ "fbb-banded-cross-body-db-single-leg-rdl": {
+  "name": "Румынская тяга с гантелями и резиной по диагонали на одной ноге",
+  "aliases": [
+   "Banded Cross Body Dumbbell Single Leg Romanian Deadlift",
+   "Banded Cross Body DB Single Leg Romanian Deadlift",
+   "Румынская тяга с резиной с гантелями по диагонали на одной ноге"
+  ]
+ },
+ "fbb-banded-hip-thrust": {
+  "name": "Подъём таза с резиной с опорой спиной на скамью",
+  "aliases": [
+   "Banded Hip Thrust",
+   "Подъём таза с опорой спиной с резиной"
+  ],
+  "equipment": [
+   "Резина",
+   "Скамья"
+  ]
+ },
+ "fbb-single-arm-bottoms-up-kb-carry": {
+  "name": "Переноска с перевёрнутой гирей в одной руке",
+  "aliases": [
+   "Single Arm Bottoms Up Kettlebell Carry",
+   "Single Arm Bottoms Up KB Carry",
+   "Переноска с гирей в одной руке дном вверх"
+  ]
+ },
+ "fbb-single-arm-kb-press": {
+  "name": "Жим гири одной рукой",
+  "aliases": [
+   "Single Arm Kettlebell Press",
+   "Single Arm KB Press",
+   "Жим с гирей в одной руке"
+  ]
+ },
+ "fbb-single-arm-kb-overhead-walking-lunge": {
+  "name": "Выпады с гирей над головой в одной руке в ходьбе",
+  "aliases": [
+   "Single Arm Kettlebell Overhead Walking Lunge",
+   "Single Arm KB Overhead Walking Lunge",
+   "Выпады с гирей в одной руке над головой в ходьбе"
+  ]
+ },
+ "fbb-single-arm-kb-overhead-carry": {
+  "name": "Переноска с гирей над головой в одной руке",
+  "aliases": [
+   "Single Arm Kettlebell Overhead Carry",
+   "Single Arm KB Overhead Carry",
+   "Переноска с гирей в одной руке над головой"
+  ]
+ },
+ "fbb-kb-front-rack-front-foot-elevated-split-squat": {
+  "merge": "fbb-single-arm-kb-rack-front-foot-elevated-split-squat"
+ },
+ "fbb-kb-front-rack-wall-sit": {
+  "merge": "fbb-single-arm-kb-rack-wall-sit"
+ },
+ "fbb-alternating-db-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-banded-kb-cross-body-rdl": {
+  "name": "Румынская тяга с гирей и резиной по диагонали",
+  "aliases": [
+   "Banded Kettlebell Cross Body Romanian Deadlift",
+   "Banded KB Cross Body Romanian Deadlift",
+   "Румынская тяга с резиной с гирей по диагонали"
+  ]
+ },
+ "fbb-single-arm-bottoms-up-kb-overhead-squat": {
+  "name": "Приседания с перевёрнутой гирей в одной руке над головой",
+  "aliases": [
+   "Single Arm Bottoms Up Kettlebell Overhead Squat",
+   "Single Arm Bottoms Up KB Overhead Squat",
+   "Приседания с гирей в одной руке дном вверх над головой"
+  ]
+ },
+ "fbb-single-arm-kb-rack-duck-walk": {
+  "name": "Ходьба в приседе с гирей у плеча",
+  "aliases": [
+   "Single Arm Kettlebell Rack Duck Walk",
+   "Single Arm KB Rack Duck Walk",
+   "Ходьба в приседе с гирей в одной руке у плеча",
+   "Ходьба в приседе с гирей у плеч",
+   "Kettlebell Front Rack Duck Walk",
+   "KB Front Rack Duck Walk"
+  ]
+ },
+ "fbb-single-arm-kb-rack-squat": {
+  "name": "Приседания с гирей у плеча",
+  "aliases": [
+   "Single Arm Kettlebell Rack Squats",
+   "Single Arm KB Rack Squats",
+   "Приседания с гирей в одной руке у плеча",
+   "Kettlebell Rack Squat",
+   "KB Rack Squat"
+  ]
+ },
+ "fbb-single-arm-kb-upright-row": {
+  "movement": "Тяги"
+ },
+ "fbb-kb-rack-squat": {
+  "merge": "fbb-single-arm-kb-rack-squat"
+ },
+ "fbb-kb-hip-thrust": {
+  "name": "Подъём таза с опорой спиной на скамью с гирей",
+  "aliases": [
+   "Kettlebell Hip Thrust",
+   "KB Hip Thrust",
+   "Подъём таза с опорой спиной с гирей"
+  ],
+  "equipment": [
+   "Гири",
+   "Скамья"
+  ]
+ },
+ "fbb-kb-handstand-push-up-negative": {
+  "name": "Отжимания в стойке на руках с гирей с акцентом на опускание",
+  "aliases": [
+   "Kettlebell Handstand Push Up Negatives",
+   "KB Handstand Push Up Negatives",
+   "Отжимания в стойке на руках с гирей в негативной фазе"
+  ]
+ },
+ "fbb-kb-front-rack-good-morning": {
+  "name": "Наклоны «доброе утро» с гирей у плеча",
+  "aliases": [
+   "Kettlebell Front Rack Good Morning",
+   "KB Front Rack Good Morning",
+   "Наклоны «доброе утро» с гирей у плеч"
+  ]
+ },
+ "fbb-kb-front-rack-duck-walk": {
+  "merge": "fbb-single-arm-kb-rack-duck-walk"
+ },
+ "fbb-glute-bridge-db-bench-press": {
+  "name": "Жим гантелей лёжа на скамье в ягодичном мосту",
+  "aliases": [
+   "Glute Bridge Dumbbell Bench Press",
+   "Glute Bridge DB Bench Press",
+   "Жим лёжа на скамье с гантелями в ягодичном мосту"
+  ]
+ },
+ "fbb-contralateral-kb-rack-reverse-lunge": {
+  "name": "Выпады назад с гирей с нагрузкой на противоположной стороне у плеча",
+  "aliases": [
+   "Contralateral Kettlebell Rack Reverse Lunge",
+   "Contralateral KB Rack Reverse Lunge",
+   "Выпады с гирей с нагрузкой на противоположной стороне у плеча назад"
+  ]
+ },
+ "fbb-contralateral-kb-overhead-reverse-lunge": {
+  "name": "Выпады назад с гирей с нагрузкой на противоположной стороне над головой",
+  "aliases": [
+   "Contralateral Kettlebell Overhead Reverse Lunge",
+   "Contralateral KB Overhead Reverse Lunge",
+   "Выпады с гирей с нагрузкой на противоположной стороне над головой назад"
+  ]
+ },
+ "fbb-cuban-press": {
+  "movement": "Жимы"
+ },
+ "fbb-banded-kneeling-hip-thrust": {
+  "name": "Разгибание бедра с резиной стоя на коленях",
+  "aliases": [
+   "Banded Kneeling Hip Thrust",
+   "Подъём таза с опорой спиной с резиной на коленях"
+  ]
+ },
+ "fbb-banded-russian-kb-swing": {
+  "name": "Махи с гирей и резиной до уровня груди",
+  "aliases": [
+   "Banded Russian Kettlebell Swings",
+   "Banded Russian KB Swings",
+   "Махи с резиной с гирей до уровня груди"
+  ]
+ },
+ "fbb-bodyweight-hip-thrust": {
+  "name": "Подъём таза с опорой спиной на скамью с собственным весом",
+  "aliases": [
+   "Bodyweight Hip Thrust",
+   "Подъём таза с опорой спиной с собственным весом"
+  ],
+  "equipment": [
+   "Скамья"
+  ]
+ },
+ "fbb-dual-bottoms-up-kb-reverse-lunge": {
+  "name": "Выпады назад с двумя гирями дном вверх",
+  "aliases": [
+   "Dual Bottoms Up Kettlebell Reverse Lunges",
+   "Dual Bottoms Up KB Reverse Lunges",
+   "Выпады с двумя гирями дном вверх назад"
+  ]
+ },
+ "fbb-kb-front-rack-lateral-band-walk": {
+  "name": "Приставные шаги с резиной и гирей у плеча",
+  "aliases": [
+   "Kettlebell Front Rack Lateral Band Walks",
+   "KB Front Rack Lateral Band Walks",
+   "Ходьба с гирей с резиной у плеч в сторону"
+  ]
+ },
+ "fbb-single-arm-overhead-bottoms-up-kb-carry": {
+  "name": "Переноска с гирей над головой в одной руке дном вверх",
+  "aliases": [
+   "Single Arm Overhead Bottoms Up Kettlebell Carry",
+   "Single Arm Overhead Bottoms Up KB Carry",
+   "Переноска с гирей в одной руке над головой дном вверх"
+  ]
+ },
+ "fbb-single-arm-kb-rack-step-up": {
+  "merge": "fbb-single-arm-kb-front-rack-box-step-up"
+ },
+ "fbb-single-arm-kb-overhead-split-squat": {
+  "name": "Сплит-присед с гирей над головой в одной руке",
+  "aliases": [
+   "Single Arm Kettlebell Overhead Split Squat",
+   "Single Arm KB Overhead Split Squat",
+   "Сплит-присед с гирей в одной руке над головой"
+  ]
+ },
+ "fbb-single-arm-kb-front-rack-curtsy-squat": {
+  "name": "Присед реверанс с гирей у плеча",
+  "aliases": [
+   "Single Arm Kettlebell Front Rack Curtsy Squat",
+   "Single Arm KB Front Rack Curtsy Squat",
+   "Присед реверанс с гирей в одной руке у плеч",
+   "Kettlebell Rack Curtsy Squats",
+   "KB Rack Curtsy Squats"
+  ]
+ },
+ "fbb-single-arm-kb-front-rack-box-squat": {
+  "name": "Присед на тумбу с гирей у плеча",
+  "aliases": [
+   "Single Arm Kettlebell Front Rack Box Squats",
+   "Single Arm KB Front Rack Box Squats",
+   "Присед на тумбу с гирей в одной руке у плеч"
+  ]
+ },
+ "fbb-single-arm-cuban-press": {
+  "movement": "Жимы"
+ },
+ "fbb-pike-shoulder-tap": {
+  "name": "Касания плеч уголком",
+  "aliases": [
+   "Pike Shoulder Taps",
+   "Касания плеч в положении уголка"
+  ]
+ },
+ "fbb-parallette-handstand-push-up-negative": {
+  "name": "Отжимания в стойке на руках с акцентом на опускание на паралетсах",
+  "aliases": [
+   "Parallette Handstand Push Up Negatives",
+   "Отжимания в стойке на руках в негативной фазе на паралетсах"
+  ]
+ },
+ "fbb-single-arm-kb-front-rack-carry": {
+  "name": "Переноска с гирей у плеча",
+  "aliases": [
+   "Single Arm Kettlebell Front Rack Carry",
+   "Single Arm KB Front Rack Carry",
+   "Переноска с гирей в одной руке у плеч",
+   "Переноска с гирей в одной руке у плеча",
+   "Single Arm Kettlebell Rack Carry",
+   "Single Arm KB Rack Carry"
+  ]
+ },
+ "fbb-kb-front-rack-reverse-lunge": {
+  "merge": "fbb-single-arm-kb-rack-reverse-lunge"
+ },
+ "fbb-kb-front-rack-step-down": {
+  "merge": "fbb-single-arm-kb-rack-step-down"
+ },
+ "fbb-single-arm-seated-db-press": {
+  "name": "Жим гантели одной рукой сидя",
+  "aliases": [
+   "Single Arm Seated Dumbbell Press",
+   "Single Arm Seated DB Press",
+   "Жим с гантелью в одной руке сидя"
+  ]
+ },
+ "fbb-pike-ring-handstand-push-up": {
+  "name": "Отжимания в стойке на руках уголком на кольцах",
+  "aliases": [
+   "Pike Ring Handstand Push Ups",
+   "Отжимания в стойке на руках в положении уголка на кольцах"
+  ]
+ },
+ "fbb-single-arm-db-suitcase-reverse-lunge": {
+  "name": "Выпады назад с гантелью в одной руке с весом сбоку",
+  "aliases": [
+   "Single Arm Dumbbell Suitcase Reverse Lunge",
+   "Single Arm DB Suitcase Reverse Lunge",
+   "Выпады с гантелью в одной руке с весом сбоку назад"
+  ]
+ },
+ "fbb-single-arm-bottoms-up-kb-press": {
+  "name": "Жим с перевёрнутой гирей в одной руке",
+  "aliases": [
+   "Single Arm Bottoms Up Kettlebell Press",
+   "Single Arm Bottoms Up KB Press",
+   "Жим с гирей в одной руке дном вверх"
+  ]
+ },
+ "fbb-standing-single-arm-db-press": {
+  "name": "Жим гантели одной рукой стоя",
+  "aliases": [
+   "Standing Single Arm Dumbbell Press",
+   "Standing Single Arm DB Press",
+   "Жим с гантелью стоя одной рукой"
+  ]
+ },
+ "fbb-banded-kb-sumo-deadlift": {
+  "name": "Становая тяга сумо с гирей и резиной",
+  "aliases": [
+   "Banded Kettlebell Sumo Deadlift",
+   "Banded KB Sumo Deadlift",
+   "Становая тяга сумо с резиной с гирей"
+  ]
+ },
+ "fbb-bodyweight-rnt-reverse-lunge": {
+  "name": "Выпады назад с собственным весом с сопротивлением RNT",
+  "aliases": [
+   "Bodyweight RNT Reverse Lunge",
+   "Выпады с собственным весом с сопротивлением RNT назад"
+  ]
+ },
+ "fbb-elevator-ring-dip-negative": {
+  "name": "Отжимания на кольцах в упоре с акцентом на опускание с остановками на разных уровнях",
+  "aliases": [
+   "Elevator Ring Dip Negatives",
+   "Отжимания на кольцах в упоре в негативной фазе с остановками на разных уровнях"
+  ]
+ },
+ "fbb-db-hip-thrust": {
+  "name": "Подъём таза с гантелями с опорой спиной на скамью",
+  "aliases": [
+   "Dumbbell Hip Thrust",
+   "DB Hip Thrust",
+   "Подъём таза с опорой спиной с гантелями"
+  ],
+  "equipment": [
+   "Гантели",
+   "Скамья"
+  ]
+ },
+ "fbb-elevator-bar-dip-negative": {
+  "name": "Отжимания на брусьях с акцентом на опускание с остановками на разных уровнях на перекладине",
+  "aliases": [
+   "Elevator Bar Dip Negatives",
+   "Отжимания на брусьях в негативной фазе с остановками на разных уровнях на перекладине"
+  ]
+ },
+ "fbb-ipsilateral-bottoms-up-kb-overhead-step-up": {
+  "name": "Зашагивания на тумбу с гирей с нагрузкой на рабочей стороне дном вверх над головой",
+  "aliases": [
+   "Ipsilateral Bottoms Up Kettlebell Overhead Step Up",
+   "Ipsilateral Bottoms Up KB Overhead Step Up",
+   "Зашагивания на тумбу с гирей с весом с рабочей стороны дном вверх над головой"
+  ]
+ },
+ "fbb-single-arm-db-incline-press": {
+  "name": "Жим гантели одной рукой на наклонной скамье",
+  "aliases": [
+   "Single Arm Dumbbell Incline Press",
+   "Single Arm DB Incline Press",
+   "Жим с гантелью в одной руке на наклонной скамье"
+  ]
+ },
+ "fbb-single-arm-banded-kb-rdl": {
+  "name": "Румынская тяга с гирей и резиной в одной руке",
+  "aliases": [
+   "Single Arm Banded Kettlebell Romanian Deadlift",
+   "Single Arm Banded KB Romanian Deadlift",
+   "Румынская тяга с резиной с гирей в одной руке"
+  ]
+ },
+ "fbb-supinated-pull-up-negative": {
+  "name": "Подтягивания с акцентом на опускание обратным хватом",
+  "aliases": [
+   "Supinated Grip PUll Up Negatives",
+   "Подтягивания в негативной фазе обратным хватом"
+  ]
+ },
+ "fbb-db-sumo-rdl": {
+  "name": "Румынская тяга сумо с гантелями",
+  "aliases": [
+   "DB Sumo RDL",
+   "Румынская тяга с гантелями в стойке сумо"
+  ]
+ },
+ "fbb-db-reverse-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-db-front-rack-rnt-reverse-lunge": {
+  "name": "Выпады назад с гантелями у плеч с сопротивлением RNT",
+  "aliases": [
+   "DB Front Rack RNT Reverse Lunge",
+   "Выпады с гантелями у плеч с сопротивлением RNT назад"
+  ]
+ },
+ "fbb-single-arm-db-front-rack-carry": {
+  "name": "Переноска с гантелью у плеча",
+  "aliases": [
+   "Single Arm DB Front Rack Carry",
+   "Переноска с гантелью в одной руке у плеч"
+  ]
+ },
+ "fbb-dual-kb-upright-row": {
+  "movement": "Тяги"
+ },
+ "fbb-kb-suitcase-rnt-reverse-lunge": {
+  "name": "Выпады назад с гирей с весом сбоку с сопротивлением RNT",
+  "aliases": [
+   "KB Suitcase RNT Reverse Lunge",
+   "Выпады с гирей с весом сбоку с сопротивлением RNT назад"
+  ]
+ },
+ "fbb-single-arm-kb-incline-press": {
+  "name": "Жим гири одной рукой на наклонной скамье",
+  "aliases": [
+   "Single Arm KB Incline Press",
+   "Жим с гирей в одной руке на наклонной скамье"
+  ]
+ },
+ "fbb-single-arm-kb-front-rack-rnt-split-squat": {
+  "name": "Сплит-присед с гирей у плеча с сопротивлением RNT",
+  "aliases": [
+   "Single Arm KB Front Rack RNT Split Squat",
+   "Сплит-присед с гирей в одной руке у плеч с сопротивлением RNT",
+   "Сплит-присед с гирей у плеч с сопротивлением RNT",
+   "Kettlebell Front Rack RNT Split Squat",
+   "KB Front Rack RNT Split Squat"
+  ]
+ },
+ "fbb-single-arm-db-front-rack-squat": {
+  "name": "Приседания с гантелью у плеча",
+  "aliases": [
+   "Single Arm DB Front Rack Squat",
+   "Приседания с гантелью в одной руке у плеч"
+  ]
+ },
+ "fbb-db-front-rack-reverse-lunge": {
+  "name": "Выпады назад с гантелями у плеч",
+  "aliases": [
+   "DB Front Rack Reverse Lunges",
+   "Выпады с гантелями у плеч назад"
+  ]
+ },
+ "fbb-1-1-4-dual-db-front-rack-squat": {
+  "name": "Приседания с двумя гантелями у плеч · 1¼ повтора",
+  "aliases": [
+   "1 1:4 Dual DB Front Rack Squat",
+   "Приседания с двумя гантелями в один с четвертью повтора у плеч"
+  ]
+ },
+ "fbb-single-arm-db-front-rack-cyclist-squat": {
+  "name": "Присед велосипедиста с гантелью у плеча",
+  "aliases": [
+   "Single Arm DB Front Rack Cyclist Squat",
+   "Присед велосипедиста с гантелью в одной руке у плеч"
+  ]
+ },
+ "fbb-single-arm-kb-bottom-up-z-press": {
+  "name": "Жим сидя на полу с перевёрнутой гирей в одной руке",
+  "aliases": [
+   "Single Arm KB Bottom Up Z Press",
+   "Жим сидя на полу с гирей в одной руке дном вверх"
+  ]
+ },
+ "fbb-1-1-4-single-arm-db-rack-squat": {
+  "name": "Приседания с гантелью у плеча · 1¼ повтора",
+  "aliases": [
+   "1 1:4 Single Arm DB Rack Squat",
+   "Приседания с гантелью в один с четвертью повтора в одной руке у плеча"
+  ]
+ },
+ "fbb-single-arm-kb-front-rack-cyclist-squat": {
+  "name": "Присед велосипедиста с гирей у плеча",
+  "aliases": [
+   "Single Arm KB Front Rack Cyclist Squat",
+   "Присед велосипедиста с гирей в одной руке у плеч"
+  ]
+ },
+ "fbb-1-1-4-dual-kb-rack-squat": {
+  "name": "Приседания с двумя гирями у плеч · 1¼ повтора",
+  "aliases": [
+   "1 1:4 Dual KB Rack Squat",
+   "Приседания с двумя гирями в один с четвертью повтора у плеч"
+  ]
+ },
+ "fbb-1-1-4-single-arm-kb-rack-squat": {
+  "name": "Приседания с гирей у плеча · 1¼ повтора",
+  "aliases": [
+   "1 1:4 Single Arm Kettlebell Rack Squat",
+   "1 1:4 Single Arm KB Rack Squat",
+   "Приседания с гирей в один с четвертью повтора в одной руке у плеча"
+  ]
+ },
+ "fbb-alternating-db-glute-bridge-bench-press": {
+  "name": "Жим гантелей лёжа на скамье поочерёдно в ягодичном мосту",
+  "aliases": [
+   "Alternating DB Glute Bridge Bench Press",
+   "Жим лёжа на скамье с гантелями поочерёдно в ягодичном мосту"
+  ]
+ },
+ "fbb-banded-kb-single-leg-rdl": {
+  "name": "Румынская тяга с гирей и резиной на одной ноге",
+  "aliases": [
+   "Banded KB Single Leg RDL",
+   "Румынская тяга с резиной с гирей на одной ноге"
+  ]
+ },
+ "fbb-banded-db-single-leg-rdl": {
+  "name": "Румынская тяга с гантелями и резиной на одной ноге",
+  "aliases": [
+   "Banded DB Single Leg RDL",
+   "Румынская тяга с резиной с гантелями на одной ноге"
+  ]
+ },
+ "fbb-hammer-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-kb-skull-crusher": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-kb-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-single-leg-kb-hip-thrust": {
+  "name": "Подъём таза с опорой спиной на скамью с гирей на одной ноге",
+  "aliases": [
+   "Single Leg Kettlebell Hip Thrust",
+   "Single Leg KB Hip Thrust",
+   "Подъём таза с опорой спиной с гирей на одной ноге"
+  ],
+  "equipment": [
+   "Гири",
+   "Скамья"
+  ]
+ },
+ "fbb-dual-kb-reverse-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-single-arm-kb-glute-bridge-press": {
+  "name": "Жим гири одной рукой в ягодичном мосту",
+  "aliases": [
+   "Single Arm KB Glute Bridge Press",
+   "Жим с гирей в одной руке в ягодичном мосту"
+  ]
+ },
+ "fbb-single-leg-db-hip-thrust": {
+  "name": "Подъём таза на одной ноге с гантелями и опорой спиной на скамью",
+  "aliases": [
+   "Single Leg DB Hip Thrust",
+   "Подъём таза с опорой спиной с гантелями на одной ноге"
+  ],
+  "equipment": [
+   "Гантели",
+   "Скамья"
+  ]
+ },
+ "fbb-single-arm-reverse-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-single-arm-db-glute-bridge-press": {
+  "name": "Жим гантели одной рукой в ягодичном мосту",
+  "aliases": [
+   "Single Arm DB Glute Bridge Press",
+   "Жим с гантелью в одной руке в ягодичном мосту"
+  ]
+ },
+ "fbb-kb-front-rack-rnt-reverse-lunge": {
+  "name": "Выпады назад с гирей у плеча с сопротивлением RNT",
+  "aliases": [
+   "KB Front Rack RNT Reverse Lunge",
+   "Выпады с гирей у плеч с сопротивлением RNT назад"
+  ]
+ },
+ "fbb-alternating-back-rack-forward-lunge": {
+  "name": "Выпады вперёд поочерёдно с весом на спине",
+  "aliases": [
+   "Alternating Back Rack Forward Lunges",
+   "Выпады поочерёдно с весом на спине вперёд"
+  ]
+ },
+ "fbb-alternating-db-bench-press-top-down": {
+  "name": "Жим гантелей лёжа на скамье из верхнего положения поочерёдно",
+  "aliases": [
+   "Alternating Dumbbell Bench Press (Top Down)",
+   "Alternating DB Bench Press (Top Down)",
+   "Жим лёжа на скамье с гантелями из верхнего положения поочерёдно"
+  ]
+ },
+ "fbb-barbell-floor-press": {
+  "name": "Жим штанги лёжа на полу",
+  "aliases": [
+   "Barbell Floor Press",
+   "Жим лёжа на полу со штангой"
+  ]
+ },
+ "fbb-glute-bridge-barbell-floor-press": {
+  "name": "Жим штанги лёжа на полу в ягодичном мосту",
+  "aliases": [
+   "Glute Bridge Barbell Floor Press",
+   "Жим лёжа на полу со штангой в ягодичном мосту"
+  ],
+  "movement": "Жимы"
+ },
+ "fbb-weighted-pronated-pull-up-negative": {
+  "name": "Подтягивания с акцентом на опускание с отягощением прямым хватом",
+  "aliases": [
+   "Weighted Pronated Pull Up Negative",
+   "Подтягивания в негативной фазе с отягощением прямым хватом"
+  ]
+ },
+ "fbb-single-leg-banded-hip-thrust-isometric": {
+  "name": "Подъём таза с резиной с опорой спиной на скамью в статике на одной ноге",
+  "aliases": [
+   "Single Leg Banded Hip Thrust Isometric",
+   "Подъём таза с опорой спиной с резиной в статике на одной ноге"
+  ],
+  "equipment": [
+   "Резина",
+   "Скамья"
+  ]
+ },
+ "fbb-weighted-supinated-pull-up-negative": {
+  "name": "Подтягивания с акцентом на опускание с отягощением обратным хватом",
+  "aliases": [
+   "Weighted Supinated Pull Up Negative",
+   "Подтягивания в негативной фазе с отягощением обратным хватом"
+  ]
+ },
+ "fbb-single-leg-banded-hip-thrust": {
+  "name": "Подъём таза на одной ноге с резиной и опорой спиной на скамью",
+  "aliases": [
+   "Single Leg Banded Hip Thrust",
+   "Подъём таза с опорой спиной с резиной на одной ноге"
+  ],
+  "equipment": [
+   "Резина",
+   "Скамья"
+  ]
+ },
+ "fbb-lying-banded-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-handstand-hold": {
+  "movement": "Другие"
+ },
+ "fbb-barbell-preacher-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-back-rack-reverse-lunge": {
+  "name": "Выпады назад с весом на спине",
+  "aliases": [
+   "Back Rack Reverse Lunge",
+   "Выпады с весом на спине назад"
+  ]
+ },
+ "fbb-narrow-grip-bench-press": {
+  "merge": "close-grip-bench-press"
+ },
+ "fbb-single-arm-kb-rack-cossack-squat": {
+  "name": "Казачий присед с гирей у плеча",
+  "aliases": [
+   "Single Arm Kettlebell Rack Cossack Squat",
+   "Single Arm KB Rack Cossack Squat",
+   "Казачий присед с гирей в одной руке у плеча"
+  ]
+ },
+ "fbb-single-arm-db-front-rack-reverse-lunge": {
+  "name": "Выпады назад с гантелью у плеча",
+  "aliases": [
+   "Single Arm Dumbbell Front Rack Reverse Lunge",
+   "Single Arm DB Front Rack Reverse Lunge",
+   "Выпады с гантелью в одной руке у плеч назад"
+  ]
+ },
+ "fbb-seated-alternating-db-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-single-leg-barbell-hip-thrust": {
+  "name": "Подъём таза на одной ноге со штангой и опорой спиной на скамью",
+  "aliases": [
+   "Single leg Barbell Hip Thrust",
+   "Подъём таза с опорой спиной со штангой на одной ноге"
+  ],
+  "equipment": [
+   "Штанга",
+   "Скамья"
+  ]
+ },
+ "fbb-single-arm-kb-overhead-squat": {
+  "name": "Приседания с гирей над головой в одной руке",
+  "aliases": [
+   "Single Arm Kettlebell Overhead Squats",
+   "Single Arm KB Overhead Squats",
+   "Приседания с гирей в одной руке над головой"
+  ]
+ },
+ "fbb-1-1-4-barbell-front-squat": {
+  "name": "Фронтальный присед со штангой · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Barbell Front Squat",
+   "Фронтальный присед со штангой в один с четвертью повтора",
+   "Фронтальный присед в один с четвертью повтора",
+   "1 1/4 Front Squat"
+  ]
+ },
+ "fbb-1-1-4-close-grip-bench-press": {
+  "name": "Жим лёжа на скамье узким хватом · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Close Grip Bench Press",
+   "Жим лёжа на скамье в один с четвертью повтора узким хватом"
+  ]
+ },
+ "fbb-dual-kb-rack-reverse-lunge-to-knee-lift": {
+  "name": "Выпады назад с двумя гирями с подъёмом колена у плеч",
+  "aliases": [
+   "Dual Kettlebell Rack Reverse Lunge to Knee Lift",
+   "Dual KB Rack Reverse Lunge to Knee Lift",
+   "Выпады с двумя гирями с подъёмом колена у плеч назад"
+  ]
+ },
+ "fbb-half-kneeling-db-banded-press": {
+  "name": "Жим с гантелями и резиной на одном колене",
+  "aliases": [
+   "Half Kneeling Dumbbell Banded Press",
+   "Half Kneeling DB Banded Press",
+   "Жим с гантелями с резиной на одном колене"
+  ]
+ },
+ "fbb-ipsilateral-kb-rack-single-arm-bulgarian-squat": {
+  "name": "Болгарский сплит-присед с гирей с нагрузкой на рабочей стороне у плеча в одной руке",
+  "aliases": [
+   "Ipsilateral Kettlebell Rack Single Arm Rear Foot Elevated Split Squat",
+   "Ipsilateral KB Rack Single Arm Rear Foot Elevated Split Squat",
+   "Болгарский сплит-присед с гирей с весом с рабочей стороны у плеча в одной руке"
+  ]
+ },
+ "fbb-seated-hammer-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-standing-db-banded-press": {
+  "name": "Жим с гантелями и резиной стоя",
+  "aliases": [
+   "Standing Dumbbell Banded Press",
+   "Standing DB Banded Press",
+   "Жим с гантелями с резиной стоя"
+  ]
+ },
+ "fbb-single-leg-hip-thrust-isometric": {
+  "name": "Подъём таза с опорой спиной на скамью в статике на одной ноге",
+  "aliases": [
+   "Single Leg Hip Thrust Isometric",
+   "Подъём таза с опорой спиной в статике на одной ноге"
+  ],
+  "equipment": [
+   "Скамья"
+  ]
+ },
+ "fbb-single-arm-kb-overhead-lunge": {
+  "name": "Выпады с гирей над головой в одной руке",
+  "aliases": [
+   "Single Arm Kettlebell Overhead Lunge",
+   "Single Arm KB Overhead Lunge",
+   "Выпады с гирей в одной руке над головой"
+  ]
+ },
+ "fbb-1-1-4-incline-close-grip-bench-press": {
+  "name": "Жим лёжа на наклонной скамье узким хватом · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Incline Close Grip Bench Press",
+   "Жим лёжа в один с четвертью повтора на наклонной скамье узким хватом"
+  ]
+ },
+ "fbb-alternating-db-bench-press": {
+  "name": "Жим гантелей лёжа на скамье поочерёдно",
+  "aliases": [
+   "Alternating Dumbbell Bench Press",
+   "Alternating DB Bench Press",
+   "Жим лёжа на скамье с гантелями поочерёдно"
+  ]
+ },
+ "fbb-alternating-db-floor-press": {
+  "name": "Жим гантелей лёжа на полу поочерёдно",
+  "aliases": [
+   "Alternating Dumbbell Floor Press",
+   "Alternating DB Floor Press",
+   "Жим лёжа на полу с гантелями поочерёдно"
+  ]
+ },
+ "fbb-ipsilateral-db-overhead-step-up": {
+  "name": "Зашагивания на тумбу с гантелями с нагрузкой на рабочей стороне над головой",
+  "aliases": [
+   "Ipsilateral Dumbbell Overhead Step Up",
+   "Ipsilateral DB Overhead Step Up",
+   "Зашагивания на тумбу с гантелями с весом с рабочей стороны над головой"
+  ]
+ },
+ "fbb-barbell-front-rack-reverse-lunge": {
+  "name": "Выпады назад со штангой на груди",
+  "aliases": [
+   "Barbell Front Rack Reverse Lunge",
+   "Выпады со штангой на груди назад"
+  ]
+ },
+ "fbb-contralateral-db-overhead-reverse-lunge": {
+  "name": "Выпады назад с гантелями с нагрузкой на противоположной стороне над головой",
+  "aliases": [
+   "Contralateral Dumbbell Overhead Reverse Lunge",
+   "Contralateral DB Overhead Reverse Lunge",
+   "Выпады с гантелями с нагрузкой на противоположной стороне над головой назад"
+  ]
+ },
+ "fbb-goblet-reverse-lunge": {
+  "name": "Выпады назад у груди",
+  "aliases": [
+   "Goblet Reverse Lunge",
+   "Выпады у груди назад"
+  ]
+ },
+ "fbb-kb-cross-body-reverse-lunge": {
+  "name": "Выпады назад с гирей по диагонали",
+  "aliases": [
+   "Kettlebell Cross Body Reverse Lunge",
+   "KB Cross Body Reverse Lunge",
+   "Выпады с гирей по диагонали назад"
+  ]
+ },
+ "fbb-kb-front-rack-reverse-walking-lunge": {
+  "name": "Выпады с гирей у плеча назад в ходьбе",
+  "aliases": [
+   "Kettlebell Front Rack Reverse Walking Lunges",
+   "KB Front Rack Reverse Walking Lunges",
+   "Выпады с гирей у плеч назад в ходьбе"
+  ]
+ },
+ "fbb-single-arm-glute-bridge-db-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-single-arm-kb-rack-split-squat": {
+  "name": "Сплит-присед с гирей у плеча",
+  "aliases": [
+   "Single Arm Kettlebell Rack Split Squat",
+   "Single Arm KB Rack Split Squat",
+   "Сплит-присед с гирей в одной руке у плеча"
+  ]
+ },
+ "fbb-split-stance-hip-thrust": {
+  "name": "Подъём таза с опорой спиной на скамью в разножке",
+  "aliases": [
+   "Split Stance Hip Thrust",
+   "Подъём таза с опорой спиной в разножке"
+  ],
+  "equipment": [
+   "Скамья"
+  ]
+ },
+ "fbb-kb-rack-bulgarian-squat": {
+  "merge": "fbb-kb-front-rack-bulgarian-squat"
+ },
+ "fbb-kb-rack-pistol": {
+  "merge": "fbb-single-arm-kb-rack-pistol-squat"
+ },
+ "fbb-wide-stance-banded-hip-thrust": {
+  "name": "Подъём таза с резиной с опорой спиной на скамью в широкой стойке",
+  "aliases": [
+   "Wide Stance Banded Hip Thrust",
+   "Подъём таза с опорой спиной с резиной в широкой стойке"
+  ],
+  "equipment": [
+   "Резина",
+   "Скамья"
+  ]
+ },
+ "fbb-heels-elevated-hip-thrust": {
+  "name": "Подъём таза с опорой спиной на скамью с приподнятыми пятками",
+  "aliases": [
+   "Heels Elevated Hip Thrust",
+   "Подъём таза с опорой спиной с приподнятыми пятками"
+  ],
+  "equipment": [
+   "Скамья"
+  ]
+ },
+ "fbb-ring-muscle-up-negative": {
+  "name": "Выход силой с акцентом на опускание на кольцах",
+  "aliases": [
+   "Ring Muscle Up Negative",
+   "Выход силой в негативной фазе на кольцах"
+  ]
+ },
+ "fbb-hollow-body-single-arm-db-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-glute-bridge-kb-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-single-arm-kb-rack-front-foot-elevated-split-squat": {
+  "name": "Сплит-присед с гирей у плеча с передней ногой на возвышении",
+  "aliases": [
+   "Single Arm Kettlebell Rack Front Foot Elevated Split Squat",
+   "Single Arm KB Rack Front Foot Elevated Split Squat",
+   "Сплит-присед с гирей в одной руке у плеча с передней ногой на возвышении",
+   "Сплит-присед с гирей у плеч с передней ногой на возвышении",
+   "Kettlebell Front Rack Front Foot Elevated Split Squat",
+   "KB Front Rack Front Foot Elevated Split Squat"
+  ]
+ },
+ "fbb-b-stance-hip-thrust": {
+  "name": "Подъём таза в стойке B-stance с опорой на носок задней ноги",
+  "aliases": [
+   "B Stance Hip Thrust",
+   "Подъём таза с опорой спиной с опорой на носок"
+  ]
+ },
+ "fbb-alternating-single-leg-v-up": {
+  "name": "Складка со сменой ног",
+  "aliases": [
+   "Alternating Single Leg V Up",
+   "Складка с чередованием ног"
+  ]
+ },
+ "fbb-barbell-overhead-reverse-lunge": {
+  "name": "Выпады назад со штангой над головой",
+  "aliases": [
+   "Barbell Overhead Reverse Lunge",
+   "Выпады со штангой над головой назад"
+  ]
+ },
+ "fbb-barbell-b-stance-hip-thrust": {
+  "name": "Подъём таза со штангой в стойке B-stance",
+  "aliases": [
+   "Barbell B Stance Hip Thrust",
+   "Подъём таза с опорой спиной со штангой с опорой на носок"
+  ]
+ },
+ "fbb-banded-hamstring-curl": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-ipsilateral-kb-rack-curtsy-step-down": {
+  "name": "Спуск с тумбы с гирей с нагрузкой на рабочей стороне у плеча реверансом",
+  "aliases": [
+   "Ipsilateral Kettlebell Rack Curtsy Step Down",
+   "Ipsilateral KB Rack Curtsy Step Down",
+   "Спуск с тумбы с гирей с весом с рабочей стороны у плеча реверансом"
+  ]
+ },
+ "fbb-pike-assisted-pull-up": {
+  "name": "Подтягивания уголком с помощью",
+  "aliases": [
+   "Pike Assisted Pull Up",
+   "Подтягивания в положении уголка с помощью"
+  ]
+ },
+ "fbb-rower-hamstring-curl": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-alternating-incline-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-ring-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-single-arm-bottom-up-kb-clean": {
+  "name": "Взятие на грудь с перевёрнутой гирей в одной руке",
+  "aliases": [
+   "Single Arm Bottom Up Kettlebell Cleans",
+   "Single Arm Bottom Up KB Cleans",
+   "Взятие на грудь с гирей в одной руке дном вверх"
+  ]
+ },
+ "fbb-single-arm-kb-rack-wall-sit": {
+  "name": "Стульчик у стены с гирей у плеча",
+  "aliases": [
+   "Single Arm Kettlebell Rack Wall Sit",
+   "Single Arm KB Rack Wall Sit",
+   "Стульчик у стены с гирей в одной руке у плеча",
+   "Стульчик у стены с гирей у плеч",
+   "Kettlebell Front Rack Wall Sit",
+   "KB Front Rack Wall Sit"
+  ]
+ },
+ "fbb-ring-skull-crusher": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-banded-db-crossbody-rdl": {
+  "name": "Румынская тяга с гантелями и резиной по диагонали",
+  "aliases": [
+   "Banded Dumbbell Crossbody RDL",
+   "Banded DB Crossbody RDL",
+   "Румынская тяга с резиной с гантелями по диагонали"
+  ]
+ },
+ "fbb-rower-pike-shoulder-tap": {
+  "name": "Касания плеч на гребном тренажёре уголком",
+  "aliases": [
+   "Rower Pike Shoulder Taps",
+   "Касания плеч на гребном тренажёре в положении уголка"
+  ]
+ },
+ "fbb-banded-goblet-kb-squat": {
+  "name": "Приседания с гирей и резиной у груди",
+  "aliases": [
+   "Banded Kettlebell Goblet Squat",
+   "Banded KB Goblet Squat",
+   "Приседания с резиной с гирей у груди"
+  ]
+ },
+ "fbb-goblet-deficit-rnt-reverse-lunge": {
+  "name": "Выпады назад у груди с увеличенной амплитудой с сопротивлением RNT",
+  "aliases": [
+   "Goblet Deficit RNT Reverse Lunge",
+   "Выпады у груди с увеличенной амплитудой с сопротивлением RNT назад"
+  ]
+ },
+ "fbb-goblet-1-1-4-squat": {
+  "name": "Приседания у груди · 1¼ повтора",
+  "aliases": [
+   "Goblet 1 1:4 Squat",
+   "Приседания у груди в один с четвертью повтора"
+  ]
+ },
+ "fbb-bent-over-reverse-db-fly": {
+  "name": "Разведение рук с гантелями в наклоне в наклоне",
+  "aliases": [
+   "Bent Over Reverse Dumbbell Fly",
+   "Bent Over Reverse DB Fly",
+   "Разведение рук с гантелями в наклоне назад"
+  ]
+ },
+ "fbb-alternating-kb-glute-bridge-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-single-arm-db-tricep-kickback": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-elevator-db-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-glute-loop-db-hip-thrust": {
+  "name": "Подъём таза с гантелями с опорой спиной на скамью с мини-резиной",
+  "aliases": [
+   "Glute Loop Dumbbell Hip Thrust",
+   "Glute Loop DB Hip Thrust",
+   "Подъём таза с опорой спиной с гантелями с мини-резиной"
+  ],
+  "equipment": [
+   "Гантели",
+   "Резина",
+   "Скамья"
+  ]
+ },
+ "fbb-cobra-reverse-lunge": {
+  "name": "Выпады назад вариант «кобра»",
+  "aliases": [
+   "Cobra Reverse Lunge",
+   "Выпады вариант «кобра» назад"
+  ]
+ },
+ "fbb-cobra-reverse-lunge-to-knee-lift": {
+  "name": "Выпады назад с подъёмом колена вариант «кобра»",
+  "aliases": [
+   "Cobra Reverse Lunge to Knee Lift",
+   "Выпады с подъёмом колена вариант «кобра» назад"
+  ]
+ },
+ "fbb-1-1-4-cyclist-air-squat": {
+  "name": "Воздушные приседания с узкой постановкой ног и поднятыми пятками · 1¼ повтора",
+  "aliases": [
+   "1-1:4 Cyclist Air Squat",
+   "Воздушные приседания в один с четвертью повтора с узкой постановкой ног и поднятыми пятками"
+  ]
+ },
+ "fbb-glute-loop-single-leg-hip-thrust": {
+  "name": "Подъём таза с опорой спиной на скамью с мини-резиной на одной ноге",
+  "aliases": [
+   "Glute Loop Single Leg Hip Thrust",
+   "Подъём таза с опорой спиной с мини-резиной на одной ноге"
+  ],
+  "equipment": [
+   "Резина",
+   "Скамья"
+  ]
+ },
+ "fbb-glute-loop-bodyweight-hip-thrust": {
+  "name": "Подъём таза с опорой спиной на скамью с мини-резиной с собственным весом",
+  "aliases": [
+   "Glute Loop Bodyweight Hip Thrust",
+   "Подъём таза с опорой спиной с мини-резиной с собственным весом"
+  ],
+  "equipment": [
+   "Резина",
+   "Скамья"
+  ]
+ },
+ "fbb-slide-board-hamstring-curl": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-1-1-4-air-squat": {
+  "name": "Воздушные приседания · 1¼ повтора",
+  "aliases": [
+   "1-1:4 Air Squat",
+   "Воздушные приседания в один с четвертью повтора"
+  ]
+ },
+ "fbb-db-suitcase-reverse-lunge-to-knee-lift": {
+  "name": "Выпады назад с гантелями с подъёмом колена по бокам",
+  "aliases": [
+   "Dumbbell Suitcase Reverse Lunge to Knee Lift",
+   "DB Suitcase Reverse Lunge to Knee Lift",
+   "Выпады с гантелями с подъёмом колена по бокам назад"
+  ]
+ },
+ "fbb-b-stance-db-hip-thrust": {
+  "name": "Подъём таза с гантелями в стойке B-stance",
+  "aliases": [
+   "B Stance Dumbbell Hip Thrust",
+   "B Stance DB Hip Thrust",
+   "Подъём таза с опорой спиной с гантелями с опорой на носок"
+  ]
+ },
+ "fbb-dual-db-overhead-reverse-lunge": {
+  "name": "Выпады назад с двумя гантелями над головой",
+  "aliases": [
+   "Dual Dumbbell Overhead Reverse Lunge",
+   "Dual DB Overhead Reverse Lunge",
+   "Выпады с двумя гантелями над головой назад"
+  ]
+ },
+ "fbb-pike-leg-lift": {
+  "name": "Подъём ног уголком",
+  "aliases": [
+   "Pike Leg Lift",
+   "Подъём ног в положении уголка"
+  ]
+ },
+ "fbb-alternating-pike-leg-lift": {
+  "name": "Подъём ног поочерёдно уголком",
+  "aliases": [
+   "Alternating Pike Leg Lift",
+   "Подъём ног поочерёдно в положении уголка"
+  ]
+ },
+ "fbb-single-arm-banded-upright-row": {
+  "movement": "Тяги"
+ },
+ "fbb-b-stance-cobra-good-morning": {
+  "name": "Наклоны «доброе утро» с опорой на носок задней ноги вариант «кобра»",
+  "aliases": [
+   "B Stance Cobra Good Morning",
+   "Наклоны «доброе утро» с опорой на носок вариант «кобра»"
+  ]
+ },
+ "fbb-physio-ball-hamstring-curl": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-pike-leg-lift-hold": {
+  "name": "Подъём ног в статике уголком",
+  "aliases": [
+   "Pike Leg Lift Hold",
+   "Подъём ног в статике в положении уголка"
+  ]
+ },
+ "fbb-cobra-1-1-4-air-squat": {
+  "name": "Воздушные приседания вариант «кобра» · 1¼ повтора",
+  "aliases": [
+   "Cobra 1 1:4 Air Squats",
+   "Воздушные приседания вариант «кобра» в один с четвертью повтора"
+  ]
+ },
+ "fbb-box-pistol-negative": {
+  "name": "Присед «пистолет» с акцентом на опускание с тумбой",
+  "aliases": [
+   "Box Pistol Negatives",
+   "Присед «пистолет» в негативной фазе с тумбой"
+  ]
+ },
+ "fbb-single-leg-pike-leg-lift": {
+  "name": "Подъём ног на одной ноге уголком",
+  "aliases": [
+   "Single Leg Pike Leg Lift",
+   "Подъём ног на одной ноге в положении уголка"
+  ]
+ },
+ "fbb-tall-kneeling-see-saw-db-press": {
+  "name": "Жим с гантелями на коленях с попеременной работой рук",
+  "aliases": [
+   "Tall Kneeling See Saw Dumbbell Press",
+   "Tall Kneeling See Saw DB Press",
+   "Жим с гантелями на коленях попеременно навстречу"
+  ]
+ },
+ "fbb-b-stance-glute-loop-db-hip-thrust": {
+  "name": "Подъём таза с гантелями и мини-резиной в стойке B-stance",
+  "aliases": [
+   "B Stance Glute Loop Dumbbell Hip Thrust",
+   "B Stance Glute Loop DB Hip Thrust",
+   "Подъём таза с опорой спиной с гантелями с опорой на носок с мини-резиной"
+  ]
+ },
+ "fbb-deficit-glute-loop-db-hip-thrust": {
+  "name": "Подъём таза с гантелями с опорой спиной на скамью с увеличенной амплитудой с мини-резиной",
+  "aliases": [
+   "Deficit Glute Loop Dumbbell Hip Thrust",
+   "Deficit Glute Loop DB Hip Thrust",
+   "Подъём таза с опорой спиной с гантелями с увеличенной амплитудой с мини-резиной"
+  ],
+  "equipment": [
+   "Гантели",
+   "Резина",
+   "Скамья"
+  ]
+ },
+ "fbb-alternating-single-arm-db-split-clean": {
+  "name": "Взятие на грудь в ножницы с гантелью со сменой рук",
+  "aliases": [
+   "Alternating Single Arm Dumbbell Split Clean",
+   "Alternating Single Arm DB Split Clean",
+   "Взятие на грудь в ножницы с гантелью с чередованием рук"
+  ]
+ },
+ "fbb-cyclist-db-front-rack-squat": {
+  "merge": "fbb-db-front-rack-cyclist-squat"
+ },
+ "fbb-alternating-cobra-reverse-drop-lunge": {
+  "name": "Выпады назад с быстрым опусканием поочерёдно вариант «кобра»",
+  "aliases": [
+   "Alternating Cobra Reverse Drop Lunge",
+   "Выпады с быстрым опусканием поочерёдно вариант «кобра» назад"
+  ]
+ },
+ "fbb-db-bent-over-lateral-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-db-1-1-4-curl": {
+  "name": "Сгибание рук на бицепс с гантелями · 1¼ повтора",
+  "aliases": [
+   "Dumbbell 1 1:4 Curls",
+   "DB 1 1:4 Curls",
+   "Сгибание рук на бицепс с гантелями в один с четвертью повтора"
+  ],
+  "movement": "Сгибание рук"
+ },
+ "fbb-feet-elevated-db-hip-thrust": {
+  "name": "Подъём таза с гантелями с опорой спиной на скамью с ногами на возвышении",
+  "aliases": [
+   "Feet Elevated Dumbbell Hip Thrust",
+   "Feet Elevated DB Hip Thrust",
+   "Подъём таза с опорой спиной с гантелями с ногами на возвышении"
+  ],
+  "equipment": [
+   "Гантели",
+   "Скамья"
+  ]
+ },
+ "fbb-feet-elevated-hip-thrust": {
+  "name": "Подъём таза с опорой спиной на скамью с ногами на возвышении",
+  "aliases": [
+   "Feet Elevated Hip Thrust",
+   "Подъём таза с опорой спиной с ногами на возвышении"
+  ],
+  "equipment": [
+   "Скамья"
+  ]
+ },
+ "fbb-single-arm-db-rack-curtsy-squat": {
+  "name": "Присед реверанс с гантелью у плеча",
+  "aliases": [
+   "Single Arm Dumbbell Rack Curtsy Squat",
+   "Single Arm DB Rack Curtsy Squat",
+   "Присед реверанс с гантелью в одной руке у плеча"
+  ]
+ },
+ "fbb-goblet-upright-row": {
+  "movement": "Тяги"
+ },
+ "fbb-supine-banded-tricep-extension": {
+  "aliases": [
+   "Supine Banded Tricep Extensions",
+   "Разгибание рук на трицепс с резиной лёжа",
+   "Lying Banded Tricep Extensions"
+  ],
+  "movement": "Разгибание рук"
+ },
+ "fbb-see-saw-db-z-press": {
+  "name": "Жим сидя на полу с гантелями с попеременной работой рук",
+  "aliases": [
+   "See Saw Dumbbell Z Press",
+   "See Saw DB Z Press",
+   "Жим сидя на полу с гантелями попеременно навстречу"
+  ]
+ },
+ "fbb-alternating-single-arm-db-burpee-power-clean": {
+  "name": "Взятие на грудь в стойку с гантелью со сменой рук с бёрпи",
+  "aliases": [
+   "Alternating Single Arm Dumbbell Burpee Power Clean",
+   "Alternating Single Arm DB Burpee Power Clean",
+   "Взятие на грудь в стойку с гантелью с чередованием рук с бёрпи"
+  ]
+ },
+ "fbb-kb-horn-curl": {
+  "name": "Сгибание рук на бицепс с гирей, хват за дужку",
+  "aliases": [
+   "Kettlebell Horn Curls",
+   "KB Horn Curls",
+   "Сгибание рук на бицепс с гирей хват за дужки"
+  ],
+  "movement": "Сгибание рук"
+ },
+ "fbb-db-narrow-grip-floor-press": {
+  "name": "Жим гантелей лёжа на полу узким хватом",
+  "aliases": [
+   "Dumbbell Narrow Grip Floor Press",
+   "DB Narrow Grip Floor Press",
+   "Жим лёжа на полу с гантелями узким хватом"
+  ]
+ },
+ "fbb-heel-elevated-pistol-negative": {
+  "name": "Присед «пистолет» с акцентом на опускание с приподнятой пяткой",
+  "aliases": [
+   "Heel Elevated Pistol Negatives",
+   "Присед «пистолет» в негативной фазе с приподнятой пяткой"
+  ]
+ },
+ "fbb-top-down-alternating-kb-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-landmine-upright-row": {
+  "movement": "Тяги"
+ },
+ "fbb-alternating-hollow-body-db-floor-press": {
+  "name": "Жим гантелей лёжа на полу поочерёдно в «лодочке»",
+  "aliases": [
+   "Alternating Hollow Body Dumbbell Floor Press",
+   "Alternating Hollow Body DB Floor Press",
+   "Жим лёжа на полу с гантелями поочерёдно в «лодочке»"
+  ],
+  "movement": "Жимы"
+ },
+ "fbb-hollow-body-narrow-grip-db-floor-press": {
+  "name": "Жим гантелей лёжа на полу в «лодочке» узким хватом",
+  "aliases": [
+   "Hollow Body Narrow Grip Dumbbell Floor Press",
+   "Hollow Body Narrow Grip DB Floor Press",
+   "Жим лёжа на полу с гантелями в «лодочке» узким хватом"
+  ],
+  "movement": "Жимы"
+ },
+ "fbb-hollow-body-db-floor-press": {
+  "name": "Жим гантелей лёжа на полу в «лодочке»",
+  "aliases": [
+   "Hollow Body Dumbbell Floor Press",
+   "Hollow Body DB Floor Press",
+   "Жим лёжа на полу с гантелями в «лодочке»"
+  ],
+  "movement": "Жимы"
+ },
+ "fbb-goblet-pistol-negative": {
+  "name": "Присед «пистолет» с акцентом на опускание у груди",
+  "aliases": [
+   "Goblet Pistol Negatives",
+   "Присед «пистолет» в негативной фазе у груди"
+  ]
+ },
+ "fbb-elevator-handstand-push-up-negative": {
+  "name": "Отжимания в стойке на руках с акцентом на опускание с остановками на разных уровнях",
+  "aliases": [
+   "Elevator Handstand Push Up Negative",
+   "Отжимания в стойке на руках в негативной фазе с остановками на разных уровнях"
+  ]
+ },
+ "fbb-1-1-4-barbell-curl": {
+  "name": "Сгибание рук на бицепс со штангой · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Barbell Curl",
+   "Сгибание рук на бицепс со штангой в один с четвертью повтора"
+  ],
+  "movement": "Сгибание рук"
+ },
+ "fbb-cyclist-1-1-4-front-squat": {
+  "name": "Фронтальный присед с узкой постановкой ног и поднятыми пятками · 1¼ повтора",
+  "aliases": [
+   "Cyclist 1 1:4 Front Squat",
+   "Фронтальный присед с узкой постановкой ног и поднятыми пятками в один с четвертью повтора"
+  ]
+ },
+ "fbb-filly-overhead-reverse-lunge": {
+  "name": "Выпады назад по Филли над головой",
+  "aliases": [
+   "Filly Overhead Reverse Lunge",
+   "Выпады по Филли над головой назад"
+  ]
+ },
+ "fbb-single-arm-kb-rack-walking-lunge": {
+  "name": "Выпады с гирей у плеча в ходьбе",
+  "aliases": [
+   "Single Arm Kettlebell Rack Walking Lunge",
+   "Single Arm KB Rack Walking Lunge",
+   "Выпады с гирей в одной руке у плеча в ходьбе"
+  ]
+ },
+ "fbb-hollow-body-dual-kb-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-tall-kneeling-kb-horn-tricep-extension": {
+  "name": "Разгибание рук на трицепс с гирей на коленях, хват за дужку",
+  "aliases": [
+   "Tall Kneeling Kettlebell Horn Tricep Extensions",
+   "Tall Kneeling KB Horn Tricep Extensions",
+   "Разгибание рук на трицепс с гирей на коленях хват за дужки"
+  ],
+  "movement": "Разгибание рук"
+ },
+ "fbb-kickstand-pistol-squat": {
+  "name": "Присед «пистолет» с опорой на носок задней ноги",
+  "aliases": [
+   "Kickstand Pistol Squat",
+   "Присед «пистолет» с опорой на носок"
+  ]
+ },
+ "fbb-1-1-4-overhead-squat": {
+  "name": "Приседания над головой · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Overhead Squat",
+   "Приседания в один с четвертью повтора над головой"
+  ]
+ },
+ "fbb-db-suitcase-forward-lunge": {
+  "name": "Выпады вперёд с гантелями по бокам",
+  "aliases": [
+   "Dumbbell Suitcase Forward Lunge",
+   "DB Suitcase Forward Lunge",
+   "Выпады с гантелями по бокам вперёд"
+  ]
+ },
+ "fbb-single-arm-db-overhead-reverse-lunge": {
+  "name": "Выпады назад с гантелью в одной руке над головой",
+  "aliases": [
+   "Single Arm Dumbbell Overhead Reverse Lunge",
+   "Single Arm DB Overhead Reverse Lunge",
+   "Выпады с гантелью в одной руке над головой назад"
+  ]
+ },
+ "fbb-1-1-4-kb-horn-bicep-curl": {
+  "name": "Сгибание рук на бицепс с гирей, хват за дужку · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Kettlebell Horn Bicep Curls",
+   "1 1/4 KB Horn Bicep Curls",
+   "Сгибание рук на бицепс с гирей в один с четвертью повтора хват за дужки"
+  ],
+  "movement": "Сгибание рук"
+ },
+ "fbb-b-stance-banded-hip-thrust": {
+  "name": "Подъём таза с резиной в стойке B-stance",
+  "aliases": [
+   "B Stance Banded Hip Thrust",
+   "Подъём таза с опорой спиной с резиной с опорой на носок"
+  ]
+ },
+ "fbb-db-crush-grip-floor-press": {
+  "name": "Жим гантелей лёжа на полу со сдавливанием снаряда",
+  "aliases": [
+   "Dumbbell Crush Grip Floor Press",
+   "DB Crush Grip Floor Press",
+   "Жим лёжа на полу с гантелями со сдавливанием снаряда"
+  ]
+ },
+ "fbb-kb-front-rack-curtsy-drop-lunge": {
+  "name": "Выпады с быстрым опусканием с гирей у плеча реверансом",
+  "aliases": [
+   "Kettlebell Front Rack Curtsy Drop Lunge",
+   "KB Front Rack Curtsy Drop Lunge",
+   "Выпады с быстрым опусканием с гирей у плеч реверансом"
+  ]
+ },
+ "fbb-kickstand-cyclist-pistol-squat": {
+  "name": "Присед «пистолет» с опорой на носок задней ноги с узкой постановкой ног и поднятыми пятками",
+  "aliases": [
+   "Kickstand Cyclist Pistol Squat",
+   "Присед «пистолет» с опорой на носок с узкой постановкой ног и поднятыми пятками"
+  ]
+ },
+ "fbb-tall-kneeling-dual-db-hammer-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-top-down-alternating-db-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-db-rack-kickstand-squat": {
+  "name": "Приседания с гантелями у плеча с опорой на носок задней ноги",
+  "aliases": [
+   "Dumbbell Rack Kickstand Squat",
+   "DB Rack Kickstand Squat",
+   "Приседания с гантелями у плеча с опорой на носок"
+  ]
+ },
+ "fbb-wide-stance-russian-swing": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-1-1-4-barbell-z-press": {
+  "name": "Жим сидя на полу со штангой · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Barbell Z Press",
+   "Жим сидя на полу со штангой в один с четвертью повтора"
+  ]
+ },
+ "fbb-banded-kb-pullover": {
+  "name": "Пуловер с гирей и резиной",
+  "aliases": [
+   "Banded Kettlebell Pullover",
+   "Banded KB Pullover",
+   "Пуловер с резиной с гирей"
+  ]
+ },
+ "fbb-bar-dip-negative": {
+  "name": "Отжимания на брусьях с акцентом на опускание на перекладине",
+  "aliases": [
+   "Bar Dip Negatives",
+   "Отжимания на брусьях в негативной фазе на перекладине"
+  ]
+ },
+ "fbb-barbell-reverse-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-bodyweight-hip-thrust-isometric": {
+  "name": "Подъём таза с опорой спиной на скамью в статике с собственным весом",
+  "aliases": [
+   "Bodyweight Hip Thrust Isometric",
+   "Подъём таза с опорой спиной в статике с собственным весом"
+  ],
+  "equipment": [
+   "Скамья"
+  ]
+ },
+ "fbb-kb-crush-grip-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-kb-rack-curtsy-squat": {
+  "merge": "fbb-single-arm-kb-front-rack-curtsy-squat"
+ },
+ "fbb-goblet-kickstand-pistol-squat": {
+  "name": "Присед «пистолет» у груди с опорой на носок задней ноги",
+  "aliases": [
+   "Goblet Kickstand Pistol Squat",
+   "Присед «пистолет» у груди с опорой на носок"
+  ]
+ },
+ "fbb-wide-grip-pull-up-negative": {
+  "name": "Подтягивания с акцентом на опускание широким хватом",
+  "aliases": [
+   "Wide Grip Pull Up Negative",
+   "Подтягивания в негативной фазе широким хватом"
+  ]
+ },
+ "fbb-b-stance-hip-thrust-isometric": {
+  "name": "Статическое удержание таза в стойке B-stance",
+  "aliases": [
+   "B Stance Hip Thrust Isometric",
+   "Подъём таза с опорой спиной в статике с опорой на носок"
+  ]
+ },
+ "fbb-kickstand-goblet-squat": {
+  "name": "Приседания с опорой на носок задней ноги у груди",
+  "aliases": [
+   "Kickstand Goblet Squat",
+   "Приседания с опорой на носок у груди"
+  ]
+ },
+ "fbb-single-arm-kb-rack-kickstand-pistol-squat": {
+  "name": "Присед «пистолет» с гирей у плеча с опорой на носок задней ноги",
+  "aliases": [
+   "Single Arm KB Rack Kickstand Pistol Squat",
+   "Присед «пистолет» с гирей в одной руке у плеча с опорой на носок"
+  ]
+ },
+ "fbb-single-leg-glute-loop-db-hip-thrust": {
+  "name": "Подъём таза на одной ноге с гантелями и мини-резиной",
+  "aliases": [
+   "Single Leg Glute Loop Dumbbell Hip Thrust",
+   "Single Leg Glute Loop DB Hip Thrust",
+   "Подъём таза с опорой спиной с гантелями на одной ноге с мини-резиной"
+  ]
+ },
+ "fbb-1-1-4-barbell-sumo-deadlift": {
+  "name": "Становая тяга сумо со штангой · 1¼ повтора",
+  "aliases": [
+   "1-1/4 Barbell Sumo Deadlift",
+   "Становая тяга сумо со штангой в один с четвертью повтора"
+  ]
+ },
+ "fbb-1-1-4-push-up": {
+  "name": "Отжимания · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Push Ups",
+   "Отжимания в один с четвертью повтора"
+  ]
+ },
+ "fbb-deficit-db-hip-thrust": {
+  "name": "Подъём таза с гантелями с опорой спиной на скамью с увеличенной амплитудой",
+  "aliases": [
+   "Deficit Dumbbell Hip Thrust",
+   "Deficit DB Hip Thrust",
+   "Подъём таза с опорой спиной с гантелями с увеличенной амплитудой"
+  ],
+  "equipment": [
+   "Гантели",
+   "Скамья"
+  ]
+ },
+ "fbb-supine-kb-horn-tricep-extension": {
+  "name": "Разгибание рук на трицепс с гирей лёжа на спине, хват за дужку",
+  "aliases": [
+   "Supine Kettlebell Horn Tricep Extensions",
+   "Supine KB Horn Tricep Extensions",
+   "Разгибание рук на трицепс с гирей лёжа на спине хват за дужки"
+  ],
+  "movement": "Разгибание рук"
+ },
+ "fbb-db-crush-grip-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-alternating-single-leg-toes-to-bar": {
+  "name": "Подъём ног к перекладине со сменой ног",
+  "aliases": [
+   "Alternating Single Leg Toes to Bar",
+   "Подъём ног к перекладине с чередованием ног"
+  ]
+ },
+ "fbb-goblet-box-pistol-negative": {
+  "name": "Присед «пистолет» с акцентом на опускание у груди с тумбой",
+  "aliases": [
+   "Goblet Box Pistol Negatives",
+   "Присед «пистолет» в негативной фазе у груди с тумбой"
+  ]
+ },
+ "fbb-goblet-landmine-reverse-lunge": {
+  "name": "Выпады назад у груди с закреплённым грифом",
+  "aliases": [
+   "Goblet Landmine Reverse Lunge",
+   "Выпады у груди с закреплённым грифом назад"
+  ]
+ },
+ "fbb-single-arm-db-rack-split-squat": {
+  "name": "Сплит-присед с гантелью у плеча",
+  "aliases": [
+   "Single Arm Dumbbell Rack Split Squat",
+   "Single Arm DB Rack Split Squat",
+   "Сплит-присед с гантелью в одной руке у плеча"
+  ]
+ },
+ "fbb-single-arm-tall-kneeling-bottom-up-kb-press": {
+  "name": "Жим гири одной рукой на коленях дном вверх",
+  "aliases": [
+   "Single Arm Tall Kneeling Bottom Up Kettlebell Press",
+   "Single Arm Tall Kneeling Bottom Up KB Press",
+   "Жим с гирей в одной руке на коленях дном вверх"
+  ]
+ },
+ "fbb-banded-kb-chest-press": {
+  "name": "Жим от груди с гирей и резиной",
+  "aliases": [
+   "Banded Kettlebell Chest Press",
+   "Banded KB Chest Press",
+   "Жим от груди с резиной с гирей"
+  ]
+ },
+ "fbb-tall-kneeling-kb-horn-bicep-curl": {
+  "name": "Сгибание рук на бицепс с гирей на коленях, хват за дужку",
+  "aliases": [
+   "Tall Kneeling Kettlebell Horn Bicep Curl",
+   "Tall Kneeling KB Horn Bicep Curl",
+   "Сгибание рук на бицепс с гирей на коленях хват за дужки"
+  ],
+  "movement": "Сгибание рук"
+ },
+ "fbb-slide-board-goblet-reverse-lunge": {
+  "name": "Выпады назад на скользящей платформе у груди",
+  "aliases": [
+   "Slide Board Goblet Reverse Lunge",
+   "Выпады на скользящей платформе у груди назад"
+  ]
+ },
+ "fbb-tall-kneeling-db-crush-grip-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-supine-crush-grip-db-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-kb-horn-pallof-press": {
+  "name": "Жим Паллофа с гирей, хват за дужку",
+  "aliases": [
+   "KB Horn Pallof Press",
+   "Жим Паллофа с гирей хват за дужки"
+  ]
+ },
+ "fbb-single-arm-kb-rack-reverse-lunge": {
+  "name": "Выпады назад с гирей у плеча",
+  "aliases": [
+   "Single Arm KB Rack Reverse Lunge",
+   "Выпады с гирей в одной руке у плеча назад",
+   "Выпады с гирей у плеч назад",
+   "Kettlebell Front Rack Reverse Lunge",
+   "KB Front Rack Reverse Lunge"
+  ]
+ },
+ "fbb-kb-tall-kneeling-see-saw-press": {
+  "name": "Жим с гирей на коленях с попеременной работой рук",
+  "aliases": [
+   "KB Tall Kneeling See Saw Press",
+   "Жим с гирей на коленях попеременно навстречу"
+  ]
+ },
+ "fbb-kb-see-saw-bent-over-row": {
+  "name": "Тяга с гирей с попеременной работой рук в наклоне",
+  "aliases": [
+   "KB See Saw Bent Over Row",
+   "Тяга с гирей попеременно навстречу в наклоне"
+  ]
+ },
+ "fbb-barbell-standing-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-crush-grip-db-rack-pike-leg-lift": {
+  "name": "Подъём ног с гантелями со сдавливанием снаряда у плеча уголком",
+  "aliases": [
+   "Crush Grip DB Rack Pike Leg Lifts",
+   "Подъём ног с гантелями со сдавливанием снаряда у плеча в положении уголка"
+  ]
+ },
+ "fbb-crush-grip-db-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-barbell-rack-pike-leg-lift": {
+  "name": "Подъём ног со штангой у плеча уголком",
+  "aliases": [
+   "Barbell Rack Pike Leg Lifts",
+   "Подъём ног со штангой у плеча в положении уголка"
+  ]
+ },
+ "fbb-narrow-grip-barbell-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-1-1-4-cyclist-goblet-squat": {
+  "name": "Приседания с узкой постановкой ног и поднятыми пятками у груди · 1¼ повтора",
+  "aliases": [
+   "1 1 4 Cyclist Goblet Squat",
+   "Приседания в один с четвертью повтора с узкой постановкой ног и поднятыми пятками у груди"
+  ]
+ },
+ "fbb-1-1-4-db-floor-press": {
+  "name": "Жим гантелей лёжа на полу · 1¼ повтора",
+  "aliases": [
+   "1 1 4 DB Floor Press",
+   "Жим лёжа на полу с гантелями в один с четвертью повтора"
+  ]
+ },
+ "fbb-mixed-grip-barbell-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-kb-front-rack-knee-extension-bias-rnt-split-squat": {
+  "name": "Сплит-присед с гирей у плеча с акцентом на разгибание колена с сопротивлением RNT",
+  "aliases": [
+   "Kettlebell Front Rack Knee Extension Bias RNT Split Squat",
+   "KB Front Rack Knee Extension Bias RNT Split Squat",
+   "Сплит-присед с гирей у плеч с акцентом на разгибание колена с сопротивлением RNT"
+  ]
+ },
+ "fbb-barbell-offset-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-half-kneeling-db-see-saw-press": {
+  "name": "Жим с гантелями на одном колене с попеременной работой рук",
+  "aliases": [
+   "Half Kneeling DB See Saw Press",
+   "Жим с гантелями на одном колене попеременно навстречу"
+  ]
+ },
+ "fbb-single-arm-db-rack-pistol-squat": {
+  "name": "Присед «пистолет» с гантелью у плеча",
+  "aliases": [
+   "Single Arm DB Rack Pistol Squat",
+   "Присед «пистолет» с гантелью в одной руке у плеча"
+  ]
+ },
+ "fbb-ez-bar-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-single-arm-db-suitcase-forward-lunge": {
+  "name": "Выпады вперёд с гантелью в одной руке с весом сбоку",
+  "aliases": [
+   "Single Arm DB Suitcase Forward Lunge",
+   "Выпады с гантелью в одной руке с весом сбоку вперёд"
+  ]
+ },
+ "fbb-tall-kneeling-kb-horn-pallof-press": {
+  "name": "Жим Паллофа с гирей на коленях, хват за дужку",
+  "aliases": [
+   "Tall Kneeling KB Horn Pallof Press",
+   "Жим Паллофа с гирей на коленях хват за дужки"
+  ]
+ },
+ "fbb-single-arm-kb-rack-pike-flutter-kick": {
+  "name": "Попеременные махи ногами с гирей у плеча уголком",
+  "aliases": [
+   "Single Arm KB Rack Pike Flutter Kicks",
+   "Попеременные махи ногами с гирей в одной руке у плеча в положении уголка"
+  ]
+ },
+ "fbb-hollow-body-single-arm-bottoms-up-kb-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-single-arm-bottoms-up-kb-floor-press": {
+  "name": "Жим лёжа на полу с перевёрнутой гирей в одной руке",
+  "aliases": [
+   "Single Arm Bottoms Up KB Floor Press",
+   "Жим лёжа на полу с гирей в одной руке дном вверх"
+  ]
+ },
+ "fbb-single-leg-glute-bridge-single-arm-kb-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-glute-bridge-single-arm-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-1-1-4-dual-kb-floor-press": {
+  "name": "Жим лёжа на полу с двумя гирями · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Dual KB Floor Press",
+   "Жим лёжа на полу с двумя гирями в один с четвертью повтора"
+  ]
+ },
+ "fbb-see-saw-kb-floor-press": {
+  "name": "Жим лёжа на полу с гирей с попеременной работой рук",
+  "aliases": [
+   "See Saw KB Floor Press",
+   "Жим лёжа на полу с гирей попеременно навстречу"
+  ]
+ },
+ "fbb-banded-kb-chainsaw-row": {
+  "name": "Тяга «бензопила» с гирей и резиной",
+  "aliases": [
+   "Banded KB Chainsaw Row",
+   "Тяга «бензопила» с резиной с гирей"
+  ]
+ },
+ "fbb-1-1-4-suitcase-split-squat": {
+  "name": "Сплит-присед с весом сбоку · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Suitcase Split Squat",
+   "Сплит-присед в один с четвертью повтора с весом сбоку"
+  ]
+ },
+ "fbb-single-arm-kb-rack-pistol-squat": {
+  "name": "Присед «пистолет» с гирей у плеча",
+  "aliases": [
+   "Single Arm KB Rack Pistol Squat",
+   "Присед «пистолет» с гирей в одной руке у плеча",
+   "Kettlebell Rack Pistol",
+   "KB Rack Pistol"
+  ]
+ },
+ "fbb-ipsilateral-single-arm-kb-split-stance-rdl": {
+  "name": "Румынская тяга с гирей с нагрузкой на рабочей стороне одной рукой в разножке",
+  "aliases": [
+   "Ipsilateral Single Arm KB Split Stance RDL",
+   "Румынская тяга с гирей с весом с рабочей стороны одной рукой в разножке"
+  ]
+ },
+ "fbb-dual-kb-overhead-reverse-lunge": {
+  "name": "Выпады назад с двумя гирями над головой",
+  "aliases": [
+   "Dual KB Overhead Reverse Lunge",
+   "Выпады с двумя гирями над головой назад"
+  ]
+ },
+ "fbb-see-saw-gorilla-row": {
+  "name": "Тяга «горилла» с попеременной работой рук",
+  "aliases": [
+   "See Saw Gorilla Row",
+   "Тяга «горилла» попеременно навстречу"
+  ]
+ },
+ "fbb-alternating-single-arm-kb-split-stance-swing": {
+  "name": "Махи с гирей со сменой рук в разножке",
+  "aliases": [
+   "Alternating Single Arm KB Split Stance Swing",
+   "Махи с гирей с чередованием рук в разножке"
+  ]
+ },
+ "fbb-kickstand-single-arm-swing": {
+  "name": "Махи с опорой на носок задней ноги одной рукой",
+  "aliases": [
+   "Kickstand Single Arm Swing",
+   "Махи с опорой на носок одной рукой"
+  ]
+ },
+ "fbb-single-arm-kb-rack-step-down": {
+  "name": "Спуск с тумбы с гирей у плеча",
+  "aliases": [
+   "Single Arm KB Rack Step Down",
+   "Спуск с тумбы с гирей в одной руке у плеча",
+   "Спуск с тумбы с гирей у плеч",
+   "Kettlebell Front Rack Step Downs",
+   "KB Front Rack Step Downs"
+  ]
+ },
+ "fbb-seated-see-saw-press": {
+  "name": "Жим сидя с попеременной работой рук",
+  "aliases": [
+   "Seated See Saw Press",
+   "Жим сидя попеременно навстречу"
+  ]
+ },
+ "fbb-half-kneeling-kb-eccentric-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-half-kneeling-kb-horn-curl": {
+  "name": "Сгибание рук на бицепс с гирей на одном колене, хват за дужку",
+  "aliases": [
+   "Half Kneeling KB Horn Curls",
+   "Сгибание рук на бицепс с гирей на одном колене хват за дужки"
+  ],
+  "movement": "Сгибание рук"
+ },
+ "fbb-tall-kneeling-kb-crush-grip-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-tall-kneeling-single-arm-kb-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-tall-kneeling-kb-crush-grip-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-tall-kneeling-1-1-4-kb-horn-curl": {
+  "name": "Сгибание рук на бицепс с гирей на коленях, хват за дужку · 1¼ повтора",
+  "aliases": [
+   "Tall Kneeling 1 1/4 KB Horn Curls",
+   "Сгибание рук на бицепс с гирей на коленях в один с четвертью повтора хват за дужки"
+  ],
+  "movement": "Сгибание рук"
+ },
+ "fbb-tall-kneeling-1-1-4-kb-overhead-tricep-extension": {
+  "name": "Разгибание рук на трицепс с гирей на коленях над головой · 1¼ повтора",
+  "aliases": [
+   "Tall Kneeling 1 1/4 KB Overhead Tricep Extensions",
+   "Разгибание рук на трицепс с гирей на коленях в один с четвертью повтора над головой"
+  ],
+  "movement": "Разгибание рук"
+ },
+ "fbb-goblet-l-seated-pike-leg-lift": {
+  "name": "Подъём ног у груди в уголке сидя уголком",
+  "aliases": [
+   "Goblet L Seated PIke Leg Lifts",
+   "Подъём ног у груди в уголке сидя в положении уголка"
+  ]
+ },
+ "fbb-dual-kb-bent-over-reverse-fly": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-half-kneeling-crush-grip-db-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-single-arm-single-leg-glute-bridge-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-1-1-4-barbell-press": {
+  "name": "Жим со штангой · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Barbell Press",
+   "Жим со штангой в один с четвертью повтора"
+  ]
+ },
+ "fbb-hollow-body-crush-grip-db-floor-press": {
+  "name": "Жим гантелей лёжа на полу в «лодочке» со сдавливанием снаряда",
+  "aliases": [
+   "Hollow Body Crush Grip DB Floor Press",
+   "Жим лёжа на полу с гантелями в «лодочке» со сдавливанием снаряда"
+  ],
+  "movement": "Жимы"
+ },
+ "fbb-crush-grip-db-skull-crusher": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-crush-grip-hammer-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-single-leg-glute-bridge-db-floor-press": {
+  "name": "Жим гантелей лёжа на полу на одной ноге в ягодичном мосту",
+  "aliases": [
+   "Single Leg Glute Bridge Dumbbell Floor Press",
+   "Single Leg Glute Bridge DB Floor Press",
+   "Жим лёжа на полу с гантелями на одной ноге в ягодичном мосту"
+  ],
+  "movement": "Жимы"
+ },
+ "fbb-single-arm-db-rack-cossack-squat": {
+  "name": "Казачий присед с гантелью у плеча",
+  "aliases": [
+   "Single Arm DB Rack Cossack Squat",
+   "Казачий присед с гантелью в одной руке у плеча"
+  ]
+ },
+ "fbb-banded-incline-db-bench-press": {
+  "name": "Жим лёжа с гантелями и резиной на наклонной скамье",
+  "aliases": [
+   "Banded Incline DB Bench Press",
+   "Жим лёжа с резиной с гантелями на наклонной скамье"
+  ]
+ },
+ "fbb-banded-db-bent-over-row": {
+  "name": "Тяга с гантелями и резиной в наклоне",
+  "aliases": [
+   "Banded Dumbbell Bent Over Row",
+   "Banded DB Bent Over Row",
+   "Тяга с резиной с гантелями в наклоне"
+  ]
+ },
+ "fbb-glute-bridge-narrow-grip-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-hollow-body-barbell-floor-press": {
+  "name": "Жим штанги лёжа на полу в «лодочке»",
+  "aliases": [
+   "Hollow Body Barbell Floor Press",
+   "Жим лёжа на полу со штангой в «лодочке»"
+  ],
+  "movement": "Жимы"
+ },
+ "fbb-1-1-4-tall-kneeling-barbell-press": {
+  "name": "Жим со штангой на коленях · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Tall Kneeling Barbell Press",
+   "Жим со штангой в один с четвертью повтора на коленях"
+  ]
+ },
+ "fbb-wide-stance-db-hip-thrust": {
+  "name": "Подъём таза с гантелями с опорой спиной на скамью в широкой стойке",
+  "aliases": [
+   "Wide Stance Dumbbell Hip Thrust",
+   "Wide Stance DB Hip Thrust",
+   "Подъём таза с опорой спиной с гантелями в широкой стойке"
+  ],
+  "equipment": [
+   "Гантели",
+   "Скамья"
+  ]
+ },
+ "fbb-deficit-forward-lunge": {
+  "name": "Выпады вперёд с увеличенной амплитудой",
+  "aliases": [
+   "Deficit Forward Lunge",
+   "Выпады с увеличенной амплитудой вперёд"
+  ]
+ },
+ "fbb-half-kneeling-kb-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-1-1-4-db-bench-press": {
+  "name": "Жим гантелей лёжа на скамье · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Dumbbell Bench Press",
+   "1 1/4 DB Bench Press",
+   "Жим лёжа на скамье с гантелями в один с четвертью повтора"
+  ]
+ },
+ "fbb-alternating-incline-bench-bicep-curl-top-down": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-see-saw-db-incline-bench-press": {
+  "name": "Жим лёжа с гантелями с попеременной работой рук на наклонной скамье",
+  "aliases": [
+   "See Saw Dumbbell Incline Bench Press",
+   "See Saw DB Incline Bench Press",
+   "Жим лёжа с гантелями попеременно навстречу на наклонной скамье"
+  ]
+ },
+ "fbb-1-1-4-incline-db-bench-press": {
+  "name": "Жим лёжа с гантелями на наклонной скамье · 1¼ повтора",
+  "aliases": [
+   "1 1 4 Incline Dumbbell Bench Press",
+   "1 1 4 Incline DB Bench Press",
+   "Жим лёжа с гантелями в один с четвертью повтора на наклонной скамье"
+  ]
+ },
+ "fbb-single-leg-seated-calf-raise": {
+  "movement": "Подъёмы на носки"
+ },
+ "fbb-landmine-calf-raise": {
+  "movement": "Подъёмы на носки"
+ },
+ "fbb-ez-bar-reverse-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-supinated-narrow-grip-weighted-pull-up": {
+  "name": "Подтягивания узким обратным хватом с отягощением",
+  "aliases": [
+   "Supinated Narrow Grip Weighted Pull Up",
+   "Подтягивания обратным узким хватом с отягощением"
+  ]
+ },
+ "fbb-single-arm-banded-tricep-kickback": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-single-arm-db-rack-walking-lunge": {
+  "name": "Выпады с гантелью у плеча в ходьбе",
+  "aliases": [
+   "Single Arm Dumbbell Rack Walking Lunge",
+   "Single Arm DB Rack Walking Lunge",
+   "Выпады с гантелью в одной руке у плеча в ходьбе",
+   "Выпады с гантелью в одной руке у плеч в ходьбе",
+   "Single Arm Dumbbell Front Rack Walking Lunge",
+   "Single Arm DB Front Rack Walking Lunge"
+  ]
+ },
+ "fbb-1-1-4-incline-wide-grip-bench-press": {
+  "name": "Жим лёжа на наклонной скамье широким хватом · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Incline Wide Grip Bench Press",
+   "Жим лёжа в один с четвертью повтора на наклонной скамье широким хватом"
+  ]
+ },
+ "fbb-plate-front-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-alternating-db-hammer-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-single-arm-standing-db-lateral-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-barbell-front-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-landmine-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-wide-stance-barbell-hip-thrust": {
+  "name": "Подъём таза со штангой с опорой спиной на скамью в широкой стойке",
+  "aliases": [
+   "Wide Stance Barbell Hip Thrust",
+   "Подъём таза с опорой спиной со штангой в широкой стойке"
+  ],
+  "equipment": [
+   "Штанга",
+   "Скамья"
+  ]
+ },
+ "fbb-see-saw-kb-bench-press": {
+  "name": "Жим лёжа на скамье с гирей с попеременной работой рук",
+  "aliases": [
+   "See Saw Kettlebell Bench Press",
+   "See Saw KB Bench Press",
+   "Жим лёжа на скамье с гирей попеременно навстречу"
+  ]
+ },
+ "fbb-seated-kb-horn-curl": {
+  "name": "Сгибание рук на бицепс с гирей сидя, хват за дужку",
+  "aliases": [
+   "Seated KB Horn Curl",
+   "Сгибание рук на бицепс с гирей сидя хват за дужки"
+  ],
+  "movement": "Сгибание рук"
+ },
+ "fbb-supinated-narrow-grip-strict-pull-up": {
+  "name": "Подтягивания узким обратным хватом без раскачки",
+  "aliases": [
+   "Supinated Narrow Grip Strict Pull Up",
+   "Подтягивания обратным узким хватом без раскачки"
+  ]
+ },
+ "fbb-alternating-kb-hollow-body-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-pike-squat": {
+  "name": "Приседания уголком",
+  "aliases": [
+   "Pike Squat",
+   "Приседания в положении уголка"
+  ]
+ },
+ "fbb-cyclist-1-1-4-back-squat": {
+  "name": "Присед со штангой на спине с узкой постановкой ног и поднятыми пятками · 1¼ повтора",
+  "aliases": [
+   "Cyclist 1 1/4 Back Squat",
+   "Присед со штангой на спине с узкой постановкой ног и поднятыми пятками в один с четвертью повтора"
+  ]
+ },
+ "fbb-alternating-glute-bridge-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-1-1-4-pike-strict-hspu": {
+  "name": "Строгие отжимания уголком · 1¼ повтора",
+  "aliases": [
+   "1 1 4 Pike Strict HSPU",
+   "Строгие отжимания уголком в один с четвертью повтора"
+  ]
+ },
+ "fbb-db-goblet-reverse-lunge": {
+  "name": "Выпады назад с гантелью у груди",
+  "aliases": [
+   "DB Goblet Reverse Lunge",
+   "Выпады с гантелью у груди назад"
+  ]
+ },
+ "fbb-db-preacher-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-db-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-banded-shoulder-extension": {
+  "movement": "Другие"
+ },
+ "fbb-heel-elevated-box-pistol-negative": {
+  "name": "Присед «пистолет» с акцентом на опускание с приподнятой пяткой с тумбой",
+  "aliases": [
+   "Heel Elevated Box Pistol Negative",
+   "Присед «пистолет» в негативной фазе с приподнятой пяткой с тумбой"
+  ]
+ },
+ "fbb-goblet-kb-forward-lunge": {
+  "name": "Выпады вперёд с гирей у груди",
+  "aliases": [
+   "KB Goblet Forward Lunge",
+   "Выпады с гирей у груди вперёд"
+  ]
+ },
+ "fbb-db-goblet-forward-lunge": {
+  "name": "Выпады вперёд с гантелью у груди",
+  "aliases": [
+   "DB Goblet Forward Lunge",
+   "Выпады с гантелью у груди вперёд"
+  ]
+ },
+ "fbb-single-arm-kb-suitcase-reverse-lunge": {
+  "name": "Выпады назад с гирей в одной руке с весом сбоку",
+  "aliases": [
+   "Single Arm KB Suitcase Reverse Lunge",
+   "Выпады с гирей в одной руке с весом сбоку назад"
+  ]
+ },
+ "fbb-alternating-kb-rack-reverse-lunge": {
+  "name": "Выпады назад с гирей поочерёдно у плеча",
+  "aliases": [
+   "Alternating KB Rack Reverse Lunge",
+   "Выпады с гирей поочерёдно у плеча назад"
+  ]
+ },
+ "fbb-single-leg-banded-hamstring-curl": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-single-arm-db-strict-press": {
+  "name": "Строгий жим гантели одной рукой",
+  "aliases": [
+   "Single Arm DB Strict Press",
+   "Строгий жим с гантелью в одной руке",
+   "Жим с гантелью в одной руке без раскачки",
+   "Single Arm Strict Dumbbell Press",
+   "Single Arm Strict DB Press"
+  ]
+ },
+ "fbb-hand-supported-suitcase-calf-raise": {
+  "movement": "Подъёмы на носки"
+ },
+ "fbb-kickstand-squat": {
+  "name": "Приседания с опорой на носок задней ноги",
+  "aliases": [
+   "Kickstand Squat",
+   "Приседания с опорой на носок"
+  ]
+ },
+ "fbb-db-see-saw-press": {
+  "name": "Жим с гантелями с попеременной работой рук",
+  "aliases": [
+   "DB See Saw Press",
+   "Жим с гантелями попеременно навстречу"
+  ]
+ },
+ "fbb-landmine-kickstand-squat": {
+  "name": "Приседания с закреплённым грифом с опорой на носок задней ноги",
+  "aliases": [
+   "Landmine Kickstand Squat",
+   "Приседания с закреплённым грифом с опорой на носок"
+  ]
+ },
+ "fbb-alternating-front-rack-forward-lunge": {
+  "name": "Выпады вперёд поочерёдно у плеч",
+  "aliases": [
+   "Alternating Front Rack Forward Lunge",
+   "Выпады поочерёдно у плеч вперёд"
+  ]
+ },
+ "fbb-1-1-4-front-squat": {
+  "merge": "fbb-1-1-4-barbell-front-squat"
+ },
+ "fbb-alternating-goblet-reverse-lunge": {
+  "name": "Выпады назад поочерёдно у груди",
+  "aliases": [
+   "Alternating Goblet Reverse Lunge",
+   "Выпады поочерёдно у груди назад"
+  ]
+ },
+ "fbb-band-assisted-supinated-pull-up": {
+  "name": "Подтягивания с поддержкой резины обратным хватом",
+  "aliases": [
+   "Band Assisted Supinated Pull Up",
+   "Подтягивания с помощью резины обратным хватом"
+  ]
+ },
+ "fbb-banded-bench-leg-extension": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-banded-db-bench-press": {
+  "name": "Жим гантелей лёжа на скамье и резиной",
+  "aliases": [
+   "Banded Dumbbell Bench Press",
+   "Banded DB Bench Press",
+   "Жим лёжа на скамье с резиной с гантелями"
+  ]
+ },
+ "fbb-band-assisted-mixed-grip-pull-up": {
+  "name": "Подтягивания с поддержкой резины разнохватом",
+  "aliases": [
+   "Band Assisted Mixed Grip Pull Up",
+   "Подтягивания с помощью резины разнохватом"
+  ]
+ },
+ "fbb-banded-leg-extension": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-single-arm-kb-rack-forward-lunge": {
+  "name": "Выпады вперёд с гирей у плеча",
+  "aliases": [
+   "Single Arm KB Rack Forward Lunge",
+   "Выпады с гирей в одной руке у плеча вперёд",
+   "Выпады с гирей у плеч вперёд",
+   "Kettlebell Front Rack Forward Lunge",
+   "KB Front Rack Forward Lunge"
+  ]
+ },
+ "fbb-kb-preacher-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-supinated-db-bench-press": {
+  "name": "Жим гантелей лёжа на скамье обратным хватом",
+  "aliases": [
+   "Supinated Dumbbell Bench Press",
+   "Supinated DB Bench Press",
+   "Жим лёжа на скамье с гантелями обратным хватом"
+  ]
+ },
+ "fbb-low-incline-dual-db-pullover": {
+  "name": "Пуловер с двумя гантелями на скамье с небольшим наклоном",
+  "aliases": [
+   "Low Incline Dual Dumbbell Pull-Over",
+   "Low Incline Dual DB Pull-Over",
+   "Пуловер с двумя гантелями низко на наклонной скамье"
+  ]
+ },
+ "fbb-dual-db-suitcase-reverse-lunge": {
+  "name": "Выпады назад с двумя гантелями по бокам",
+  "aliases": [
+   "Dual DB Suitcase Reverse Lunge",
+   "Выпады с двумя гантелями по бокам назад"
+  ]
+ },
+ "fbb-single-leg-standing-calf-raise": {
+  "movement": "Подъёмы на носки"
+ },
+ "fbb-single-arm-single-leg-glute-bridge-db-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-seated-banded-hamstring-curl": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-hand-supported-single-leg-suitcase-calf-raise": {
+  "movement": "Подъёмы на носки"
+ },
+ "fbb-alternating-single-arm-db-press": {
+  "name": "Жим с гантелью со сменой рук",
+  "aliases": [
+   "Alternating Single Arm DB Press",
+   "Жим с гантелью с чередованием рук"
+  ]
+ },
+ "fbb-bent-over-plate-reverse-fly": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-alternating-front-rack-db-reverse-lunge": {
+  "name": "Выпады назад с гантелями поочерёдно у плеч",
+  "aliases": [
+   "Alternating Front Rack Dumbbell Reverse Lunge",
+   "Alternating Front Rack DB Reverse Lunge",
+   "Выпады с гантелями поочерёдно у плеч назад"
+  ]
+ },
+ "fbb-single-arm-banded-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-tall-kneeling-alternating-db-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-seated-db-reverse-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-barbell-wide-grip-floor-press": {
+  "name": "Жим штанги лёжа на полу широким хватом",
+  "aliases": [
+   "Barbell Wide Grip Floor Press",
+   "Жим лёжа на полу со штангой широким хватом"
+  ]
+ },
+ "fbb-db-front-rack-cyclist-squat": {
+  "aliases": [
+   "DB Front Rack Cyclist Squat",
+   "Приседания с гантелями с узкой постановкой ног и поднятыми пятками у плеч",
+   "Cyclist Dumbbell Front Rack Squats",
+   "Cyclist DB Front Rack Squats"
+  ]
+ },
+ "fbb-standing-wall-db-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-seated-db-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-lean-away-db-lateral-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-low-incline-close-grip-bench-press": {
+  "name": "Жим лёжа на скамье с небольшим наклоном узким хватом",
+  "aliases": [
+   "Low Incline Close Grip Bench Press",
+   "Жим лёжа низко на наклонной скамье узким хватом"
+  ]
+ },
+ "fbb-single-arm-banded-front-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-band-assisted-wide-grip-pull-up": {
+  "name": "Подтягивания с поддержкой резины широким хватом",
+  "aliases": [
+   "Band Assisted Wide Grip Pull Up",
+   "Подтягивания с помощью резины широким хватом"
+  ]
+ },
+ "fbb-barbell-upright-row": {
+  "movement": "Тяги"
+ },
+ "fbb-incline-db-tricep-kickback": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-plate-loaded-pistol-squat-negative": {
+  "name": "Присед «пистолет» с акцентом на опускание с диском",
+  "aliases": [
+   "Plate Loaded Pistol Squat Negative",
+   "Присед «пистолет» в негативной фазе с диском"
+  ]
+ },
+ "fbb-low-incline-barbell-bench-press": {
+  "name": "Жим лёжа со штангой на скамье с небольшим наклоном",
+  "aliases": [
+   "Low Incline Barbell Bench Press",
+   "Жим лёжа со штангой низко на наклонной скамье"
+  ]
+ },
+ "fbb-alternating-low-incline-db-bench-press": {
+  "name": "Жим лёжа с гантелями поочерёдно на скамье с небольшим наклоном",
+  "aliases": [
+   "Alternating Low Incline Dumbbell Bench Press",
+   "Alternating Low Incline DB Bench Press",
+   "Жим лёжа с гантелями поочерёдно низко на наклонной скамье"
+  ]
+ },
+ "fbb-kb-suitcase-reverse-lunge": {
+  "name": "Выпады назад с гирей с весом сбоку",
+  "aliases": [
+   "Kettlebell Suitcase Reverse Lunge",
+   "KB Suitcase Reverse Lunge",
+   "Выпады с гирей с весом сбоку назад"
+  ]
+ },
+ "fbb-single-arm-bent-lateral-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-b-stance-deadlift": {
+  "name": "Становая тяга с опорой на носок задней ноги",
+  "aliases": [
+   "B Stance Deadlift",
+   "Становая тяга с опорой на носок"
+  ]
+ },
+ "fbb-band-assisted-push-up": {
+  "name": "Отжимания с поддержкой резины",
+  "aliases": [
+   "Band Assisted Push Up",
+   "Отжимания с помощью резины"
+  ]
+ },
+ "fbb-banded-cross-body-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-cable-cross-body-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-incline-bench-db-hammer-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-low-incline-db-bench-press": {
+  "name": "Жим лёжа с гантелями на скамье с небольшим наклоном",
+  "aliases": [
+   "Low Incline Dumbbell Bench Press",
+   "Low Incline DB Bench Press",
+   "Жим лёжа с гантелями низко на наклонной скамье"
+  ]
+ },
+ "fbb-narrow-grip-db-bench-press": {
+  "name": "Жим гантелей лёжа на скамье узким хватом",
+  "aliases": [
+   "Narrow Grip Dumbbell Bench Press",
+   "Narrow Grip DB Bench Press",
+   "Жим лёжа на скамье с гантелями узким хватом"
+  ]
+ },
+ "fbb-single-arm-cable-tricep-kickback": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-alternating-db-suitcase-reverse-lunge": {
+  "name": "Выпады назад с гантелями поочерёдно по бокам",
+  "aliases": [
+   "Alternating Dumbbell Suitcase Reverse Lunge",
+   "Alternating DB Suitcase Reverse Lunge",
+   "Выпады с гантелями поочерёдно по бокам назад"
+  ]
+ },
+ "fbb-band-assisted-wide-grip-strict-chest-to-bar-pull-up": {
+  "name": "Подтягивания грудью к перекладине с поддержкой резины широким хватом без раскачки",
+  "aliases": [
+   "Band Assisted Wide Grip Strict Chest to Bar Pull Up",
+   "Подтягивания грудью к перекладине с помощью резины широким хватом без раскачки"
+  ]
+ },
+ "fbb-lying-cable-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-kb-alternating-front-rack-forward-lunge": {
+  "name": "Выпады вперёд с гирей поочерёдно у плеч",
+  "aliases": [
+   "Kettlebell Alternating Front Rack Forward Lunge",
+   "KB Alternating Front Rack Forward Lunge",
+   "Выпады с гирей поочерёдно у плеч вперёд"
+  ]
+ },
+ "fbb-barbell-alternating-front-rack-forward-lunge": {
+  "merge": "fbb-barbell-front-rack-alternating-forward-lunge"
+ },
+ "fbb-seated-db-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-seated-db-lateral-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-alternating-single-arm-db-power-clean": {
+  "name": "Взятие на грудь в стойку с гантелью со сменой рук",
+  "aliases": [
+   "Alternating Single Arm Dumbbell Power Clean",
+   "Alternating Single Arm DB Power Clean",
+   "Взятие на грудь в стойку с гантелью с чередованием рук"
+  ]
+ },
+ "fbb-cable-bicep-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-db-goblet-kickstand-pistol-squat": {
+  "name": "Присед «пистолет» с гантелью у груди с опорой на носок задней ноги",
+  "aliases": [
+   "Dumbbell Goblet Kickstand Pistol Squat",
+   "DB Goblet Kickstand Pistol Squat",
+   "Присед «пистолет» с гантелью у груди с опорой на носок"
+  ]
+ },
+ "fbb-incline-bench-lateral-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-single-arm-tripod-db-reverse-fly": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-lying-banded-tricep-extension": {
+  "merge": "fbb-supine-banded-tricep-extension"
+ },
+ "fbb-alternating-db-cross-body-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-barbell-skull-crusher": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-cable-pronated-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-incline-bench-db-upright-row": {
+  "movement": "Тяги"
+ },
+ "fbb-incline-bench-kb-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-alternating-db-goblet-forward-lunge": {
+  "name": "Выпады вперёд с гантелями поочерёдно у груди",
+  "aliases": [
+   "Alternating Dumbbell Goblet Forward Lunge",
+   "Alternating DB Goblet Forward Lunge",
+   "Выпады с гантелями поочерёдно у груди вперёд"
+  ]
+ },
+ "fbb-alternating-single-arm-russian-kb-swing": {
+  "name": "Махи с гирей со сменой рук до уровня груди",
+  "aliases": [
+   "Alternating Single Arm Russian Kettlebell Swings",
+   "Alternating Single Arm Russian KB Swings",
+   "Махи с гирей с чередованием рук до уровня груди"
+  ]
+ },
+ "fbb-alternating-goblet-kb-forward-lunge": {
+  "name": "Выпады вперёд с гирей поочерёдно у груди",
+  "aliases": [
+   "Alternating Kettlebell Goblet Forward Lunge",
+   "Alternating KB Goblet Forward Lunge",
+   "Выпады с гирей поочерёдно у груди вперёд"
+  ]
+ },
+ "fbb-kb-overhead-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-alternating-db-front-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-alternating-suitcase-forward-lunge": {
+  "name": "Выпады вперёд поочерёдно с весом сбоку",
+  "aliases": [
+   "Alternating Suitcase Forward Lunge",
+   "Выпады поочерёдно с весом сбоку вперёд"
+  ]
+ },
+ "fbb-cable-upright-row": {
+  "movement": "Тяги"
+ },
+ "fbb-ez-bar-french-press": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-ez-bar-skull-crusher": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-landmine-b-stance-rdl": {
+  "name": "Румынская тяга с закреплённым грифом с опорой на носок задней ноги",
+  "aliases": [
+   "Landmine B Stance RDL",
+   "Румынская тяга с закреплённым грифом с опорой на носок"
+  ]
+ },
+ "fbb-ring-bicep-curl-isometric": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-seated-db-french-press": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-seated-smith-machine-press": {
+  "name": "Жим сидя в тренажёре Смита",
+  "aliases": [
+   "Seated Smith Machine Press",
+   "Жим сидя в тренажёре Смита в тренажёре"
+  ]
+ },
+ "fbb-standing-cable-external-rotation": {
+  "movement": "Другие"
+ },
+ "fbb-band-assisted-bar-dip": {
+  "name": "Отжимания на брусьях с поддержкой резины на перекладине",
+  "aliases": [
+   "Band Assisted Bar Dips",
+   "Отжимания на брусьях с помощью резины на перекладине"
+  ]
+ },
+ "fbb-cable-reverse-fly": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-single-arm-db-front-rack-walking-lunge": {
+  "merge": "fbb-single-arm-db-rack-walking-lunge"
+ },
+ "fbb-band-assisted-supinated-strict-chest-to-bar-pull-up": {
+  "name": "Подтягивания грудью к перекладине с поддержкой резины обратным хватом без раскачки",
+  "aliases": [
+   "Band Assisted Supinated Strict Chest to Bar Pull Up",
+   "Подтягивания грудью к перекладине с помощью резины обратным хватом без раскачки"
+  ]
+ },
+ "fbb-cable-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-db-suitcase-standing-calf-raise": {
+  "movement": "Подъёмы на носки"
+ },
+ "fbb-ez-bar-upright-row": {
+  "movement": "Тяги"
+ },
+ "fbb-prone-shoulder-extension": {
+  "movement": "Другие"
+ },
+ "fbb-smith-machine-bench-press": {
+  "name": "Жим лёжа на скамье в тренажёре Смита",
+  "aliases": [
+   "Smith Machine Bench Press",
+   "Жим лёжа на скамье в тренажёре Смита в тренажёре"
+  ]
+ },
+ "fbb-band-assisted-narrow-grip-supinated-pull-up": {
+  "name": "Подтягивания с поддержкой резины узким обратным хватом",
+  "aliases": [
+   "Band Assisted Narrow Grip Supinated Pull Up",
+   "Подтягивания с помощью резины узким обратным хватом"
+  ]
+ },
+ "fbb-band-assisted-neutral-pull-up": {
+  "name": "Подтягивания с поддержкой резины нейтральным хватом",
+  "aliases": [
+   "Band Assisted Neutral Grip Pull Up",
+   "Подтягивания с помощью резины нейтральным хватом"
+  ]
+ },
+ "fbb-cable-incline-bench-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-cable-reverse-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-deficit-pike-handstand-push-up-negative": {
+  "name": "Негативные отжимания уголком на опорах с увеличенной амплитудой",
+  "aliases": [
+   "Deficit Pike Handstand Push Up Negative",
+   "Отжимания в стойке на руках в негативной фазе с увеличенной амплитудой в положении уголка"
+  ]
+ },
+ "fbb-incline-bench-alternating-db-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-incline-bench-db-front-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-suitcase-single-leg-standing-calf-raise": {
+  "movement": "Подъёмы на носки"
+ },
+ "fbb-banded-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-barbell-front-rack-alternating-forward-lunge": {
+  "name": "Попеременные выпады вперёд со штангой на груди",
+  "aliases": [
+   "Barbell Front Rack Alternating Forward Lunge",
+   "Выпады со штангой на груди поочерёдно вперёд",
+   "Выпады со штангой поочерёдно у плеч вперёд",
+   "Barbell Alternating Front Rack Forward Lunge"
+  ]
+ },
+ "fbb-cable-preacher-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-ez-bar-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-kb-front-rack-forward-lunge": {
+  "merge": "fbb-single-arm-kb-rack-forward-lunge"
+ },
+ "fbb-seated-ez-bar-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-single-arm-db-preacher-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-single-arm-kb-rack-b-stance-squat": {
+  "name": "Приседания с гирей у плеча с опорой на носок задней ноги",
+  "aliases": [
+   "Single Arm Kettlebell Rack B Stance Squat",
+   "Single Arm KB Rack B Stance Squat",
+   "Приседания с гирей в одной руке у плеча с опорой на носок"
+  ]
+ },
+ "fbb-knee-over-toe-forward-lunge": {
+  "name": "Выпады вперёд с выведением колена за носок",
+  "aliases": [
+   "Knee Over Toe Forward Lunge",
+   "Выпады с выведением колена за носок вперёд"
+  ]
+ },
+ "fbb-barbell-narrow-grip-floor-press": {
+  "name": "Жим штанги лёжа на полу узким хватом",
+  "aliases": [
+   "Barbell Narrow Grip Floor Press",
+   "Жим лёжа на полу со штангой узким хватом"
+  ]
+ },
+ "fbb-db-glute-bridge-floor-press": {
+  "merge": "glute-bridge-dumbbell-floor-press"
+ },
+ "fbb-pike-strict-handstand-push-up": {
+  "name": "Отжимания в стойке на руках уголком без раскачки",
+  "aliases": [
+   "Pike Strict Handstand Push Up",
+   "Отжимания в стойке на руках в положении уголка без раскачки"
+  ]
+ },
+ "fbb-single-arm-kb-rack-carry": {
+  "merge": "fbb-single-arm-kb-front-rack-carry"
+ },
+ "fbb-hand-supported-single-leg-standing-calf-raise": {
+  "movement": "Подъёмы на носки"
+ },
+ "fbb-band-assisted-glute-ham-raise": {
+  "name": "Подъём корпуса на GHD за счёт сгибания ног с поддержкой резины",
+  "aliases": [
+   "Band Assisted Glute Ham Raise",
+   "Подъём корпуса на GHD за счёт сгибания ног с помощью резины"
+  ]
+ },
+ "fbb-band-assisted-pronated-strict-pull-up": {
+  "name": "Подтягивания с поддержкой резины прямым хватом без раскачки",
+  "aliases": [
+   "Band Assisted Pronated Strict Pull Up",
+   "Подтягивания с помощью резины прямым хватом без раскачки"
+  ]
+ },
+ "fbb-band-assisted-pronated-pull-up-isometric": {
+  "name": "Подтягивания в статике с поддержкой резины прямым хватом",
+  "aliases": [
+   "Band Assisted Pronated Pullup Isometric",
+   "Подтягивания в статике с помощью резины прямым хватом"
+  ]
+ },
+ "fbb-back-supported-barbell-french-press": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-back-supported-cable-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-barbell-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-hollow-body-crush-grip-kb-floor-press": {
+  "movement": "Жимы"
+ },
+ "fbb-single-arm-strict-db-press": {
+  "merge": "fbb-single-arm-db-strict-press"
+ },
+ "fbb-single-arm-strict-kb-press": {
+  "name": "Жим гири одной рукой без раскачки",
+  "aliases": [
+   "Single Arm Strict Kettlebell Press",
+   "Single Arm Strict KB Press",
+   "Жим с гирей в одной руке без раскачки"
+  ]
+ },
+ "fbb-goblet-carry": {
+  "name": "Переноска веса у груди",
+  "aliases": [
+   "Goblet Carry",
+   "Переноска у груди"
+  ]
+ },
+ "fbb-alternating-kb-suitcase-reverse-lunge": {
+  "name": "Выпады назад с гирей поочерёдно с весом сбоку",
+  "aliases": [
+   "Alternating Kettlebell Suitcase Reverse Lunge",
+   "Alternating KB Suitcase Reverse Lunge",
+   "Выпады с гирей поочерёдно с весом сбоку назад"
+  ]
+ },
+ "fbb-supinated-db-front-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-chest-supported-db-lateral-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-band-assisted-elevator-bar-dip": {
+  "name": "Отжимания на брусьях с поддержкой резины с остановками на разных уровнях на перекладине",
+  "aliases": [
+   "Band Assisted Elevator Bar Dip",
+   "Отжимания на брусьях с помощью резины с остановками на разных уровнях на перекладине"
+  ]
+ },
+ "fbb-kickstand-cyclist-squat": {
+  "name": "Присед велосипедиста с опорой на носок задней ноги",
+  "aliases": [
+   "Kickstand Cyclist Squat",
+   "Присед велосипедиста с опорой на носок"
+  ]
+ },
+ "fbb-poliquin-lateral-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-smith-machine-supinated-bent-over-row": {
+  "name": "Тяга в тренажёре Смита обратным хватом в наклоне",
+  "aliases": [
+   "Smith Machine Supinated Bent Over Row",
+   "Тяга в тренажёре Смита в тренажёре обратным хватом в наклоне"
+  ]
+ },
+ "fbb-smith-machine-side-bend": {
+  "name": "Наклон в сторону в тренажёре Смита",
+  "aliases": [
+   "Smith Machine Side Bend",
+   "Наклон в сторону в тренажёре Смита в тренажёре"
+  ]
+ },
+ "fbb-smith-machine-bent-over-row": {
+  "name": "Тяга в тренажёре Смита в наклоне",
+  "aliases": [
+   "Smith Machine Bent Over Row",
+   "Тяга в тренажёре Смита в тренажёре в наклоне"
+  ]
+ },
+ "fbb-cross-body-hammer-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-kb-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-lying-hamstring-curl": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-tall-kneeling-barbell-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-lean-away-cable-lateral-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-ring-hamstring-curl": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-smith-machine-upright-row": {
+  "name": "Тяга к подбородку в тренажёре Смита",
+  "aliases": [
+   "Smith Machine Upright Row",
+   "Тяга к подбородку в тренажёре Смита в тренажёре"
+  ],
+  "movement": "Тяги"
+ },
+ "fbb-smith-machine-incline-bench-press": {
+  "name": "Жим лёжа на наклонной скамье в тренажёре Смита",
+  "aliases": [
+   "Smith Machine Incline Bench Press",
+   "Жим лёжа в тренажёре Смита в тренажёре на наклонной скамье"
+  ]
+ },
+ "fbb-single-leg-machine-calf-raise": {
+  "movement": "Подъёмы на носки"
+ },
+ "fbb-low-incline-1-1-4-db-bench-press": {
+  "name": "Жим лёжа с гантелями на скамье с небольшим наклоном · 1¼ повтора",
+  "aliases": [
+   "Low Incline 1-1/4 Dumbbell Bench Press",
+   "Low Incline 1-1/4 DB Bench Press",
+   "Жим лёжа с гантелями низко на наклонной скамье в один с четвертью повтора"
+  ]
+ },
+ "fbb-alternating-barbell-front-rack-reverse-lunge": {
+  "name": "Выпады назад со штангой на груди поочерёдно",
+  "aliases": [
+   "Alternating Barbell Front Rack Reverse Lunge",
+   "Выпады со штангой на груди поочерёдно назад"
+  ]
+ },
+ "fbb-alternating-single-arm-db-hang-power-clean": {
+  "name": "Взятие на грудь в стойку с гантелью со сменой рук с виса",
+  "aliases": [
+   "Alternating Single Arm Dumbbell Hang Power Clean",
+   "Alternating Single Arm DB Hang Power Clean",
+   "Взятие на грудь в стойку с гантелью с чередованием рук с виса"
+  ]
+ },
+ "fbb-back-supported-barbell-overhead-tricep-extension": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-kb-front-rack-bulgarian-squat": {
+  "name": "Болгарский сплит-присед с гирей у плеча",
+  "aliases": [
+   "KB Front Rack Rear Foot Elevated Split Squat",
+   "Болгарский сплит-присед с гирей у плеч",
+   "Kettlebell Rack Rear Foot Elevated Split Squat",
+   "KB Rack Rear Foot Elevated Split Squat"
+  ]
+ },
+ "fbb-landmine-single-leg-hip-thrust-isometric": {
+  "name": "Подъём таза с опорой спиной на скамью в статике с закреплённым грифом на одной ноге",
+  "aliases": [
+   "Landmine Single Leg Hip Thrust Isometric",
+   "Подъём таза с опорой спиной в статике с закреплённым грифом на одной ноге"
+  ],
+  "equipment": [
+   "Штанга",
+   "Скамья"
+  ]
+ },
+ "fbb-1-1-4-machine-leg-extension": {
+  "name": "Разгибание ног в тренажёре · 1¼ повтора",
+  "aliases": [
+   "1-1/4 Machine Leg Extension",
+   "Разгибание ног в один с четвертью повтора в тренажёре"
+  ],
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-ez-bar-cable-tricep-pushdown": {
+  "movement": "Разгибание рук"
+ },
+ "fbb-ez-bar-preacher-curl": {
+  "movement": "Сгибание рук"
+ },
+ "fbb-low-incline-smith-machine-bench-press": {
+  "name": "Жим лёжа на скамье с небольшим наклоном в тренажёре Смита",
+  "aliases": [
+   "Low Incline Smith Machine Bench Press",
+   "Жим лёжа низко на наклонной скамье в тренажёре Смита в тренажёре"
+  ]
+ },
+ "fbb-narrow-stance-band-hip-thrust": {
+  "name": "Подъём таза с резиной с опорой спиной на скамью в узкой стойке",
+  "aliases": [
+   "Narrow Stance Band Hip Thrust",
+   "Подъём таза с опорой спиной с резиной в узкой стойке"
+  ],
+  "equipment": [
+   "Резина",
+   "Скамья"
+  ]
+ },
+ "fbb-single-arm-cable-lateral-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-smith-machine-drop-lunge": {
+  "name": "Выпады с быстрым опусканием в тренажёре Смита",
+  "aliases": [
+   "Smith Machine Drop Lunge",
+   "Выпады с быстрым опусканием в тренажёре Смита в тренажёре"
+  ]
+ },
+ "fbb-smith-machine-good-morning": {
+  "name": "Наклоны «доброе утро» в тренажёре Смита",
+  "aliases": [
+   "Smith Machine Good Morning",
+   "Наклоны «доброе утро» в тренажёре Смита в тренажёре"
+  ]
+ },
+ "fbb-smith-machine-hip-thrust": {
+  "name": "Подъём таза с опорой спиной на скамью в тренажёре Смита",
+  "aliases": [
+   "Smith Machine Hip Thrust",
+   "Подъём таза с опорой спиной в тренажёре Смита в тренажёре"
+  ],
+  "equipment": [
+   "Тренажёр",
+   "Скамья"
+  ]
+ },
+ "fbb-smith-machine-bulgarian-squat": {
+  "name": "Болгарский сплит-присед в тренажёре Смита",
+  "aliases": [
+   "Smith Machine Rear Foot Elevated Split Squat",
+   "Болгарский сплит-присед в тренажёре Смита в тренажёре"
+  ]
+ },
+ "fbb-smith-machine-reverse-lunge": {
+  "name": "Выпады назад в тренажёре Смита",
+  "aliases": [
+   "Smith Machine Reverse Lunge",
+   "Выпады в тренажёре Смита в тренажёре назад"
+  ]
+ },
+ "fbb-smith-machine-rdl": {
+  "name": "Румынская тяга в тренажёре Смита",
+  "aliases": [
+   "Smith Machine Romanian Deadlift",
+   "Румынская тяга в тренажёре Смита в тренажёре"
+  ]
+ },
+ "fbb-smith-machine-step-up": {
+  "name": "Зашагивания на тумбу в тренажёре Смита",
+  "aliases": [
+   "Smith Machine Step Up",
+   "Зашагивания на тумбу в тренажёре Смита в тренажёре"
+  ]
+ },
+ "fbb-1-1-4-barbell-hip-thrust": {
+  "name": "Подъём таза со штангой с опорой спиной на скамью · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Barbell Hip Thrust",
+   "Подъём таза с опорой спиной со штангой в один с четвертью повтора"
+  ],
+  "equipment": [
+   "Штанга",
+   "Скамья"
+  ]
+ },
+ "fbb-chest-supported-db-front-raise": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-single-arm-kb-front-rack-box-step-up": {
+  "name": "Зашагивания на тумбу с гирей у плеча",
+  "aliases": [
+   "Single Arm KB Front Rack Box Step Up",
+   "Зашагивания на тумбу с гирей в одной руке у плеч",
+   "Зашагивания на тумбу с гирей в одной руке у плеча",
+   "Single Arm Kettlebell Rack Step Ups",
+   "Single Arm KB Rack Step Ups"
+  ]
+ },
+ "fbb-1-1-4-db-hip-thrust": {
+  "name": "Подъём таза с гантелями с опорой спиной на скамью · 1¼ повтора",
+  "aliases": [
+   "1 1/4 Dumbbell Hip Thrust",
+   "1 1/4 DB Hip Thrust",
+   "Подъём таза с опорой спиной с гантелями в один с четвертью повтора"
+  ],
+  "equipment": [
+   "Гантели",
+   "Скамья"
+  ]
+ },
+ "fbb-ipsilateral-deficit-bulgarian-squat": {
+  "name": "Болгарский сплит-присед с нагрузкой на рабочей стороне с увеличенной амплитудой",
+  "aliases": [
+   "Ipsilateral Deficit Bulgarian Split Squat",
+   "Болгарский сплит-присед с весом с рабочей стороны с увеличенной амплитудой"
+  ]
+ },
+ "fbb-back-rack-low-box-step-up": {
+  "name": "Зашагивания на низкую тумбу с весом на спине",
+  "aliases": [
+   "Back Rack Low Box Step Up",
+   "Зашагивания на тумбу с весом на спине низко"
+  ]
+ },
+ "fbb-deficit-smith-machine-bent-over-row": {
+  "name": "Тяга с увеличенной амплитудой в тренажёре Смита в наклоне",
+  "aliases": [
+   "Deficit Smith Machine Bent Over Row",
+   "Тяга с увеличенной амплитудой в тренажёре Смита в тренажёре в наклоне"
+  ]
+ },
+ "fbb-single-arm-db-bent-over-reverse-fly": {
+  "movement": "Подъёмы и разведения"
+ },
+ "fbb-single-leg-hamstring-curl": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-single-leg-machine-leg-extension": {
+  "movement": "Сгибание и разгибание ног"
+ },
+ "fbb-smith-machine-deficit-split-squat": {
+  "name": "Сплит-присед в тренажёре Смита с увеличенной амплитудой",
+  "aliases": [
+   "Smith Machine Deficit Split Squat",
+   "Сплит-присед в тренажёре Смита в тренажёре с увеличенной амплитудой"
+  ]
+ },
+ "fbb-landmine-lateral-raise": {
+  "movement": "Подъёмы и разведения"
+ }
+}

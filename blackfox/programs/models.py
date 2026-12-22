@@ -107,6 +107,8 @@ class ProgramEnrollment(models.Model):
 class WorkoutLog(models.Model):
     """The diary: one entry per training day."""
 
+    exercises = models.JSONField(default=list, blank=True)
+
     class Level(models.TextChoices):
         EASY = 'easy', 'лёгкий'
         BASE = 'base', 'базовый'
@@ -429,6 +431,8 @@ class WorkoutComment(models.Model):
     day = models.ForeignKey(ProgramDay, on_delete=models.CASCADE,
                             related_name='comments',
                             verbose_name='тренировка')
+    message_id = models.CharField(max_length=64, blank=True, default='')
+    thread = models.CharField(max_length=60, blank=True, default='')
     author = models.ForeignKey(settings.AUTH_USER_MODEL,
                                on_delete=models.CASCADE,
                                related_name='workout_comments',
@@ -452,6 +456,8 @@ class OwnWorkout(models.Model):
     """A workout the client did (or plans) on their own, beside the
     programs: a run, the gym, a match. It sits in the same training
     calendar as the programs' days."""
+
+    exercises = models.JSONField(default=list, blank=True)
 
     class Kind(models.TextChoices):
         RUN = 'run', 'Бег'
@@ -603,3 +609,54 @@ class WorkoutTemplate(models.Model):
                 name='unique_coach_workout_template',
             )
         ]
+
+
+class CatalogVideo(models.Model):
+    key = models.CharField(max_length=160, primary_key=True)
+    video = models.URLField(max_length=500)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class VideoReport(models.Model):
+    key = models.CharField(max_length=160, db_index=True)
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    video = models.URLField(max_length=500)
+    reason = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('key', 'author')
+
+
+class Movement(models.Model):
+    """Shared catalog. Negative ids keep the original mobile contract."""
+    id = models.IntegerField(primary_key=True)
+    key = models.SlugField(max_length=160, unique=True)
+    name = models.CharField(max_length=120, unique=True)
+    aliases = models.JSONField(default=list)
+    video = models.URLField(max_length=500, blank=True)
+    source = models.CharField(max_length=48, blank=True)
+    equipment = models.JSONField(default=list)
+    movement = models.CharField(max_length=64)
+    muscles = models.JSONField(default=list)
+    level = models.CharField(max_length=32, blank=True)
+    search_text = models.TextField()
+    tags = models.TextField()
+    position = models.PositiveIntegerField(db_index=True)
+
+    class Meta:
+        ordering = ('position', 'id')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['video'], condition=~models.Q(video=''),
+                name='unique_movement_video'),
+        ]
+
+    def as_item(self):
+        return dict(id=self.pk, key=self.key, name=self.name,
+                    aliases=self.aliases,
+                    video=self.video, videoSource=self.source,
+                    usual='', uses=0,
+                    equipment=self.equipment, movement=self.movement,
+                    muscles=self.muscles, level=self.level)

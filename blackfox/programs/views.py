@@ -7,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from programs.execution import ExerciseResult
 from course.progress import local_today
 from programs.access import (
     TRIAL_DAYS, current_day, day_date, day_state, ends_on, first_day,
@@ -48,6 +49,7 @@ def log_data(log):
         'level': log.level,
         'done_on': log.done_on,
         'result': log.result,
+        'exercises': log.exercises,
         'feel': log.feel,
         'note': log.note,
         'effort': log.effort,
@@ -274,9 +276,19 @@ class LeaveProgramView(APIView):
 
 
 class LogSerializer(serializers.ModelSerializer):
+    exercises = serializers.ListField(child=ExerciseResult(), required=False,
+                                      max_length=100)
+
+    def validate_exercises(self, rows):
+        for key in ('key', 'thread'):
+            if len({r[key] for r in rows}) != len(rows):
+                raise serializers.ValidationError('Повтор упражнения')
+        return rows
+
     class Meta:
         model = WorkoutLog
-        fields = ('level', 'result', 'feel', 'note', 'effort')
+        fields = ('level', 'result', 'feel', 'note', 'effort',
+                  'exercises')
 
 
 def open_day(request, slug, day, writing=False):
@@ -326,8 +338,11 @@ class ProgramDayView(APIView):
         log = WorkoutLog.objects.filter(user=request.user, day=row).first()
         serializer = LogSerializer(log, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        log = serializer.save(user=request.user, day=row,
-                              done_on=log.done_on if log else today)
+        with transaction.atomic():
+            log, _ = WorkoutLog.objects.select_for_update().get_or_create(
+                user=request.user, day=row, defaults={'done_on': today})
+            serializer.instance = log
+            log = serializer.save()
         return Response(self.data(row, log))
 
     def delete(self, request, slug, day):

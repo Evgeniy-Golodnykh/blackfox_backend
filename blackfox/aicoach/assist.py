@@ -57,6 +57,7 @@ def timeline(program, day, viewer=None, *, client=None, anchor=None):
     from datetime import timedelta
     from coaching.access import can_view
     from programs.access import day_date, is_once
+    from programs.execution import summary
     from programs.models import OwnWorkout, WorkoutLog
     from programs.personal import enrollment_for
 
@@ -82,7 +83,7 @@ def timeline(program, day, viewer=None, *, client=None, anchor=None):
                 log=None
                 if log is None
                 else dict(
-                    done_on=log.done_on, effort=log.effort, result=log.result
+                    done_on=log.done_on, effort=log.effort, result=summary(log)
                 ),
             )
         )

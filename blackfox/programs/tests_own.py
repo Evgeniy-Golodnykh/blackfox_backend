@@ -36,6 +36,13 @@ class OwnWorkoutTests(APITestCase):
         # The newest first; a title wins over the kind.
         self.assertEqual([r['label'] for r in rows], ['Ноги в зале', 'Бег'])
 
+    def test_strength_sets(self):
+        row = dict(name='Жим', key='0-0', plan='', unit='повт',
+                   sets=[dict(kg=52.5, value=8, rpe=7)],
+                   thread='row1', question='')
+        self.assertEqual(self.add(kind='strength', exercises=[row])
+                         .data['exercises'], [row])
+
     def test_range(self):
         self.add(done_on='2026-10-01')
         self.add(done_on='2026-12-01')
