@@ -1,0 +1,26 @@
+name: bfn-space63-2
+on:
+  push:
+    tags: ['bfn-space63-2']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          df -h / | tail -1 | sed 's/^/BFN_DISK /'
+          docker system df | sed 's/^/BFN_USAGE /'
+          docker image ls --format '{{.Repository}} {{.Tag}} {{.Size}}' | sed 's/^/BFN_IMAGE /'
+          journalctl --disk-usage | sed 's/^/BFN_LOG /'
+          du -sh db_backups ui_backups .cache /var/cache/apt /var/log /var/lib/apt/lists /tmp /var/lib/docker/containers /var/lib/snapd/snaps /boot 2>/dev/null | sed 's/^/BFN_SIZE /'
+          for d in db_backups ui_backups; do du -sh "$d"/* 2>/dev/null |sort -hr|head -6|cut -f1|sed "s/^/BFN_BACKUP $d /"; done
+          docker ps --format '{{.Status}}' | sed 's/^/BFN_SERVICE /'
