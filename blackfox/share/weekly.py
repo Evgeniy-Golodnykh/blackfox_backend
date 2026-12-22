@@ -75,7 +75,9 @@ def summary(user, start, today, params, variant, label):
         return None
     days = ('Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс')
     data = dict(range=label(start), count=len(found), hidden=hidden)
-    if variant == 29 and sets:
+    if variant in (28, 29) and not sets:
+        return None
+    if variant == 29:
         kg, reps, name = max(sets, key=lambda s: s[:2])
         previous = prior_weight(user, start, name, reps)
         data.update(kg=kg, reps=reps, name='' if hidden else name,
@@ -111,8 +113,6 @@ def metrics(data, variant, rows, sets, loads, days):
             return None
         data.update(load=sum(m * r for m, r in loads),
                     minutes=sum(m for m, _ in loads), measured=len(loads))
-    elif not sets:
-        return None
     elif variant == 28:
         data.update(volume=round(sum(k * r for k, r, _ in sets), 2),
                     sets=len(sets), reps=sum(r for _, r, _ in sets))
