@@ -1,0 +1,113 @@
+name: bfn-prod64-1
+on:
+  push:
+    tags: ['bfn-prod64-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          sudo docker compose exec -T backend python manage.py migrate --check
+          sudo docker compose exec -T backend python manage.py check
+          docker compose exec -T backend service cron status
+          docker compose exec -T backend sh -c 'crontab -l | grep -c manage.py'|sed 's/^/BFN_CRON /'
+          python3 .bfn-guard/guard.py audit
+          python3 .bfn-guard/guard.py watch
+          docker compose ps --services --status running |sed 's/^/BFN_UP /'
+          python3 - <<'PY'
+          import json,pathlib,subprocess
+          root=pathlib.Path('.bfn-guard')
+          assert not json.loads((root/'pending').read_text())
+          v=json.loads((root/'rollback').read_text())['version']
+          def cmd(*args):return subprocess.check_output(['docker',*args],text=True).strip()
+          for svc,old in [('backend','b9a1d445952c'),('frontend','77808ff6d3c7')]:
+              assert cmd('image','inspect','--format','{{.Id}}','bfn-restore-'+svc+':'+v).startswith('sha256:'+old)
+              image=cmd('inspect','--format','{{.Image}}',cmd('compose','ps','-q',svc))
+              assert cmd('image','inspect','--format','{{index .Config.Labels "ru.blackfoxnutrition.service"}}',image)==svc
+              print('BFN_LIVE',svc,image[:19],cmd('image','inspect','--format','{{.Size}}',image))
+          print('BFN_ROLLBACK',v)
+          PY
+          curl -fsSL --max-time 15 -o /dev/null -w 'BFN_STATS %{http_code}\n' https://www.blackfoxnutrition.ru/stats
+          docker compose exec -T backend python manage.py shell <<'PY'
+          from django.conf import settings
+          from django.contrib.auth import get_user_model
+          from django.db import transaction,connection
+          from django.urls import resolve
+          from rest_framework.test import APIRequestFactory,force_authenticate
+          import json,requests
+          def check(label,fn):
+              try:
+                  result=fn()
+                  print("RESULT",label,result,flush=True)
+              except Exception as e:
+                  print("RESULT",label,"FAIL",type(e).__name__,flush=True)
+          def screen(role,path):
+              with transaction.atomic():
+                  with connection.cursor() as cursor:
+                      cursor.execute("SET TRANSACTION READ ONLY")
+                  user=get_user_model().objects.filter(role=role,is_active=True).order_by('pk').first()
+                  if not user:return 'NO_ROLE'
+                  req=APIRequestFactory().get(path)
+                  force_authenticate(req,user=user)
+                  view=resolve(req.path)
+                  res=view.func(req,*view.args,**view.kwargs)
+                  res.render()
+                  if 'progress=1' in path and res.status_code==200:
+                      assert isinstance(res.data['progress']['rows'],list)
+                      return '200 PROGRESS_OK'
+                  if 'catalog=page' in path and res.status_code==200:return (200,res.data['count'],len(res.data['items']))
+                  if path.startswith('/api/coach/exercises') and res.status_code==200:return (200,len(res.data)>0)
+                  return res.status_code
+          for role in ['user','coach','admin']:
+              for path in ['/api/training/recovery/','/api/programs/','/api/training/load/?scope=all&progress=1','/api/training/own/','/api/coach/templates/','/api/coach/personal/','/api/staff/programs/','/api/coach/exercises/?catalog=1','/api/clients/panel/','/api/admin/analytics/','/api/share/options/','/api/labs/','/api/project/','/api/training/history/','/api/training/load/','/api/training/load/?scope=all','/api/training/load/week/?scope=all&start=2026-12-21','/api/coach/exercises/?catalog=page&q=BSq']:
+                  check(role+path,lambda:screen(role,path))
+          def food():
+              from meals.base import call
+              return bool(call({'method':'foods.search','search_expression':'apple','max_results':2}).get('foods',{}).get('food'))
+          def telegram():
+              api='https://api.telegram.org/bot'+settings.TELEGRAM_BOT_TOKEN+'/'
+              bot=requests.get(api+'getMe',timeout=10).json()
+              wh=requests.get(api+'getWebhookInfo',timeout=10).json()
+              return (bot.get('ok'),wh.get('ok'),wh.get('result',{}).get('url')==settings.TELEGRAM_WEBHOOK_URL)
+          def mail():
+              from django.core.mail import get_connection
+              c=get_connection(timeout=10)
+              try:return c.open()
+              finally:c.close()
+          for label,fn in [('FS_SEARCH',food),('TELEGRAM',telegram),('EMAIL',mail)]:check(label,fn)
+          from tgbot.card_render import CardRenderer,TEMPLATE
+          from PIL import Image
+          from io import BytesIO
+          import hashlib
+          with CardRenderer() as r:
+              r._start()
+              page=r._browser.new_page()
+              js=TEMPLATE.read_text().split('const SAMPLE_DAY =')[1].split('if (!window.__CARD_EXTERNAL__)')[0]
+              for data in page.evaluate('() => { const SAMPLE_DAY ='+js+' return [SAMPLE_DAY,SAMPLE_WEEK]; }'):
+                  b=r.render(data)
+                  im=Image.open(BytesIO(b))
+                  im.load()
+                  assert im.format=='JPEG' and im.size==(1080,1920) and len(b)>30000
+                  print("BFN_CARD",data['kind'], im.size, len(b),hashlib.sha256(b).hexdigest())
+              from share.render import TEMPLATE as share_template
+              sample=share_template.read_text().split('if (!window.__SHARE_EXTERNAL__) {')[-1].split('const week =')[0]
+              day=page.evaluate('() => {'+sample+'return day;}')
+          from share.render import _draw
+          b=_draw(dict(day,variant=1))
+          im=Image.open(BytesIO(b))
+          im.load()
+          assert im.format=='PNG' and im.width==1100
+          print("BFN_SHARE",im.size,len(b),hashlib.sha256(b).hexdigest())
+          PY
+          df -B1 / |tail -1|sed 's/^/BFN_FINAL /'
