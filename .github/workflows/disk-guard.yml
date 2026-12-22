@@ -1,0 +1,41 @@
+name: BFN disk guard
+on:
+  push:
+    branches: [nf-release]
+    paths:
+      - 'infra/guard/**'
+      - '.github/workflows/disk-guard.yml'
+    tags: ['disk-guard-*']
+permissions:
+  contents: read
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Test disk and rollback policies
+      run: |
+        cd infra/guard
+        python3 -m unittest -v
+        sh -n install.sh
+
+    - name: encode the script
+      id: script
+      run: echo "b64=$(base64 -w0 infra/guard/guard.py)" >> "$GITHUB_OUTPUT"
+
+    - name: Install guard without restarting the application
+      uses: appleboy/ssh-action@v1.2.0
+      env:
+        GUARD_B64: ${{ steps.script.outputs.b64 }}
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        envs: GUARD_B64
+        script_path: infra/guard/install.sh
