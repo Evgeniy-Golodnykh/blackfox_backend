@@ -300,6 +300,10 @@ AI_BETA_USERS = os.getenv('AI_BETA_USERS', '')
 # diaries and weight only.
 AI_TRAINING = os.getenv('AI_TRAINING', '').strip().lower() in (
     '1', 'true', 'yes')
+# User-initiated parsing sends only the submitted text. AI_TRAINING
+# independently controls access to the diary in the general chat.
+AI_WORKOUT_PREVIEW = os.getenv('AI_WORKOUT_PREVIEW', '1').lower() in (
+    '1', 'true', 'yes')
 # OpenAI (AI_PROVIDER=openai): the key, the model and, if needed, a
 # compatible gateway in front of api.openai.com.
 AI_API_KEY = os.getenv('AI_API_KEY') or os.getenv('OPENAI_API_KEY') or ''

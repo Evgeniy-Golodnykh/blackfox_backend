@@ -41,6 +41,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
     coach_profile = CoachProfileSerializer(read_only=True)
     duties = serializers.SerializerMethodField(read_only=True)
     ai_coach = serializers.SerializerMethodField(read_only=True)
+    ai_workout = serializers.SerializerMethodField(read_only=True)
     ai_tools = serializers.SerializerMethodField(read_only=True)
     sign_in_email = serializers.SerializerMethodField(read_only=True)
 
@@ -64,6 +65,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'coach_profile',
             'duties',
             'ai_coach',
+            'ai_workout',
             'ai_tools',
         )
         read_only_fields = ('date_joined',)
@@ -80,6 +82,10 @@ class CustomUserSerializer(serializers.ModelSerializer):
         from aicoach.coach import enabled_for
 
         return enabled_for(obj)
+
+    def get_ai_workout(self, obj):
+        from aicoach.coach import workout_preview_for
+        return workout_preview_for(obj)
 
     def get_ai_tools(self, obj):
         """Фокс's help for the admin and coaches: «Оформить с Фоксом»."""

@@ -173,6 +173,11 @@ def enabled_for(user):
             or (user.email or '').lower() in beta)
 
 
+def workout_preview_for(user):
+    from django.conf import settings
+    return settings.AI_WORKOUT_PREVIEW and enabled_for(user)
+
+
 def today_of(user):
     from course.progress import local_today
 

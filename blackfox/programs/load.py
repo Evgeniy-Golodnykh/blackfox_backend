@@ -463,9 +463,13 @@ class LoadView(APIView):
     def get(self, request):
         user = target_user(request)
         today = local_today(user)
-        return Response(load_of(
-            user, today, selection=scopes(request, user, today),
-            whole=request.query_params.get('period') == 'all'))
+        selection = scopes(request, user, today)
+        data = load_of(user, today, selection=selection,
+                       whole=request.query_params.get('period') == 'all')
+        if request.query_params.get('progress') == '1':
+            from programs.progress import progress
+            data['progress'] = progress(user, today, data['selected'])
+        return Response(data)
 
 
 class LoadWeekView(APIView):
