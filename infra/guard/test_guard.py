@@ -105,10 +105,19 @@ class GuardTest(unittest.TestCase):
         pinned = 'backend@' + item['digest']
         self.assertIn(pinned, pull.call_args_list[0][0][0])
         measure.side_effect = [good]
+        info = item['digest'] + ' []'
+        with self.assertRaises(ValueError):
+            g.release(plan)
+        measure.side_effect = [good, good]
+        info = item['digest'] + ' ' + g.json.dumps([item['layers'][0][0]])
+        g.release(plan)
+        docker.assert_any_call('tag', item['digest'], 'backend:latest')
+        snapshot.reset_mock()
+        measure.side_effect = [good]
         info = 'unexpected []'
         with self.assertRaises(ValueError):
             g.release(plan)
-        snapshot.assert_called_once()
+        snapshot.assert_not_called()
 
     def test_cleanup_protected(self):
         images = {g.tag(s, v): s + v for s in g.SERVICES

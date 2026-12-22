@@ -158,10 +158,11 @@ def targets(plan):
         if not ref.endswith(':latest') or '@' in ref:
             raise ValueError('Expected tagged Compose image')
         refs[svc] = ref
-        image = docker('inspect', '--format', '{{.Image}}', cid)
+    # Include verified layers left by an interrupted pull or a rollback.
+    for image in set(docker('image', 'ls', '-aq', '--no-trunc').split()):
         ids = docker('image', 'inspect', '--format',
                      '{{json .RootFS.Layers}}', image)
-        cached.update(chains(json.loads(ids)))
+        cached.update(chains(json.loads(ids) or []))
     return refs, estimate(plan, cached)
 
 
@@ -175,6 +176,7 @@ def release(plan):
         raise RuntimeError('Compose needs pull policy support')
     check_database()
     require_space(measure(), costs)
+    verified = {}
     for svc, ref in refs.items():
         item = plan[svc]
         pinned = ref[:-7] + '@' + item['digest']
@@ -182,16 +184,19 @@ def release(plan):
                        timeout=600, check=True)
         info = docker('image', 'inspect', '--format',
                       '{{.Id}} {{json .RootFS.Layers}}', pinned)
-        config, ids = info.split(' ', 1)
-        if (config != item['config']
+        # Docker's containerd store returns the manifest ID. Classic
+        # storage returns the config ID. Always compare every diff ID.
+        identity, ids = info.split(' ', 1)
+        if (identity not in (item['config'], item['digest'])
                 or json.loads(ids) != [x[0] for x in item['layers']]):
             raise ValueError('Unexpected image')
+        verified[svc] = identity
     healthy()
     check_database()
     require_space(measure(), (0, 0, 0))
     snapshot()
     for svc, ref in refs.items():
-        docker('tag', plan[svc]['config'], ref)
+        docker('tag', verified[svc], ref)
 
 
 def tag(service, version):
