@@ -30,11 +30,14 @@ jobs:
     - name: Test with flake8 and django tests
       run: |
         python -m flake8
+        python -m unittest discover -s infra/guard
   
   build_and_push_to_docker_hub:
     if: github.ref_name == 'nf-release'
     runs-on: ubuntu-latest
     needs: tests
+    outputs:
+      plan: ${{ steps.size.outputs.plan }}
 
     steps:
       - name: Check out the repo
@@ -50,12 +53,28 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Push to Docker Hub backend
+        id: publish
         uses: docker/build-push-action@v2 
         with:
           context: ./
           file: ./Dockerfile
+          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/blackfox:latest
+          cache-to: type=inline
           push: true
           tags: ${{ secrets.DOCKER_USERNAME }}/blackfox:latest
+
+      - name: Measure compressed and expanded Linux layers
+        id: size
+        env:
+          BACKEND: ${{ secrets.DOCKER_USERNAME }}/blackfox@${{ steps.publish.outputs.digest }}
+        run: |
+          set -eu
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends skopeo
+          fi
+          plan=$(python3 infra/guard/plan.py "$BACKEND" fayustovna/app-bfn-web:latest)
+          echo "plan=$plan" >> "$GITHUB_OUTPUT"
 
   deploy:
     concurrency:
@@ -68,7 +87,11 @@ jobs:
     steps:
     - name: executing remote ssh commands to deploy
       uses: appleboy/ssh-action@master
+      env:
+        BFN_PLAN: ${{ needs.build_and_push_to_docker_hub.outputs.plan }}
       with:
+        envs: BFN_PLAN
+        command_timeout: 30m
         host: ${{ secrets.HOST_IP }}
         username: ${{ secrets.HOST_USERNAME }}
         password: ${{ secrets.HOST_PASSWORD }}
@@ -77,9 +100,8 @@ jobs:
             set -eu
             cd "$HOME"
             umask 077
-            python3 .bfn-guard/guard.py before
-            sudo docker compose pull
-            python3 .bfn-guard/guard.py switch
+            test -n "$BFN_PLAN"
+            python3 .bfn-guard/guard.py release
             sudo docker compose down
             sudo docker volume rm root_frontend_build
             echo ALLOWED_HOSTS=${{ secrets.ALLOWED_HOSTS }} > .env
@@ -108,5 +130,5 @@ jobs:
             echo AI_BETA_USERS=${{ secrets.AI_BETA_USERS }} >> .env
             echo AI_LIMITS=${{ secrets.AI_LIMITS }} >> .env
             echo AI_MONTHLY_BUDGET_USD=${{ secrets.AI_MONTHLY_BUDGET_USD }} >> .env
-            sudo docker compose up -d
+            sudo docker compose up -d --pull never
             python3 .bfn-guard/guard.py confirm

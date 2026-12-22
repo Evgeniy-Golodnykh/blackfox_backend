@@ -1,0 +1,11 @@
+**
+!requirements.txt
+!entrypoint.sh
+!blackfox/
+!blackfox/**
+**/__pycache__/
+**/*.py[cod]
+**/.env*
+**/.DS_Store
+**/*.sqlite3*
+blackfox/media/
