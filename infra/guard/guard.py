@@ -221,8 +221,8 @@ LABEL = 'ru.blackfoxnutrition.service'
 
 def details(image):
     # Never log Config.Env, command arguments or registry credentials.
-    fields = ('.Id', '.RepoTags', '.RepoDigests', '.Config.Labels',
-              '.Size', '.Parent')
+    fields = ('.Id', '.RepoTags', '.RepoDigests',
+              '(index .Config "Labels")', '.Size', '(index . "Parent")')
     fmt = '[' + ','.join('{{json ' + f + '}}' for f in fields) + ']'
     values = json.loads(docker('image', 'inspect', '--format', fmt, image))
     identity, tags, digests, labels, size, parent = values

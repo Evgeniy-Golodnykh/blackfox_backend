@@ -80,3 +80,12 @@ class ImageTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             g.cleanup()
         self.assertEqual(self.deleted, [])
+
+
+class InspectTest(unittest.TestCase):
+    @patch('guard.docker')
+    def test_absent_labels(self, docker):
+        key = 'sha256:' + 'a' * 64
+        docker.return_value = g.json.dumps([key, None, None, None, 12, None])
+        self.assertFalse(g.orphan(g.details(key)))
+        self.assertNotIn('.Config.Labels', docker.call_args[0][3])
