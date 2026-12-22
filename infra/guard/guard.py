@@ -1,3 +1,4 @@
+import base64
 """BFN host guard. Run from the Compose project directory, outside Docker."""
 import fcntl
 import json
@@ -55,7 +56,8 @@ def measure():
     paths = ['/', docker('info', '--format', '{{.DockerRootDir}}')]
     volumes = {}
     for path in paths:
-        data = run('df', '-B1', '--output=source,avail,pcent', path)
+        data = run('sudo', '-n', 'df', '-B1',
+                   '--output=source,avail,pcent', path)
         device, free, percent = data.splitlines()[-1].split()
         volumes[device] = (int(free), int(percent.rstrip('%')))
     return volumes
@@ -82,14 +84,114 @@ def report(volumes):
         write('alerts', state)
 
 
-def require_space(volumes, minimum):
+MIB = 1024 ** 2
+PG_RESERVE = GIB
+SYSTEM = 256 * MIB
+DIGEST = re.compile(r'sha256:[a-f0-9]{64}')
+
+
+def chains(ids):
+    return {tuple(ids[:i + 1]) for i in range(len(ids))}
+
+
+def estimate(plan, cached):
+    if set(plan) != set(SERVICES):
+        raise ValueError('Incomplete release')
+    download = unpack = 0
+    seen = set(cached)
+    for item in plan.values():
+        if not (item['layers'] and DIGEST.fullmatch(item['config'])
+                and DIGEST.fullmatch(item['digest'])):
+            raise ValueError('Invalid image')
+        prefix = ()
+        for diff, packed, raw in item['layers']:
+            if not (DIGEST.fullmatch(diff) and type(packed) is int
+                    and type(raw) is int and min(packed, raw) > 0):
+                raise ValueError('Invalid layer')
+            prefix += (diff,)
+            if prefix not in seen:
+                download += packed
+                unpack += raw
+                seen.add(prefix)
+    # Budget for simultaneous compressed blobs, unpacked content,
+    # filesystem blocks, image metadata and temporary writes.
+    overhead = (unpack + 4) // 5 + 64 * MIB
+    return download, unpack, overhead
+
+
+def require_space(volumes, costs):
+    packed, raw, extra = costs
+    need = PG_RESERVE + SYSTEM + packed + raw + extra
+    print('BFN_BYTES packed unpack overhead reserved total',
+          packed, raw, extra, PG_RESERVE + SYSTEM, need)
     for disk, (free, pct) in volumes.items():
-        if free < minimum * GIB or pct >= 95:
+        if free < need or pct >= 95:
             notify(f'⛔ BFN · Обновление остановлено до перезапуска.\n'
                    f'{disk} · занято {pct}% · свободно {free / GIB:.2f} ГиБ.'
-                   f' Нужно от {minimum} ГиБ и менее 95% занятости.')
+                   f' Нужно {need / GIB:.2f} ГиБ и менее 95% занятости.\n'
+                   f'Загрузка {packed / MIB:.0f} МиБ, '
+                   f'распаковка {raw / MIB:.0f} МиБ. '
+                   f'Резерв PostgreSQL {PG_RESERVE / MIB:.0f} МиБ.')
             raise SystemExit('Insufficient free space')
-    print('BFN_SPACE_OK', minimum)
+    print('BFN_SPACE_OK', need)
+
+
+def check_database():
+    services = docker('compose', 'ps', '--services').split()
+    db, = [s for s in services if s in ('postgres', 'db', 'database')]
+    usage = docker('compose', 'exec', '-T', db, 'sh', '-ec',
+                   'df -Pk "${PGDATA:-/var/lib/postgresql/data}"')
+    row = usage.splitlines()[-1].split()
+    if int(row[3]) * 1024 < PG_RESERVE or int(row[4].rstrip('%')) >= 95:
+        notify('⛔ BFN · Недостаточно места на диске PostgreSQL.')
+        raise SystemExit('PostgreSQL disk full')
+
+
+def targets(plan):
+    cached = set()
+    refs = {}
+    for svc in SERVICES:
+        cid = docker('compose', 'ps', '-q', svc)
+        ref = docker('inspect', '--format', '{{.Config.Image}}', cid)
+        if ':' not in ref.split('/')[-1]:
+            ref += ':latest'
+        if not ref.endswith(':latest') or '@' in ref:
+            raise ValueError('Expected tagged Compose image')
+        refs[svc] = ref
+        image = docker('inspect', '--format', '{{.Image}}', cid)
+        ids = docker('image', 'inspect', '--format',
+                     '{{json .RootFS.Layers}}', image)
+        cached.update(chains(json.loads(ids)))
+    return refs, estimate(plan, cached)
+
+
+def release(plan):
+    if read('pending'):
+        raise RuntimeError('Previous rollout not confirmed')
+    cleanup()
+    healthy()
+    refs, costs = targets(plan)
+    if '--pull' not in docker('compose', 'up', '--help'):
+        raise RuntimeError('Compose needs pull policy support')
+    check_database()
+    require_space(measure(), costs)
+    for svc, ref in refs.items():
+        item = plan[svc]
+        pinned = ref[:-7] + '@' + item['digest']
+        subprocess.run(['sudo', '-n', 'docker', 'pull', pinned],
+                       timeout=600, check=True)
+        info = docker('image', 'inspect', '--format',
+                      '{{.Id}} {{json .RootFS.Layers}}', pinned)
+        config, ids = info.split(' ', 1)
+        if (config != item['config']
+                or json.loads(ids) != [x[0] for x in item['layers']]):
+            raise ValueError('Unexpected image')
+    healthy()
+    check_database()
+    require_space(measure(), (0, 0, 0))
+    snapshot()
+    for svc, ref in refs.items():
+        docker('tag', plan[svc]['config'], ref)
 
 
 def tag(service, version):
@@ -104,14 +206,6 @@ def active():
     return pair
 
 
-def inventory():
-    listing = docker('image', 'ls', '--no-trunc', '--format',
-                     '{{.Repository}}:{{.Tag}} {{.ID}}')
-    return {ref: image for ref, image in
-            (line.split() for line in listing.splitlines())
-            if MANAGED.fullmatch(ref)}
-
-
 def removable(images, keep, used):
     protected = {tag(s, keep) for s in SERVICES}
     if not protected.issubset(images):
@@ -121,20 +215,84 @@ def removable(images, keep, used):
             and image not in used]
 
 
-def cleanup():
-    if read('pending'):
-        print('BFN_CLEANUP_DEFERRED')
-        return
-    images = inventory()
-    keep = read('rollback').get('version', 'before63')
+REPOS = {'evgenferrum/blackfox', 'fayustovna/app-bfn-web'}
+LABEL = 'ru.blackfoxnutrition.service'
+
+
+def details(image):
+    # Never log Config.Env, command arguments or registry credentials.
+    fields = ('.Id', '.RepoTags', '.RepoDigests', '.Config.Labels',
+              '.Size', '.Parent')
+    fmt = '[' + ','.join('{{json ' + f + '}}' for f in fields) + ']'
+    values = json.loads(docker('image', 'inspect', '--format', fmt, image))
+    identity, tags, digests, labels, size, parent = values
+    if identity != image or not DIGEST.fullmatch(image):
+        raise RuntimeError('Image ID changed')
+    return dict(tags=tags or [], digests=digests or [], size=size,
+                parent=parent, service=(labels or {}).get(LABEL))
+
+
+def orphan(data):
+    if data['tags']:
+        return False
+    repos = {ref.split('@')[0] for ref in data['digests']}
+    if repos:
+        return repos.issubset(REPOS)
+    return data['service'] in SERVICES
+
+
+def collect():
     ids = docker('ps', '-aq').split()
     if not ids:
         raise RuntimeError('No containers')
     used = set(docker('inspect', '--format', '{{.Image}}', *ids).split())
-    for ref in removable(images, keep, used):
-        docker('image', 'rm', ref)
+    if not used or not set(active().values()).issubset(used):
+        raise RuntimeError('Missing active release')
+    all_ids = docker('image', 'ls', '-aq', '--no-trunc').split()
+    rows = {key: details(key) for key in sorted(set(all_ids))}
+    tags = {ref: key for key, row in rows.items() for ref in row['tags']}
+    keep = read('rollback').get('version', 'before63')
+    stale = removable(tags, keep, used)
+    protected = used | {tags[tag(s, keep)] for s in SERVICES}
+    parents = {row['parent'] for row in rows.values()}
+    candidates = []
+    for key, row in rows.items():
+        reason = 'preserved'
+        if key in protected:
+            reason = 'container' if key in used else 'rollback'
+        elif key in parents:
+            reason = 'parent'
+        elif orphan(row):
+            reason = 'unused-bfn'
+            candidates.append(key)
+        print('BFN_IMAGE', key, row['size'], reason, *row['tags'])
+    return stale, candidates
+
+
+def cleanup(audit=False):
+    if read('pending'):
+        print('BFN_CLEANUP_DEFERRED')
+        return
+    stale, candidates = collect()
+    if audit:
+        # Show Docker's shared and unique sizes separately, without
+        # disclosing the container command lines from the next section.
+        usage = docker('system', 'df', '-v')
+        for section in usage.split('\n\n'):
+            if 'UNIQUE SIZE' in section and 'IMAGE ID' in section:
+                print('BFN_USAGE', section)
+                break
+        print('BFN_WOULD_REMOVE', *stale, *candidates)
+        return
+    for ref in stale:
+        docker('image', 'rm', '--no-prune', ref)
         print('BFN_REMOVED', ref)
-    print('BFN_ROLLBACK_OK', keep)
+    for key in candidates:
+        # Recheck tags. Docker also rejects in-use images without --force.
+        if orphan(details(key)):
+            docker('image', 'rm', '--no-prune', key)
+            print('BFN_REMOVED', key)
+    print('BFN_ROLLBACK_OK')
 
 
 def snapshot():
@@ -180,15 +338,18 @@ def main(mode):
         fcntl.flock(lock, fcntl.LOCK_EX)
         if mode == 'watch':
             report(measure())
+        elif mode == 'audit':
+            cleanup(audit=True)
         elif mode == 'clean':
+            before = measure()
             cleanup()
-        elif mode == 'before':
-            cleanup()
-            healthy()
-            require_space(measure(), 4)
-        elif mode == 'switch':
-            require_space(measure(), 2)
-            snapshot()
+            for disk, (free, pct) in measure().items():
+                if disk in before:
+                    print('BFN_FREE_DELTA', disk, free - before[disk][0])
+                print('BFN_DISK', disk, free, pct)
+        elif mode == 'release':
+            release(json.loads(base64.b64decode(os.environ['BFN_PLAN'],
+                                                validate=True)))
         elif mode == 'confirm':
             confirm()
         else:
