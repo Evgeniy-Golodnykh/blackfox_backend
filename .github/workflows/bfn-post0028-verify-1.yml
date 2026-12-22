@@ -1,0 +1,152 @@
+name: bfn-post0028-verify-1
+on:
+  push:
+    tags: ['bfn-post0028-verify-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          test -s "$HOME/db_backups/blackfox_20261222_143032_pre0028.dump"
+          i=0
+          until sudo docker compose exec -T backend test -s /app/programs/migrations/0028_workout_time_skip.py >/dev/null 2>&1; do
+            i=$((i+1))
+            if [ "$i" -gt 90 ];then echo BFN_DEPLOY_NOT_READY;exit 1;fi
+            sleep 4
+          done
+          sudo docker compose exec -T backend python manage.py shell <<'PY'
+          from django.db import connection
+          from django.db.migrations.executor import MigrationExecutor
+          from django.core.management import call_command
+          executor=MigrationExecutor(connection)
+          plan=[(m.app_label,m.name,reverse) for m,reverse in executor.migration_plan(executor.loader.graph.leaf_nodes())]
+          print('BFN_PLAN',plan)
+          expected=['0028_workout_time_skip']
+          if plan and plan != [('programs',key,False) for key in expected]:
+              raise RuntimeError('Unexpected migration plan')
+          if plan:call_command('migrate','programs','0028_workout_time_skip',interactive=False)
+          from programs.models import WorkoutSkip,WorkoutLog
+          WorkoutSkip.objects.exists()
+          WorkoutLog.objects.filter(actual_minutes__isnull=False).exists()
+          print('BFN_TIME_SKIP_OK')
+          from programs.models import WorkoutTemplate
+          WorkoutTemplate.objects.exists()
+          from programs.models import Movement
+          assert Movement.objects.count()==2144
+          assert Movement.objects.exclude(video='').count()==2126
+          assert Movement.objects.get(key='back-squat').source=='BFN'
+          print('BFN_ROWS',Movement.objects.count())
+          print('BFN_MIGRATION_OK')
+          PY
+          sudo docker compose exec -T backend python manage.py migrate --check
+          set -eu
+          sudo docker compose exec -T backend python manage.py check
+          sudo docker compose exec -T backend python manage.py showmigrations programs | tail -1
+          sudo docker compose exec -T backend python manage.py shell <<'PY'
+          from django.conf import settings
+          from django.contrib.auth import get_user_model
+          from django.db import transaction,connection
+          from django.urls import resolve
+          from rest_framework.test import APIRequestFactory,force_authenticate
+          import json,requests
+          def check(label,fn):
+              try:
+                  result=fn()
+                  print("RESULT",label,result,flush=True)
+              except Exception as e:
+                  print("RESULT",label,"FAIL",type(e).__name__,flush=True)
+          def screen(role,path):
+              with transaction.atomic():
+                  with connection.cursor() as cursor:
+                      cursor.execute("SET TRANSACTION READ ONLY")
+                  user=get_user_model().objects.filter(role=role,is_active=True).order_by('pk').first()
+                  if not user:return 'NO_ROLE'
+                  req=APIRequestFactory().get(path)
+                  force_authenticate(req,user=user)
+                  view=resolve(req.path)
+                  res=view.func(req,*view.args,**view.kwargs)
+                  res.render()
+                  if 'catalog=page' in path and res.status_code==200:return (200,res.data['count'],len(res.data['items']))
+                  if path.startswith('/api/coach/exercises') and res.status_code==200:return (200,len(res.data)>0)
+                  return res.status_code
+          for role in ['user','coach','admin']:
+              for path in ['/api/programs/','/api/training/own/','/api/coach/templates/','/api/coach/personal/','/api/staff/programs/','/api/coach/exercises/?catalog=1','/api/clients/panel/','/api/admin/analytics/','/api/share/options/','/api/labs/','/api/project/','/api/training/history/','/api/training/load/','/api/training/load/?scope=all','/api/training/load/week/?scope=all&start=2026-12-21','/api/coach/exercises/?catalog=page&q=BSq']:
+                  check(role+path,lambda:screen(role,path))
+          def scoped():
+              from programs.models import ProgramEnrollment
+              from programs.load import scopes,load_of,week_rows,monday
+              from course.progress import local_today
+              from rest_framework.request import Request
+              from coaching.access import target_user
+              from types import SimpleNamespace
+              with transaction.atomic():
+                  with connection.cursor() as cursor:cursor.execute('SET TRANSACTION READ ONLY')
+                  found=0
+                  for e in ProgramEnrollment.objects.filter(left_on__isnull=True,user__is_active=True).select_related('user','program','program__personal')[:50]:
+                      u=e.user
+                      today=local_today(u)
+                      def get(viewer,params):
+                          req=SimpleNamespace(user=viewer,query_params=params)
+                          assert target_user(req)==u
+                          selection=scopes(req,u,today)
+                          return load_of(u,today,selection),week_rows(u,monday(today),today,selection)
+                      general,rows=get(u,{'scope':'all'})
+                      assert all(w['plan']==0 and w['planned']==0 for w in general['weeks'])
+                      assert all(r['done'] for r in rows)
+                      if not any(x['slug']==e.program.slug for x in general['programs']):continue
+                      personal,rows=get(u,{'program':e.program.slug})
+                      assert personal['selected']==e.program.slug
+                      assert all(r['kind']=='program' and r['program']==e.program.title for r in rows)
+                      found+=1
+                      if hasattr(e.program,'personal') and e.program.personal.status=='active':
+                          coach=e.program.personal.coach
+                          detail,_=get(coach,{'scope':'coach','user':u.username})
+                          assert detail['selected']==e.program.slug
+                          return ('PASS',found,'COACH_OK')
+                  return ('PASS',found,'NO_ACTIVE_PERSONAL') if found else 'NO_ENROLLMENT'
+          check('PROGRAM_SCOPE',scoped)
+          def food():
+              from meals.base import call
+              return bool(call({'method':'foods.search','search_expression':'apple','max_results':2}).get('foods',{}).get('food'))
+          def diary():
+              from fatsecret.tools import read_day
+              from course.progress import local_today
+              from meals.services import linked
+              u=get_user_model().objects.filter(username='fayustov',is_active=True).first()
+              if not u or not linked(u):return 'not_linked'
+              with transaction.atomic():
+                  with connection.cursor() as cursor:cursor.execute("SET TRANSACTION READ ONLY")
+                  return not read_day(u,local_today(u),reconcile=False)[1]
+          def fox():
+              from aicoach import providers,assist
+              if providers.name()!='openai':return 'not_openai'
+              text=json.dumps(dict(completed_total=2,target_completed=1,additional_completed=1,completed_by_week_oldest_first=[0,0,0,2],existing=[dict(day=-3,source='personal',target_program=True,title='Присед',actual_minutes=50,actual_effort=7,done='2026-12-17'),dict(day=-2,source='own',target_program=False,title='Бег',actual_minutes=30,actual_effort=4,done='2026-12-18')],proposed=[dict(day=1,title='Сила',plan='Присед 3×5 RPE 7')],start_day=1))
+              out=providers.get().complete(assist.REVIEW,[dict(role='user',content=text)],max_tokens=1800,timeout=60)
+              return bool(json.loads(out)['points'][0]['title'])
+          def telegram():
+              api='https://api.telegram.org/bot'+settings.TELEGRAM_BOT_TOKEN+'/'
+              bot=requests.get(api+'getMe',timeout=10).json()
+              wh=requests.get(api+'getWebhookInfo',timeout=10).json()
+              return (bot.get('ok'),wh.get('ok'),bool(wh.get('result',{}).get('url')))
+          def sticker():
+              from share.render import render
+              png=render(dict(variant=19,streak=7,streakWord='дней',range='16–22 декабря',date='2026-12-22',solid=True))
+              return bool(png and png.startswith(bytes.fromhex('89504e47')))
+          def mail():
+              from django.core.mail import get_connection
+              c=get_connection(timeout=10)
+              try:return c.open()
+              finally:c.close()
+          for label,fn in [('FS_SEARCH',food),('FS_READ',diary),('TELEGRAM',telegram),('EMAIL',mail),('PNG',sticker),('FOX',fox)]:check(label,fn)
+          PY
