@@ -1,0 +1,54 @@
+name: bfn-reclaim63-2
+on:
+  push:
+    tags: ['bfn-reclaim63-2']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          dump="$HOME/db_backups/blackfox_20261222_185559_pre63.dump"
+          ui="$HOME/ui_backups/before63_20261222_185601.tgz"
+          test -s "$dump" && test -s "$ui" || exit 1
+          keep=$(sha256sum "$dump" "$ui")
+          for svc in backend frontend;do
+            sudo docker image inspect "bfn-restore-$svc:before63" >/dev/null
+          done
+          before=$(df -B1 --output=avail / |tail -1)
+          echo BFN_BEFORE "$before"
+          for svc in backend frontend;do
+            old="bfn-restore-$svc:before62"
+            if sudo docker image inspect "$old" >/dev/null 2>&1; then
+              used=$(sudo docker ps -aq --filter ancestor="$old")
+              test -z "$used"
+              sudo docker image rm "$old"
+              echo BFN_REMOVED "$old"
+            fi
+          done
+          after=$(df -B1 --output=avail /|tail -1)
+          echo BFN_AFTER "$after" FREED "$((after-before))"
+          df -hT / |tail -1|sed 's/^/BFN_DISK /'
+          lsblk -no NAME,SIZE,TYPE /dev/vda|sed 's/^/BFN_BLOCK /'
+          command -v growpart || true
+          if command -v cloud-id >/dev/null;then echo BFN_CLOUD "$(cloud-id || true)";fi
+          sudo docker compose ps -a --format 'BFN_PS {{.Service}} {{.State}}'
+          test "$keep" = "$(sha256sum "$dump" "$ui")"
+          gzip -t "$ui"
+          sudo docker compose exec -T database pg_restore -f /dev/null < "$dump"
+          echo BFN_BACKUPS_VERIFIED
+          sudo docker image ls --format 'BFN_IMAGE {{.Repository}} {{.Tag}} {{.Size}}'|grep 'bfn-restore'
+          sudo docker compose exec -T database sh -c 'pg_isready -U "$POSTGRES_USER"'
+          sudo docker compose exec -T backend python manage.py migrate --check
+          sudo docker compose exec -T backend python manage.py check
+          echo BFN_READY
