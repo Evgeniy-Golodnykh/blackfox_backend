@@ -1,0 +1,55 @@
+name: bfn-docker64-1
+on:
+  push:
+    tags: ['bfn-docker64-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          df -B1 /|tail -1|sed 's/^/BFN_DISK /'
+          docker image ls -a --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}'|sed 's/^/BFN_IMG /'
+          docker compose ps --services |sed 's/^/BFN_SVC /'
+          docker compose version |sed 's/^/BFN_VERSION /'
+          python3 -c 'import json,pathlib;print("BFN_STATE",*[json.loads(p.read_text()).get("version") for p in map(pathlib.Path,[".bfn-guard/rollback",".bfn-guard/pending"]) if p.exists()])'
+          test "$(df -B1 --output=avail / |tail -1)" -gt 500000000
+          umask 077
+          mkdir -p "$HOME/db_backups"
+          file="$HOME/db_backups/blackfox_$(date +%Y%m%d_%H%M%S)_predocker64.dump"
+          svc=$(sudo docker compose ps --services | grep -xE 'db|postgres|database' | head -1 || true)
+          if [ -n "$svc" ];then
+            sudo docker compose exec -T "$svc" sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$file.part"
+            sudo docker compose exec -T "$svc" pg_restore -f /dev/null < "$file.part"
+          else
+            sudo docker run --rm --network host --env-file .env postgres:17 sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$file.part"
+            sudo docker run --rm -i postgres:17 pg_restore -f /dev/null < "$file.part"
+          fi
+          test -s "$file.part"
+          mv "$file.part" "$file"
+          echo "BFN_BACKUP_OK $(basename "$file") $(wc -c < "$file")"
+          sudo docker compose exec -T backend python manage.py migrate --plan
+          sudo docker compose images | awk 'NR>1{print $1,$4}'
+          mkdir -p "$HOME/ui_backups"
+          backup="$HOME/ui_backups/predocker64_$(date +%Y%m%d_%H%M%S).tgz"
+          sudo docker compose exec -T frontend tar -czf - -C /app/dist . > "$backup"
+          gzip -t "$backup"
+          tar tzf "$backup" | grep -Fx './index.html'
+          echo BFN_UI_OK "$(basename "$backup")"
+          for svc in frontend backend; do
+            img=$(docker inspect --format '{{.Image}}' "$(docker compose ps -q "$svc")")
+            echo BFN_ACTIVE "$svc" "$img"
+            docker tag "$img" "bfn-restore-$svc:before6401"
+          done
+          docker compose exec -T backend python manage.py migrate --check
+          echo BFN_READY
