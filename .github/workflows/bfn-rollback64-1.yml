@@ -1,0 +1,36 @@
+name: bfn-rollback64-1
+on:
+  push:
+    tags: ['bfn-rollback64-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          umask 077
+          for svc in backend frontend; do
+            test "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q "$svc")")" = "$(docker image inspect --format '{{.Id}}' "bfn-restore-$svc:before6401")"
+          done
+          python3 - <<'PY'
+          import json,fcntl,pathlib
+          d=pathlib.Path('.bfn-guard')
+          with (d/'lock').open('a') as f:
+              fcntl.flock(f,fcntl.LOCK_EX)
+              assert all(not p.exists() or not json.loads(p.read_text()) for p in [d/'pending',d/'rollback'])
+              (d/'rollback.new').write_text(json.dumps(dict(version='before6401')))
+              (d/'rollback.new').replace(d/'rollback')
+          PY
+          echo BFN_ROLLBACK_VERIFIED
+          docker compose up --help | grep -q -- --pull
+          docker compose exec -T database sh -ec 'df -Pk "${PGDATA:-/var/lib/postgresql/data}"'|tail -1|sed 's/^/BFN_DB /'
