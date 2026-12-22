@@ -1,0 +1,36 @@
+name: bfn-pre0027-backup-1
+on:
+  push:
+    tags: ['bfn-pre0027-backup-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          umask 077
+          mkdir -p "$HOME/db_backups"
+          file="$HOME/db_backups/blackfox_$(date +%Y%m%d_%H%M%S)_pre0027.dump"
+          svc=$(sudo docker compose ps --services | grep -xE 'db|postgres|database' | head -1 || true)
+          if [ -n "$svc" ];then
+            sudo docker compose exec -T "$svc" sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$file.part"
+            sudo docker compose exec -T "$svc" pg_restore -f /dev/null < "$file.part"
+          else
+            sudo docker run --rm --network host --env-file .env postgres:17 sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$file.part"
+            sudo docker run --rm -i postgres:17 pg_restore -f /dev/null < "$file.part"
+          fi
+          test -s "$file.part"
+          mv "$file.part" "$file"
+          echo "BFN_BACKUP_OK $(basename "$file") $(wc -c < "$file")"
+          sudo docker compose exec -T backend python manage.py migrate --plan
+          sudo docker compose images | awk 'NR>1{print $1,$4}'
