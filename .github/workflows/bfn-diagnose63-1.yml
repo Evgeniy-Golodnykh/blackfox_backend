@@ -1,0 +1,25 @@
+name: bfn-diagnose63-1
+on:
+  push:
+    tags: ['bfn-diagnose63-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          sudo docker compose ps -a --format 'BFN_PS {{.Service}} {{.State}} {{.ExitCode}}'
+          sudo docker compose config --services |sed 's/^/BFN_SVC /'
+          sudo docker compose exec -T backend python -c 'import socket,os; print("BFN_DB", os.environ.get("DB_HOST")=="database"); print("BFN_RESOLVE",bool(socket.getaddrinfo("database",5432)))'
+          for id in $(sudo docker compose ps -aq);do sudo docker inspect "$id" --format 'BFN_NET {{.Name}} {{range $key,$value := .NetworkSettings.Networks}}{{$key}} {{end}} {{.State.OOMKilled}}'; done
+          sudo docker compose logs --tail=24 database 2>&1|grep -iE 'fatal|error|panic|ready to accept|invalid|denied|cannot|no space|missing|not found'|sed 's/^/BFN_LOG /'|cut -c1-170
+          df -h / |tail -1 |sed 's/^/BFN_DISK /'
