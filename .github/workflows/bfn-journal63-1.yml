@@ -1,0 +1,52 @@
+name: bfn-journal63-1
+on:
+  push:
+    tags: ['bfn-journal63-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          if [ "$(id -u)" != 0 ]; then sudo -n true; fi
+          rootcmd() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@"; fi; }
+          usage() {
+            df -B1 / | tail -1 | sed 's/^/BFN_SPACE /'
+            rootcmd journalctl --disk-usage | sed 's/^/BFN_JOURNAL /'
+            rootcmd du -sh /var/lib/apt/lists /var/cache/apt | sed 's/^/BFN_APT /'
+          }
+          usage
+          systemd-analyze cat-config systemd/journald.conf | grep -E '^(SystemMaxUse|RuntimeMaxUse)=' | sed 's/^/BFN_OLD /' || true
+          dir=/etc/systemd/journald.conf.d
+          rootcmd mkdir -p "$dir"
+          printf '[Journal]\nSystemMaxUse=100M\nRuntimeMaxUse=100M\nSystemMaxFileSize=10M\nRuntimeMaxFileSize=10M\n' | rootcmd tee "$dir/99-bfn-size.conf" >/dev/null
+          rootcmd systemctl restart systemd-journald
+          rootcmd journalctl --rotate --vacuum-size=90M >/dev/null
+          rootcmd apt-get clean
+          rootcmd python3 - <<'PY'
+          import pathlib,fcntl
+          d=pathlib.Path('/var/lib/apt/lists')
+          with (d/'lock').open('a') as lock:
+              fcntl.lockf(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+              for p in d.iterdir():
+                  if p.is_file() and p.name!='lock' and not p.is_symlink():
+                      p.unlink()
+          PY
+          sync
+          usage
+          systemd-analyze cat-config systemd/journald.conf | grep -E '^(SystemMaxUse|RuntimeMaxUse)=' | sed 's/^/BFN_LIMIT /'
+          systemctl is-active --quiet systemd-journald
+          docker ps --format '{{.Status}}' | sed 's/^/BFN_SERVICE /'
+          docker compose exec -T backend python manage.py shell -c 'from django.db import connection; connection.cursor().execute("SELECT 1")'
+          echo BFN_DB_OK
+          curl -fsSL --max-time 15 -o /dev/null -w 'BFN_STATS %{http_code}\n' https://www.blackfoxnutrition.ru/stats
