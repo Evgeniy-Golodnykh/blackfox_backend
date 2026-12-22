@@ -1,0 +1,42 @@
+name: bfn-guardcheck63-1
+on:
+  push:
+    tags: ['bfn-guardcheck63-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          systemctl is-active --quiet cron
+          test "$(crontab -l|grep -c bfn-disk-guard)" -eq 2
+          if grep -q bfn_backup.sh .bfn-guard/cron.prev; then crontab -l |grep -q bfn_backup.sh;fi
+          echo BFN_CRON_AND_BACKUP_OK
+          cd "$HOME"
+          PYTHONPATH=.bfn-guard python3 - <<'PY'
+          from unittest.mock import patch
+          import guard
+          guard.healthy()
+          assert len(guard.active())==2
+          print('BFN_SERVICES_OK')
+          with patch.object(guard,'notify') as notify,patch.object(guard,'cleanup'):
+              try:
+                  guard.main('before')
+              except SystemExit:
+                  assert notify.called
+                  print('BFN_DEPLOY_BLOCKED_LOW_SPACE')
+              else:
+                  print('BFN_DEPLOY_SPACE_AVAILABLE')
+          print('BFN_PENDING',bool(guard.read('pending')))
+          PY
+          sudo docker compose ps --format 'BFN_PS {{.Service}} {{.State}}'
