@@ -1,0 +1,28 @@
+name: bfn-roster6402-1
+on:
+  push:
+    tags: ['bfn-roster6402-1']
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          for i in $(seq 1 140);do
+            if sudo docker compose exec -T backend grep -q 'class RosterView' programs/groups.py 2>/dev/null;then break;fi
+            sleep 3
+          done
+          sudo docker compose exec -T backend grep -q 'class RosterView' programs/groups.py
+          sudo docker compose exec -T backend python manage.py migrate --check
+          sudo docker compose exec -T backend python manage.py check
+          sudo docker compose exec -T backend python manage.py shell -c 'from django.urls import resolve; from programs.groups import RosterView; assert resolve("/api/coach/groups/demo/members/").func.cls is RosterView; print("BFN_ROUTE_OK")'
+          sudo docker compose exec -T -e DB_ENGINE=django.db.backends.sqlite3 -e POSTGRES_DB=:memory: -e DJANGO_CACHE_DIR=/tmp/bfn-roster6402 -e ALLOWED_HOSTS=testserver -e TELEGRAM_BOT_TOKEN= -e OPENAI_API_KEY= backend python manage.py test programs.tests_groups -v 1
+          echo BFN_ROSTER_TESTS_OK
+          df -h / |tail -1|sed 's/^/BFN_DISK /'
