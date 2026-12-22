@@ -1,0 +1,92 @@
+name: bfn-share6501-1
+on:
+  push:
+    tags: ['bfn-share6501-1']
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          for i in $(seq 1 135);do
+            if sudo docker compose exec -T backend test -f share/weekly.py 2>/dev/null;then break;fi
+            sleep 3
+          done
+          sudo docker compose exec -T backend test -f share/weekly.py
+          sudo docker compose exec -T backend python manage.py migrate --check
+          sudo docker compose exec -T backend python manage.py check
+          sudo docker compose exec -T -e DB_ENGINE=django.db.backends.sqlite3 -e POSTGRES_DB=:memory: -e DJANGO_CACHE_DIR=/tmp/bfn-share6501 -e ALLOWED_HOSTS=testserver -e TELEGRAM_BOT_TOKEN= backend python manage.py test share
+          sudo docker compose exec -T -e DB_ENGINE=django.db.backends.sqlite3 -e POSTGRES_DB=:memory: -e DJANGO_CACHE_DIR=/tmp/bfn-share6501 -e ALLOWED_HOSTS=testserver -e TELEGRAM_BOT_TOKEN= backend python manage.py shell <<'PY'
+          import json
+          from datetime import date,timedelta
+          from share.tests import make_user
+          from share.data import build,options
+          from programs.models import TrainingProgram,ProgramDay,WorkoutLog,OwnWorkout
+          from django.core.management import call_command
+          from django.conf import settings
+          assert settings.DATABASES['default']['NAME']==':memory:'
+          call_command('migrate',verbosity=0)
+          u=make_user()
+          d=date(2026,12,14)
+          for i,n in enumerate(['Ноги и пресс','Спина и плечи']):
+           p=TrainingProgram.objects.create(title='Сила '+str(i),slug='test'+str(i))
+           day=ProgramDay.objects.create(program=p,day=1,title=n,base='x')
+           WorkoutLog.objects.create(user=u,day=day,done_on=d+timedelta(days=i*2),actual_minutes=[65,50][i],effort=[8,7][i],exercises=[dict(name=['Присед со штангой','Тяга гантели'][i],unit='повт',sets=[dict(kg=[75,30][i],value=8)]*4)])
+          for k,n in [(-6,'Плавание'),(2,'Вечерняя пробежка'),(5,'Интервальная гребля')]:
+           OwnWorkout.objects.create(user=u,done=True,done_on=d+timedelta(days=k),title=n,kind='run',minutes=30,effort=6)
+          OwnWorkout.objects.create(user=u,done=True,done_on=d-timedelta(days=7),kind='run',title='Силовая',exercises=[dict(name='Присед со штангой',unit='повт',sets=[dict(kg=70,value=8)])])
+          today=d+timedelta(days=6)
+          o=options(u,today)
+          from share.render import TEMPLATE,SCALE
+          from rest_framework.test import APIClient
+          from playwright.sync_api import sync_playwright
+          from unittest.mock import patch
+          from contextlib import nullcontext
+          from PIL import Image
+          from io import BytesIO
+          from urllib.parse import urlparse
+          import tempfile
+          samples={}
+          with sync_playwright() as playwright:
+           browser=playwright.chromium.launch(executable_path=settings.CARD_CHROMIUM_PATH or None,args=['--no-sandbox','--disable-dev-shm-usage'])
+           try:
+            page=browser.new_page(viewport={'width':520,'height':900})
+            page.add_init_script("""Object.defineProperty(window,'renderShare',{set(fn){this.shareFn=fn},get(){return data=>{window.sample=data;return window.shareFn(data)}}})""")
+            for i in range(1,26):
+             page.goto('about:blank')
+             page.goto(TEMPLATE.as_uri()+'#'+str(i))
+             samples[i]=page.evaluate('window.sample')
+             assert samples[i]['variant']==i
+           finally:browser.close()
+          client=APIClient()
+          client.force_authenticate(u)
+          guest=APIClient()
+          ids=','.join(x['id'] for x in o['training'][0]['sessions'])
+          with tempfile.TemporaryDirectory() as folder:
+           for i in range(1,30):
+            params={'variant':i}
+            if i>=26: params.update(date=str(d),sessions=ids)
+            with (patch('share.views.build',return_value=samples[i]) if i<26 else nullcontext()):
+             img=client.get('/api/share/image/',params)
+             assert img.status_code==200,(i,img.status_code)
+             params['preview']=img['X-BFN-Preview']
+             link=client.post('/api/share/link/',params,format='json')
+             assert link.status_code==200
+             file=guest.get(urlparse(link.data['url']).path)
+             assert file.status_code==200 and file.content==img.content
+             assert 'attachment' in file['Content-Disposition']
+             target=folder+'/blackfox-'+str(i)+'.png'
+             with open(target,'wb') as f:f.write(file.content)
+             with Image.open(target) as im:
+              im.load()
+              assert im.format=='PNG' and im.width>0 and im.height>0
+              print('BFN_PNG',i,im.size,len(file.content),flush=True)
+          print('BFN_ALL_29_OK')
+          PY
