@@ -142,6 +142,7 @@ def program_data(program, today=None):
         'slug': program.slug,
         'title': program.title,
         'is_published': program.is_published,
+        'is_group': program.is_group,
         'price': price_of(program),
         # Written in the app (one-off programs): its shop card.
         'kind': info.kind if info else 'subscription',
@@ -242,6 +243,10 @@ class AdminProgramsView(APIView):
                                       or '').strip()[:120])
             elif price is not None:
                 ProgramPrice.objects.create(program=program, rubles=price)
+            if 'initial_days' in request.data:
+                from programs.groups import fill_catalog
+
+                fill_catalog(program, request.data, coach)
         return Response(program_data(program),
                         status=status.HTTP_201_CREATED)
 
@@ -325,6 +330,9 @@ def apply_publish(program, data, errors):
     """Open / close; a coach's program — only once approved."""
 
     if 'is_published' not in data:
+        return
+    if program.is_group:
+        errors['is_published'] = ['Группа доступна только участникам.']
         return
     program.is_published = bool(data['is_published'])
     review = review_of(program)
@@ -555,6 +563,28 @@ class ImportDaySerializer(DaySerializer):
         return value  # duplicates are checked across the whole upload
 
 
+def check_week(program, data, days):
+    if data.get('replace') or data.get('publish'):
+        return 'Неделя добавляется без замены программы.'
+    if not (program.is_group or program.is_published):
+        return 'Программа закрыта.'
+    if program.is_group:
+        members = list(clients_of(program).select_for_update()
+                       .values_list('pk', flat=True))
+        if not members or sorted(members) != data.get('members'):
+            return 'Состав группы изменился. Откройте программу заново.'
+    schedule = ProgramSchedule.objects.select_for_update().get(program=program)
+    start = schedule.starts_on
+    if (start.isoformat() if start else None) != data.get('origin'):
+        return 'Дата старта изменилась. Откройте программу заново.'
+    if (max(days) - min(days) >= 7
+            or program.days.filter(day__in=days).exists()):
+        return 'Проверьте неделю. Даты уже заняты или выбрано более семи дней.'
+    if is_once(program) and max(days) > program.info.weeks * 7:
+        return 'Дни за пределами программы.'
+    return None
+
+
 class AdminImportView(APIView):
     """POST /api/admin/programs/<slug>/import/ {"days": [...], "replace"}
     — the whole program at once (parsed in the app, shown as a preview).
@@ -562,6 +592,24 @@ class AdminImportView(APIView):
     the days not in the upload are deleted. All or nothing."""
 
     permission_classes = (IsAuthenticated, CanManageProgram)
+
+    @staticmethod
+    def prepare_publication(program):
+        from programs.access import personal_of
+
+        if program.is_group:
+            return None
+        if personal_of(program):
+            return 'Используйте календарь клиента.'
+        errors = {}
+        apply_publish(program, {'is_published': True}, errors)
+        if errors:
+            return not_approved_message
+        schedule = schedule_for(program)
+        if (schedule.mode == ProgramSchedule.Mode.CALENDAR
+                and not schedule.starts_on):
+            return 'Сначала задайте дату начала программы.'
+        return None
 
     def post(self, request, slug):
         program = get_object_or_404(TrainingProgram, slug=slug)
@@ -578,8 +626,28 @@ class AdminImportView(APIView):
             listed = ', '.join(map(str, repeated))
             return Response({'days': [f'Повторяются дни: {listed}.']},
                             status=status.HTTP_400_BAD_REQUEST)
+        return self.write_days(request, program, serializer, days)
+
+    def before_write(self, program, data, days):
+        if data.get('append_week') is True:
+            error = check_week(program, data, days)
+            if error:
+                return Response({'detail': error}, status=409)
+        if data.get('publish') is True:
+            error = self.prepare_publication(program)
+            if error:
+                return Response({'detail': error}, status=400)
+        return None
+
+    def write_days(self, request, program, serializer, days):
         created = updated = 0
         with transaction.atomic():
+            program = TrainingProgram.objects.select_for_update().get(
+                pk=program.pk)
+            error = self.before_write(program, request.data, days)
+            if error:
+                return error
+            publish = request.data.get('publish') is True
             deleted = 0
             affected = program.days.select_for_update()
             if request.data.get('replace') is not True:
@@ -614,6 +682,8 @@ class AdminImportView(APIView):
                     program=program, day=row['day'], defaults=values)
                 created += new
                 updated += not new
+            if publish:
+                program.save(update_fields=['is_published'])
         data = program_data(program)
         data.update({'created': created, 'updated': updated,
                      'deleted': deleted})
@@ -652,6 +722,12 @@ class AdminClientsView(APIView):
         program = get_object_or_404(
             TrainingProgram.objects.select_related('schedule', 'info'),
             slug=slug)
+        if program.is_group and not request.user.is_admin:
+            from coaching.access import coached_ids
+
+            if request.data.get('user') not in coached_ids(request.user):
+                return Response({'detail': 'Выберите своего клиента.'},
+                                status=403)
         user = User.objects.filter(pk=request.data.get('user'),
                                    role=User.Roles.USER,
                                    is_active=True).first()

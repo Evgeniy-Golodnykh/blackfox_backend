@@ -239,7 +239,7 @@ def follow(url):
     raise TableError(unreachable_message)
 
 
-def table_view():
+def table_view(draft=False):
     """The view class, built here so the module stays importable without
     the REST framework in the readers' tests."""
 
@@ -248,6 +248,7 @@ def table_view():
     from rest_framework.response import Response
     from rest_framework.views import APIView
 
+    from api.permissions import IsAdminOrCoach
     from programs.admin_api import CanManageProgram
 
     class ImportTableView(APIView):
@@ -255,9 +256,10 @@ def table_view():
         .csv) or {"url": a Google Sheets link} → {"text"}: the table as
         text for the import field. Nothing is saved."""
 
-        permission_classes = (IsAuthenticated, CanManageProgram)
+        permission_classes = (IsAuthenticated,
+                              IsAdminOrCoach if draft else CanManageProgram)
 
-        def post(self, request, slug):
+        def post(self, request, slug=None):
             upload = request.FILES.get('file')
             try:
                 if upload is not None:

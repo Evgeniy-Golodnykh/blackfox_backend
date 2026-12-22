@@ -1,5 +1,7 @@
 from django.urls import path
 
+from programs.groups import GroupView
+
 from programs.admin_api import (
     AdminAccessView,
     AdminAuthorsView,
@@ -78,6 +80,8 @@ urlpatterns = [
          name='staff-programs'),
     path('staff/participants/', StaffParticipantsView.as_view(),
          name='staff-participants'),
+    path('coach/groups/table/', table_view(draft=True).as_view()),
+    path('coach/groups/', GroupView.as_view()),
     path('coach/personal/first-week/', FirstWeekView.as_view()),
     path('coach/personal/', PersonalProgramsView.as_view(),
          name='personal-programs'),

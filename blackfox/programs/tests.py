@@ -279,6 +279,43 @@ class ImportAndPriceTests(APITestCase):
         return [{'day': n, 'title': f'Тема {n}', 'base': f'База {n}',
                  'easy': '', 'hard': f'Сложно {n}'} for n in numbers]
 
+    def test_import_needs_calendar_start(self):
+        ProgramSchedule.objects.update_or_create(
+            program=self.program, defaults=dict(mode='calendar',
+                                                starts_on=None))
+        result = self.client.post(
+            self.url + 'import/', {'days': self.days(1), 'publish': True},
+            format='json')
+        self.assertEqual(result.status_code, 400)
+        self.assertFalse(self.program.days.exists())
+
+    def test_publish_with_import(self):
+        ProgramSchedule.objects.update_or_create(
+            program=self.program, defaults=dict(mode='calendar',
+                                                starts_on='2026-12-21'))
+        self.program.is_published = False
+        self.program.save()
+        result = self.client.post(
+            self.url + 'import/', {'days': self.days(1), 'publish': True},
+            format='json')
+        self.assertEqual(result.status_code, 200, result.data)
+        self.program.refresh_from_db()
+        self.assertTrue(self.program.is_published)
+
+    def test_unapproved_import_does_not_publish_or_write(self):
+        from programs.models import ProgramReview
+
+        self.program.is_published = False
+        self.program.save()
+        ProgramReview.objects.create(program=self.program)
+        result = self.client.post(
+            self.url + 'import/', {'days': self.days(1), 'publish': True},
+            format='json')
+        self.assertEqual(result.status_code, 400)
+        self.program.refresh_from_db()
+        self.assertFalse(self.program.is_published)
+        self.assertFalse(self.program.days.exists())
+
     def test_upload_adds_and_rewrites(self):
         ProgramDay.objects.create(program=self.program, day=1,
                                   title='Старое', base='старое')

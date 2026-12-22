@@ -69,6 +69,7 @@ def overview(enrollment, today):
     once = is_once(program)
     return {
         'program': program.slug,
+        'is_group': program.is_group,
         'title': program.title,
         'mode': 'calendar' if is_calendar(program) else 'personal',
         # once — a plan of a fixed length bought once; it ends on `ends_on`.
@@ -218,7 +219,7 @@ class StartProgramView(APIView):
 
     def post(self, request, slug):
         program = TrainingProgram.objects.filter(
-            slug=slug, is_published=True).first()
+            slug=slug, is_published=True, is_group=False).first()
         if program is None:
             return Response({'detail': not_open_message},
                             status=status.HTTP_404_NOT_FOUND)
@@ -471,6 +472,6 @@ class ProgramCatalogView(APIView):
                         for a in p.authors.all()],
             **card_data(p),
         } for p in TrainingProgram.objects.filter(
-            personal__isnull=True).select_related(
+            personal__isnull=True, is_group=False).select_related(
             'info', 'label', 'photo').prefetch_related(
                 'authors__user__coach_profile')])

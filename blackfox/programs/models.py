@@ -10,6 +10,7 @@ from django.db import models
 
 
 class TrainingProgram(models.Model):
+    is_group = models.BooleanField(default=False)
     slug = models.SlugField(
         max_length=40, unique=True, verbose_name='код',
         help_text='Тот же, что у программы в магазине приложения '

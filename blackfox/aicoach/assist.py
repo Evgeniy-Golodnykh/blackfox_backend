@@ -9,7 +9,7 @@ a tap, Фокс's word on the day or a draft of the next week.
 import logging
 import time
 
-from aicoach import coach, providers
+from aicoach import adjustments, coach, providers
 from aicoach.models import AiUsage
 from aicoach.programs import DAILY, LIMIT, TIMEOUT, LimitError, used_today
 
@@ -245,7 +245,10 @@ def ask(user, program, day, title, text, kind):
         )
     else:
         return None
-    return _answer(data, week)
+    result = _answer(data, week)
+    if review and result and data.get('changes'):
+        result['changes'] = adjustments.changes(content, data['changes'])
+    return result
 
 
 def _answer(data, week):
@@ -320,15 +323,14 @@ REVIEW = (
     'Дай до четырёх наблюдений (до 250 символов '
     'каждое) на русском с основаниями и '
     'конкретными\n'
-    'вариантами для тренера. Ничего не меняй. JSON '
-    '{"points":[{"title":"…","text":"…"}]}'
+    'вариантами для тренера. '
+    + adjustments.PROMPT
 )
 
 
 def review_input(
     program, day, proposed, viewer=None, *, client=None, anchor=None
 ):
-    import json
     import re
 
     incoming = _proposal(day, proposed)
@@ -396,7 +398,7 @@ def review_input(
         {k: v for k, v in row.items() if v not in (None, '') or k == 'done'}
         for row in rows
     ]
-    return json.dumps(
+    return adjustments.context(
         dict(
             completed_total=sum(weekly),
             target_completed=sum(bool(e['log']) and e['target_program']
@@ -413,8 +415,6 @@ def review_input(
                 for n, (title, body) in sorted(incoming.items())
             ],
         ),
-        ensure_ascii=False,
-        separators=(',', ':'),
     )
 
 

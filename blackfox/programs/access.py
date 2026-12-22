@@ -154,7 +154,7 @@ def is_free(program):
 
     from programs.models import ProgramPrice
 
-    if personal_of(program) is not None:
+    if program.is_group or personal_of(program) is not None:
         return True
     try:
         return program.price.rubles == 0
