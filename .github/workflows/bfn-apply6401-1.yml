@@ -1,0 +1,48 @@
+name: bfn-apply6401-1
+on:
+  push:
+    tags: ['bfn-apply6401-1']
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          for i in $(seq 1 210);do
+            if sudo docker compose exec -T backend test -f programs/migrations/0031_private_groups.py 2>/dev/null;then break;fi
+            sleep 2
+          done
+          sudo docker compose exec -T backend python manage.py shell <<'PY'
+          from pathlib import Path
+          import hashlib
+          from django.db import connection
+          from django.db.migrations.executor import MigrationExecutor
+          assert hashlib.sha256(Path('programs/migrations/0031_private_groups.py').read_bytes()).hexdigest()=='e3b28ef8b652bdbfd15297cab434937d4cb722f255b657846a68558f0b536371'
+          plan=MigrationExecutor(connection).migration_plan([('programs','0031_private_groups')])
+          assert all(not back and m.app_label=='programs' and m.name=='0031_private_groups' for m,back in plan)
+          PY
+          sudo docker compose exec -T backend python manage.py migrate programs 0031_private_groups --noinput
+          sudo docker compose exec -T backend python manage.py migrate --check
+          echo BFN_MIGRATIONS_OK
+          sudo docker compose exec -T backend python manage.py check
+          sudo docker compose exec -T backend python manage.py shell -c 'from programs.models import TrainingProgram; print("BFN_GROUP_FIELD_OK",TrainingProgram.objects.filter(is_group=True).count())'
+          sudo docker compose exec -T frontend test -s /app/dist/index.html
+          sudo docker compose exec -T frontend sh -c 'grep -rl "coach/groups" /app/dist/_expo |grep js |head -1 |grep .'
+          echo BFN_FRONTEND_OK
+          sudo docker compose exec -T -e DB_ENGINE=django.db.backends.sqlite3 -e POSTGRES_DB=:memory: -e DJANGO_CACHE_DIR=/tmp/bfn-test6401 -e ALLOWED_HOSTS=testserver -e TELEGRAM_BOT_TOKEN= -e OPENAI_API_KEY= backend python manage.py test programs.tests_groups programs.tests_personal.PersonalProgramTests.test_assign_first_week
+          echo BFN_FOUR_PROGRAMS_OK
+          df -h / |tail -1|sed 's/^/BFN_DISK /'
+    - name: Public frontend and API
+      run: |
+        set -eu
+        curl -fsS --retry 3 https://www.blackfoxnutrition.ru/stats |grep -q '_expo'
+        status=$(curl -sS -o /dev/null -w '%{http_code}' https://www.blackfoxnutrition.ru/api/coach/groups/)
+        echo BFN_GROUP_API "$status"
+        case "$status" in 401|403|405) ;; *) exit 1;; esac
