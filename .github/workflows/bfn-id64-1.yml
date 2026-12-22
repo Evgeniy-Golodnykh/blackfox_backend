@@ -1,0 +1,23 @@
+name: bfn-id64-1
+on:
+  push:
+    tags: ['bfn-id64-1']
+permissions: {}
+concurrency:
+  group: production-server
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: appleboy/ssh-action@v1.2.0
+      with:
+        host: ${{ secrets.HOST_IP }}
+        username: ${{ secrets.HOST_USERNAME }}
+        password: ${{ secrets.HOST_PASSWORD }}
+        port: ${{ secrets.HOST_SSH_PORT }}
+        script: |
+          set -eu
+          df -B1 /|tail -1|sed 's/^/BFN_DISK /'
+          docker image inspect --format '{{.Id}} {{json .RootFS.Layers}}' evgenferrum/blackfox@sha256:b750766563bdc1c1b055440da7e46ecf14638c6c9861916ba74a0df7968227c4 | sed 's/^/BFN_ID /'
+          docker image ls -a --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}'|sed 's/^/BFN_IMG /'
