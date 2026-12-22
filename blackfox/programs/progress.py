@@ -45,6 +45,7 @@ def result(entry, title, run, minutes, names):
                 'run': bool(run or meters), 'seconds': seconds,
                 'minutes': seconds / 60 if seconds else None,
                 'meters': meters}
+    return None
 
 
 def progress(user, today, program):
