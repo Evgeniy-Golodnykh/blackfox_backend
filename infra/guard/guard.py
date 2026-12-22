@@ -238,9 +238,14 @@ def details(image):
 
 
 def orphan(data):
-    if data['tags']:
-        return False
-    repos = {ref.split('@')[0] for ref in data['digests']}
+    # The containerd store can report repo@sha256 references as tags.
+    # Keep any named tag and reject ambiguous or foreign references.
+    repos = set()
+    for ref in list(data['tags']) + list(data['digests']):
+        repo, _, digest = ref.partition('@')
+        if not DIGEST.fullmatch(digest):
+            return False
+        repos.add(repo)
     if repos:
         return repos.issubset(REPOS)
     return data['service'] in SERVICES

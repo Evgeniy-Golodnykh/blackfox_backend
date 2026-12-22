@@ -17,7 +17,7 @@ class ImageTest(unittest.TestCase):
             'e': row(g.tag('backend', 'before63')),
             'f': row(g.tag('frontend', 'before63')),
             'g': row(service='backend'),
-            'h': row(digests=['evgenferrum/blackfox@sha256:abc']),
+            'h': row(digests=['evgenferrum/blackfox@sha256:' + 'a' * 64]),
         }
         self.used = 'a b c d'
         self.deleted = []
@@ -63,6 +63,14 @@ class ImageTest(unittest.TestCase):
             self.rows['h'] = image
             g.cleanup()
         self.assertEqual(self.deleted, [])
+
+    def test_containerd_digest(self):
+        ref = 'evgenferrum/blackfox@sha256:' + 'b' * 64
+        self.assertTrue(g.orphan(row(ref, digests=[ref])))
+        self.assertFalse(g.orphan(row(ref, 'evgenferrum/blackfox:latest')))
+        self.assertFalse(g.orphan(row(ref, 'bfn-restore-backend:r1')))
+        self.assertFalse(g.orphan(row(ref, 'other/app@sha256:' + 'c' * 64)))
+        self.assertFalse(g.orphan(row('evgenferrum/blackfox@sha256:bad')))
 
     def test_label(self):
         self.rows['h'] = row(service='frontend')
