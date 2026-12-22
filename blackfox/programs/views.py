@@ -186,7 +186,8 @@ class ProgramView(APIView):
                 'detail': not_started_message,
                 'available': available,
                 # Left it: «Вернуться» brings it back as it was.
-                'left': left_enrollment(request.user, slug) is not None,
+                'left': bool(program and not program.is_group
+                             and left_enrollment(request.user, slug)),
                 'preview_days': teaser(program, today) if available else [],
             }, status=status.HTTP_404_NOT_FOUND)
         return Response(overview(enrollment, today))

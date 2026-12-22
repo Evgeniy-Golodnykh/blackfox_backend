@@ -107,3 +107,39 @@ class GroupTests(APITestCase):
         for code in (200, 409):
             res = self.client.post(url, payload, format='json')
             self.assertEqual(res.status_code, code, res.data)
+
+    def test_roster(self):
+        from datetime import timedelta
+
+        from course.progress import local_today
+        from programs.models import WorkoutLog
+
+        today = local_today(self.coach)
+        data = dict(self.data, starts_on=str(today - timedelta(days=2)),
+                    initial_days=[dict(day=n, title='Зал', base='Жим')
+                                  for n in (1, 3, 4)])
+        slug = self.post(data).data['slug']
+        url = f'/api/coach/groups/{slug}/members/'
+        group = TrainingProgram.objects.get(slug=slug)
+        log = WorkoutLog.objects.create(user=self.a, done_on=today,
+                                        day=group.days.get(day=3))
+        rows = self.client.get(url).data
+        self.assertEqual([(x['done'], x['planned']) for x in rows],
+                         [(1, 2), (0, 2)])
+        self.client.force_authenticate(self.b)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_authenticate(self.coach)
+        change = dict(action='remove', user=self.a.pk)
+        self.assertEqual(len(self.client.post(url, change).data), 1)
+        self.assertTrue(WorkoutLog.objects.filter(pk=log.pk).exists())
+        self.client.force_authenticate(self.a)
+        self.assertEqual(self.client.get(f'/api/programs/{slug}/').status_code,
+                         404)
+        self.client.force_authenticate(self.coach)
+        change['action'] = 'add'
+        with patch('programs.groups.coached_ids', return_value=[]):
+            self.assertEqual(self.client.post(url, change).status_code, 404)
+        with patch('programs.groups.coached_ids', return_value=self.ids):
+            rows = self.client.post(url, change).data
+            self.assertEqual(rows[0]['planned'], 1)
+            self.assertEqual(len(self.client.post(url, change).data), 2)

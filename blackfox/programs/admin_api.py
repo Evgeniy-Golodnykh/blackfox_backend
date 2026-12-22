@@ -270,6 +270,9 @@ class AdminProgramView(APIView):
         once = is_once(program)
         if not once:  # a one-off program always runs from the client's day 1
             apply_schedule(schedule, request.data, errors)
+        if program.is_group and (not schedule.starts_on
+                                 or schedule.mode != 'calendar'):
+            errors['starts_on'] = ['Укажите дату начала группы.']
         info_serializer = info_change(program, request.data, errors)
         apply_publish(program, request.data, errors)
         if (program.is_published
@@ -722,12 +725,8 @@ class AdminClientsView(APIView):
         program = get_object_or_404(
             TrainingProgram.objects.select_related('schedule', 'info'),
             slug=slug)
-        if program.is_group and not request.user.is_admin:
-            from coaching.access import coached_ids
-
-            if request.data.get('user') not in coached_ids(request.user):
-                return Response({'detail': 'Выберите своего клиента.'},
-                                status=403)
+        if program.is_group:
+            raise serializers.ValidationError('Используйте состав группы.')
         user = User.objects.filter(pk=request.data.get('user'),
                                    role=User.Roles.USER,
                                    is_active=True).first()

@@ -22,7 +22,10 @@ def clients_of(program):
     """The program's participants without its staff: the admins and the
     program's own coaches see every day anyway — they aren't clients."""
 
-    return (program.enrollments
+    rows = program.enrollments
+    if program.is_group:
+        rows = rows.filter(left_on__isnull=True)
+    return (rows
             .exclude(user__role='admin')
             .exclude(user__authored_programs__program=program))
 
