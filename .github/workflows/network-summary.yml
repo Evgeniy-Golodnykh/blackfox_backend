@@ -1,14 +1,15 @@
-name: BFN network counters
+name: BFN own workout smoke
 on:
   push:
     branches: [diagnostics/bfn-network-20261224]
 permissions: {}
 jobs:
   summary:
+    if: github.event.head_commit.message == 'BFN training verification 2a8bc21'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Aggregate production diagnostics
+      - name: Verify synthetic workout with rollback
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.HOST_IP }}
@@ -18,27 +19,62 @@ jobs:
           script: |
             set -eu
             cd "$HOME"
-            crontab -l | grep -q 'monitor.py'
-            python3 - <<'PY'
-            import sys, pathlib, time
-            sys.path.insert(0,str(pathlib.Path.home()/'.bfn-guard'))
-            import monitor as m
-            assert m.site(True) and m.api()
-            assert b'bfn-script-retries' in m.get('/stats')
-            time.sleep(2)
-            raw=m.guard.docker
-            def checked(*args):
-                result=raw(*args)
-                if 'tail' in args or 'logs' in args:
-                    rows=[line for line in result.splitlines() if m.ROW.match(line) and ' rt=' in line and ' upstream=' in line]
-                    assert rows
-                    for kind in ['api','page','js']:
-                        items=[l for l in rows if l.split()[2]==kind and float(l.split()[1])>time.time()-120]
-                        print('BFNTIMING',kind,len(items),sum(l.split()[3].startswith('5') for l in items),items[-1][:130] if items else '-')
-                return result
-            m.guard.docker=checked
-            counts=m.log_counts()
-            print('BFNCOUNTS',dict(counts))
-            assert counts['200']>0
-            print('BFNSTATE',m.guard.read('availability'))
-            PY
+            sudo docker compose exec -T backend python manage.py shell <<'PYTHON'
+            exec(compile(r'''
+            import json,uuid
+            from django.db import transaction
+            from django.contrib.auth import get_user_model
+            from rest_framework.test import APIRequestFactory, force_authenticate
+            from django.urls import resolve
+            from course.progress import local_today
+            from aicoach import providers,coach
+            User=get_user_model()
+            name='bfnqa'+uuid.uuid4().hex[:12]
+            with transaction.atomic():
+                user=User.objects.create_user(username=name,email=name+'@example.invalid',password=None,role='user',gender=User.Gender.FEMALE)
+                today=str(local_today(user))
+                def api(method,path,body=None):
+                    req=getattr(APIRequestFactory(),method)(path,body,format='json',secure=True,HTTP_HOST='www.blackfoxnutrition.ru')
+                    force_authenticate(req,user=user)
+                    route=resolve(path.split('?')[0])
+                    resp=route.func(req,**route.kwargs)
+                    assert resp.status_code<300,(path,resp.status_code)
+                    return resp.data
+                base='/api/training/own/'
+                plan='Разминка 15 мин, затем 8 × 200 м в темпе 4:00/км, между отрезками 200 м лёгкого бега. Заминка 1 км.'
+                result='8 км за 45:10'
+                row=api('post',base,dict(kind='run',done_on=today,done=False,note=plan,minutes=45))
+                path=base+str(row['id'])+'/'
+                def verify(expected):
+                    for scope in ['all','own']:
+                        data=api('get','/api/training/load/?progress=1&scope='+scope)
+                        total=sum(w['fact'] or 0 for w in data['weeks'])
+                        rows=data['progress']['rows']
+                        print('BFNCHECK',scope,total,[(r['meters'],r['seconds']) for r in rows])
+                        assert total==expected
+                        if scope=='all' and expected==315:
+                            assert not data['programs']
+                            import base64,zlib
+                            from rest_framework.renderers import JSONRenderer
+                            print('BFNGRAPH',base64.b64encode(zlib.compress(JSONRenderer().render(data))).decode())
+                        assert len(rows)==int(expected>0)
+                        if rows: assert rows[0]['meters']==8000 and rows[0]['seconds']==2710
+                verify(0)
+                for effort in [7,5]:
+                    api('patch',path,dict(done=True,result=result,effort=effort))
+                    assert len(api('get',base))==1
+                    verify(45*effort)
+                api('delete',path)
+                verify(0)
+                assert providers.name()=='openai' and coach.workout_preview_for(user),'live AI unavailable for test profile'
+                for done in [False,True]:
+                    answer=api('post','/api/training/result-preview/',dict(mode='review',kind='Бег',plan=plan,done=done,result=result if done else '',minutes=45 if done else None,effort=7 if done else None,sets=''))
+                    text=answer['analysis'].strip()
+                    assert text
+                    print('BFNREVIEW',done,' '.join(text.split())[:1050])
+                assert not api('get',base)
+                transaction.set_rollback(True)
+            assert not User.objects.filter(username=name).exists()
+            print('BFNCHECK rollback OK')
+            ''','smoke','exec'))
+            PYTHON
