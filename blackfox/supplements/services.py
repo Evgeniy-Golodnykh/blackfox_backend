@@ -145,7 +145,10 @@ def history(user, today):
     return {
         'percent': ticks.share(HISTORY_DAYS),
         'streak': ticks.streak(),
-        'days': [{'date': day, 'state': ticks.dot(day)} for day in (
+        'days': [{'date': day, 'state': ticks.dot(day),
+                  'total': len(ticks.due(day)),
+                  'taken': sum(ticks.logs.get((item.pk, day)) == TAKEN
+                               for item in ticks.due(day))} for day in (
             today - timedelta(days=back)
             for back in range(DOTS_DAYS - 1, -1, -1))],
         'by_supplement': [

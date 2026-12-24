@@ -208,6 +208,22 @@ class CoachTests(APITestCase):
                          ['name'], 'fox')
 
     @mock.patch('supplements.bot.tell_client')
+    def test_add_from_catalog_after_declining(self, _):
+        payload = {'code': 'omega3', 'name': 'Омега-3', 'slot': 'day'}
+        self.client.force_authenticate(self.fox)
+        response = self.client.post(self.base, payload, format='json')
+        offer = response.json()['offers'][0]
+        self.client.force_authenticate(self.anna)
+        self.client.post(f"{URL}items/{offer['id']}/decline/")
+        response = self.client.post(URL + 'items/', payload, format='json')
+        self.assertEqual(response.status_code, 201)
+        response = self.client.post(URL + 'items/', payload, format='json')
+        self.assertEqual(response.status_code, 400)
+        items = self.client.get(URL).json()['items']
+        self.assertEqual(len(items), 1)
+        self.assertIsNone(items[0]['recommended_by'])
+
+    @mock.patch('supplements.bot.tell_client')
     def test_decline_withdraw_and_access(self, _):
         self.client.force_authenticate(self.fox)
         offer = self.client.post(self.base, {
@@ -259,6 +275,8 @@ class HistoryTests(APITestCase):
         data = self.client.get(URL).json()
         history = data['history']
         self.assertEqual(len(history['days']), 14)
+        self.assertEqual([d['taken'] for d in history['days'][-3:]], [1, 2, 0])
+        self.assertEqual(history['days'][-1]['total'], 2)
         self.assertIsNone(history['days'][-1]['state'])  # today, not over
         self.assertEqual(history['days'][-2]['state'], 'all')  # yesterday
         self.assertEqual(history['days'][-3]['state'], 'part')

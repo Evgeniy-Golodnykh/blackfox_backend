@@ -63,6 +63,13 @@ def saved(serializer, **extra):
 
     try:
         with transaction.atomic():
+            if (extra.get('state') == State.ACTIVE
+                    and serializer.instance is None):
+                # A declined offer must not reserve a slot.
+                SupplementItem.objects.filter(
+                    user=extra['user'], state=State.DECLINED,
+                    code=serializer.validated_data['code'],
+                    slot=serializer.validated_data['slot']).delete()
             serializer.save(**extra)
     except IntegrityError:
         return Response({'slot': [taken_slot_message]},

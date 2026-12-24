@@ -129,6 +129,16 @@ class FoodHintView(APIView):
             return Response(None)
         return Response(hint_for(request.user, coach.today_of(request.user)))
 
+    def post(self, request):
+        from aicoach import portions
+
+        if not coach.enabled_for(request.user):
+            return unavailable()
+        data = portions.Request(data=request.data)
+        data.is_valid(raise_exception=True)
+        return Response(portions.review(
+            request.user, data.validated_data['options']))
+
 
 class AssistView(APIView):
     """«Фокс в редакторе» of a personal program.

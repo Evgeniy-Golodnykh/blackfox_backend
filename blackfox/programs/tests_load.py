@@ -38,6 +38,18 @@ class LoadTests(APITestCase):
             user=self.anna, day=self.days[day], effort=effort,
             done_on=START + timedelta(days=day - 1))
 
+    def test_only_own(self):
+        self.log(1, 7)
+        OwnWorkout.objects.create(user=self.anna, done_on=START,
+                                  minutes=35, effort=4, done=True)
+        with at(3):
+            data = self.client.get(URL + '?scope=own&progress=1').json()
+            rows = self.client.get(
+                URL + 'week/?scope=own&start=' + START.isoformat()).json()
+        self.assertEqual([r['kind'] for r in rows], ['own'])
+        self.assertEqual(sum(w['fact'] or 0 for w in data['weeks']), 140)
+        self.assertEqual(data['planned'], 0)
+
     def test_quality(self):
         self.log(1, None)
         OwnWorkout.objects.create(user=self.anna, done=True, minutes=35,

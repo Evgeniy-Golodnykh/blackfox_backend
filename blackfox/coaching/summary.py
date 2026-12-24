@@ -103,7 +103,8 @@ def food_block(ids, planned, projects, days, today, period):
     before, per_week_then = window(today - timedelta(days=period))
 
     def close(actual, target):
-        return target and abs(actual - target) <= target * EXACT
+        return (target and actual is not None
+                and abs(actual - target) <= target * EXACT)
 
     weight = {'toward': 0, 'stall': 0, 'away': 0}
     start = today - timedelta(days=period - 1)
@@ -132,6 +133,7 @@ def food_block(ids, planned, projects, days, today, period):
         'norm_prev': share(sum(1 for e in before if in_norm(e)),
                            len(before)),
         'protein': share(sum(1 for e in entries if e.protein_target
+                             and e.protein_actual is not None
                              and e.protein_actual >= e.protein_target),
                          len(entries)),
         'exact': share(sum(1 for e in entries

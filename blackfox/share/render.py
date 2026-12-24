@@ -51,7 +51,7 @@ def render(data):
     """PNG bytes, or None if it couldn't be drawn. The same numbers give
     the same picture, so it's kept for a few minutes."""
 
-    key = 'share:' + hashlib.sha256(
+    key = 'share:r19:' + hashlib.sha256(
         json.dumps(data, sort_keys=True, ensure_ascii=False).encode(),
     ).hexdigest()
     png = cache.get(key)

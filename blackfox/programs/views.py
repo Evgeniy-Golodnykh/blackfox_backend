@@ -389,6 +389,7 @@ class ProgramDayView(APIView):
             # with the coach under it.
             'single': personal is not None,
             'comments': row.comments.count() if personal else 0,
+            'minutes': row.minutes,
             'versions': {
                 'easy': row.easy or row.base,
                 'base': row.base,

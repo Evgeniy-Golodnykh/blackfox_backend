@@ -67,7 +67,8 @@ def in_norm(entry):
     calories_ok = (not entry.calories_target
                    or entry.calories_actual <= entry.calories_target)
     protein_ok = (not entry.protein_target
-                  or entry.protein_actual >= entry.protein_target)
+                  or (entry.protein_actual is not None
+                      and entry.protein_actual >= entry.protein_target))
     return calories_ok and protein_ok
 
 

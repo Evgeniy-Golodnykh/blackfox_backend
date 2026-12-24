@@ -48,11 +48,13 @@ def result(entry, title, run, minutes, names):
     return None
 
 
-def progress(user, today, program):
+def progress(user, today, program, *, own_only=False):
     start = today - timedelta(days=today.weekday() + 49)
     filters = dict(user=user, done_on__range=(start, today))
     logs = WorkoutLog.objects.filter(**filters).select_related(
         'day__program__info').order_by('done_on', 'pk')
+    if own_only and not program:
+        logs = logs.none()
     if program:
         logs = logs.filter(day__program__slug=program)
     names = catalog()

@@ -71,6 +71,19 @@ def pick(foods, room, field, count=3):
             for f in fitting[:count]]
 
 
+def _calories_left(diary, eaten):
+    target = diary.calories_target or 0
+    return target - eaten if target > 0 else None
+
+
+def _calorie_summary(eaten, calories_left):
+    if calories_left is None:
+        return f'За день {num(eaten)} ккал'
+    if calories_left > 0:
+        return f'осталось {num(calories_left)} ккал'
+    return 'калории уже набраны'
+
+
 def hint_for(user, day):
     """{signature, meals, hint, options} for the day, or None while the
     diary is empty. `hint` None: nothing worth saying."""
@@ -87,15 +100,17 @@ def hint_for(user, day):
     meals = meals_today(user, day, eaten)
     last = meals[-1]['name'] if meals else None
     lead = f'{last} учтён' if last else 'Еда учтена'
-    calories_left = (diary.calories_target or 0) - eaten
+    calories_left = _calories_left(diary, eaten)
     protein = round(diary.protein_actual or 0)
     protein_left = (diary.protein_target or 0) - protein
     fibre_left = (diary.fiber_target or 0) - round(diary.fiber_actual or 0)
     sugar = round(diary.sugar_actual or 0)
-    room = None if goal == GAIN else max(calories_left, 0)
+    room = (None if goal == GAIN or calories_left is None
+            else max(calories_left, 0))
     hint, options = None, []
 
-    if goal == GAIN and calories_left >= GAIN_GAP:
+    if (goal == GAIN and calories_left is not None
+            and calories_left >= GAIN_GAP):
         options = pick(EXTRA, None, 'kcal')
         hint = {'kind': 'calories',
                 'title': f'{lead} — {num(eaten)} из '
@@ -134,7 +149,8 @@ def hint_for(user, day):
                             f'{options[0]["name"].lower()} — уже '
                             f'{options[0]["gain"]}.',
                     'sheet': f'Добрать {num(fibre_left)} г клетчатки'}
-    if hint is None and goal == LOSE and calories_left < 0:
+    if (hint is None and goal == LOSE and calories_left is not None
+            and calories_left < 0):
         options = []
         hint = {'kind': 'over',
                 'title': f'{lead} — {num(eaten)} из '
@@ -143,7 +159,6 @@ def hint_for(user, day):
                         f'вечером что-то лёгкое, завтра как обычно.',
                 'sheet': None}
     if hint:
-        hint['sub'] = (f'осталось {num(calories_left)} ккал' if
-                       calories_left > 0 else 'калории уже набраны')
+        hint['sub'] = _calorie_summary(eaten, calories_left)
     return {'signature': f'{eaten}:{len(meals)}', 'meals': meals,
             'hint': hint, 'options': options}

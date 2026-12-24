@@ -23,6 +23,17 @@ class SummaryTests(APITestCase):
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()
 
+    def test_partial_diary(self):
+        from training.models import FoodDiary
+        client = make('partial')
+        plan(client, self.fox)
+        food(client, 1)
+        entries = FoodDiary.objects.filter(user=client)
+        entries.update(fat_actual=None, protein_actual=140)
+        self.assertEqual(self.get(self.fox)['food']['exact'], 0)
+        entries.update(protein_actual=None)
+        self.assertEqual(self.get(self.fox)['food']['protein'], 0)
+
     def test_parts_pulse_and_attention(self):
         anna = make('anna', fatsecret_token='t', fatsecret_secret='s')
         plan(anna, self.fox, start=80, target=70)

@@ -154,6 +154,8 @@ def scopes(request, user, today):
     programs = {d.program.slug: d.program.title for _, d, _ in rows}
     slug = request.query_params.get('program')
     mode = request.query_params.get('scope')
+    if mode == 'own' and not slug:
+        return [], None, programs
     if mode == 'coach' and not slug:
         slug = primary(rows, request.user)
     if slug and slug not in programs:
@@ -468,7 +470,9 @@ class LoadView(APIView):
                        whole=request.query_params.get('period') == 'all')
         if request.query_params.get('progress') == '1':
             from programs.progress import progress
-            data['progress'] = progress(user, today, data['selected'])
+            data['progress'] = progress(
+                user, today, data['selected'],
+                own_only=request.query_params.get('scope') == 'own')
         return Response(data)
 
 
