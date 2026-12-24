@@ -16,95 +16,31 @@ jobs:
           password: ${{ secrets.HOST_PASSWORD }}
           port: ${{ secrets.HOST_SSH_PORT }}
           script: |
-            set -e
+            set -eu
+            cd "$HOME"
+            crontab -l | grep -q 'monitor.py'
             python3 - <<'PY'
-            import re, subprocess as sp,collections
-            def run(*a):
-                return sp.check_output(a,text=True,errors='replace',stderr=sp.DEVNULL)
-            services=run('sudo','docker','compose','ps','--services').split()
-            for role in ['nginx','backend']:
-                found=False
-                for service in services:
-                    if service!=role:
-                        if role!='nginx':continue
-                        cid=run('sudo','docker','compose','ps','-q',service).strip()
-                        if not cid or 'nginx' not in run('sudo','docker','inspect','-f','{{.Config.Image}}',cid):continue
-                    found=True
-                    cid=run('sudo','docker','compose','ps','-q',service).strip()
-                    print('BFNLOG',role,'log driver',run('sudo','docker','inspect','-f','{{.HostConfig.LogConfig.Type}}',cid).strip())
-                    if role=='nginx':
-                        config=run('sudo','docker','exec',cid,'nginx','-T')
-                        for tag in ['access_log','error_log']:
-                            entries=re.findall(r'^\s*'+tag+r'\s+([^ ;]+)',config,re.M)
-                            print('BFNLOG',tag,'targets',[t if t in ['off','stderr','/dev/stdout','/dev/stderr','/var/log/nginx/access.log','/var/log/nginx/error.log'] else 'custom' for t in entries])
-                            paths=set(entries+['/var/log/nginx/'+tag.split('_')[0]+'.log'])
-                            for f in paths:
-                                if not re.fullmatch(r'/var/log/nginx/[a-zA-Z0-9._-]+',f):continue
-                                if sp.call(['sudo','docker','exec',cid,'test','-f',f],stdout=sp.DEVNULL,stderr=sp.DEVNULL):continue
-                                data=run('sudo','docker','exec',cid,'tail','-n','15000',f).splitlines()
-                                codes=collections.Counter()
-                                from datetime import datetime,timezone
-                                times=collections.Counter()
-                                now=datetime.now(timezone.utc)
-                                for line in data:
-                                    dt=re.search(r'\[(\d{2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{4})\]',line)
-                                    if dt: stamp=datetime.strptime(dt[1],'%d/%b/%Y:%H:%M:%S %z').astimezone(timezone.utc)
-                                    elif re.match(r'^\d{4}/\d{2}/\d{2} ',line):stamp=datetime.strptime(line[:19],'%Y/%m/%d %H:%M:%S').replace(tzinfo=timezone.utc)
-                                    else:continue
-                                    gap=(now-stamp).total_seconds()
-                                    m=re.search(r'HTTP/[^"]+" (\d{3}) (\d+)',line)
-                                    kind='bundle' if '__common-e7d464978c1ef5163083c51c8de3542b.js' in line else 'page' if re.search(r'GET /(training|stats)[ ?]',line) else 'api' if ' /api/' in line else 'other'
-                                    if m and m[1] in ['502','503','504']:times[stamp.strftime('%m%d-%H')+'-'+kind+'-'+m[1]]+=1
-                                    if gap>10800:continue
-                                    if m and m[1] in ['502','503','504','499']:
-                                        codes[stamp.strftime('%H:%M')+'-'+kind+'-'+m[1]]+=1
-                                    if m and kind=='bundle':
-                                        codes['bytes_'+m[1]+'_'+m[2]]+=1
-                                    if tag=='error_log':codes['recent_lines']+=1
-                                    if m:
-                                        codes[kind]+=1
-                                        if m[1] in ['499','408','502','503','504','500']:codes[kind+'_'+m[1]]+=1
-                                        if kind=='bundle' and m[1]=='200':codes['short' if int(m[2])<879940 else 'full']+=1
-                                    for item in ['upstream prematurely','no live upstreams','reset by peer','timed out','too many open files','limiting requests','refused']:
-                                        if item in line.lower():codes[item]+=1
-                                    status=re.search(r'HTTP/[^"]+" (\d{3}) ',line)
-                                    if status: codes[status[1]]+=1
-                                    for key in ['upstream timed out','connect() failed','client prematurely closed','worker_connections','[crit]','[error]']:
-                                        if key in line.lower():codes[key]+=1
-                                print('BFNLOG',tag,'last3h',len(data),dict(codes))
-                                print('BFNLOG buckets',times.most_common(12))
-                    else:
-                        print('BFNLOG backend explicit access log', '--access-log' in run('sudo','docker','exec',cid,'cat','/proc/1/cmdline'))
-                    c=collections.Counter()
-                    p=sp.Popen(['sudo','docker','logs','--since','3h','--tail','60000',cid],stdout=sp.PIPE,stderr=sp.STDOUT,text=True,errors='replace')
-                    for line in p.stdout:
-                        c['lines']+=1
-                        if '__common-e7d464978c1ef5163083c51c8de3542b.js' in line:
-                            c['bundle']+=1
-                            size=re.search(r'HTTP/[^"]+" 200 (\d+)',line)
-                            if size:c['bundle_short' if int(size[1])<879940 else 'bundle_full']+=1
-                        for s in ['upstream timed out','upstream prematurely','worker timeout','traceback','connection refused','broken pipe','client prematurely closed','out of memory','invalid http','critical']:
-                            if s in line.lower():c[s]+=1
-                        m=re.search(r'"(?:GET|HEAD|POST|PUT|PATCH|DELETE) ([^ ?]+)[^"]* HTTP/[^"]+" (\d{3}) ',line)
-                        if m:
-                            path,code=m.groups()
-                            label='js' if path.startswith('/_expo/') else 'api' if path.startswith('/api/') else 'page' if path in ['/training','/stats'] else 'other'
-                            c[label+'_'+(code if code in ['408','499','500','502','503','504'] else code[0]+'xx')]+=1
-                    print('BFNLOG',role,p.wait(),dict(c))
-                    print('BFNSTATE',role,run('sudo','docker','inspect','-f','{{.RestartCount}} {{.State.OOMKilled}} {{.State.Status}}',run('sudo','docker','compose','ps','-q',service).strip()).strip())
-                if not found: print('BFNLOG',role,'no service')
+            import sys, pathlib, time
+            sys.path.insert(0,str(pathlib.Path.home()/'.bfn-guard'))
+            import monitor as m
+            assert m.site(True) and m.api()
+            assert b'bfn-script-retries' in m.get('/stats')
+            time.sleep(2)
+            raw=m.guard.docker
+            def checked(*args):
+                result=raw(*args)
+                if 'tail' in args or 'logs' in args:
+                    rows=[line for line in result.splitlines() if m.ROW.match(line) and ' rt=' in line and ' upstream=' in line]
+                    assert rows
+                    print('BFNTIMING',len(rows),rows[-1][:135])
+                return result
+            m.guard.docker=checked
+            counts=m.log_counts()
+            print('BFNCOUNTS',dict(counts))
+            assert counts['200']>0
+            print('BFNSTATE',m.guard.read('availability'))
+            try:
+                m.guard.notify('🧪 BFN · Тест уведомлений мониторинга после обновления. Действий не требуется.')
+            except Exception:
+                raise SystemExit('Telegram check failed') from None
             PY
-            for endpoint in /training /stats /api/coaches/ /_expo/static/js/web/__common-e7d464978c1ef5163083c51c8de3542b.js; do
-              for n in 1 2 3; do
-                curl --resolve www.blackfoxnutrition.ru:443:127.0.0.1 --compressed --max-time 10 -s -o /dev/null -w "BFNLOCAL $endpoint %{http_code} %{time_starttransfer} %{time_total} %{size_download}\n" "https://www.blackfoxnutrition.ru$endpoint" || true
-              done
-            done
-
-      - name: External HTTPS from runner
-        shell: bash
-        run: |
-          for endpoint in /training /stats /api/coaches/ /_expo/static/js/web/__common-e7d464978c1ef5163083c51c8de3542b.js; do
-            for n in 1 2 3; do
-              curl --compressed --max-time 14 -s -o /dev/null -w "BFNREMOTE $endpoint %{http_code} %{time_starttransfer} %{time_total} %{size_download}\n" "https://www.blackfoxnutrition.ru$endpoint" || true
-            done
-          done
