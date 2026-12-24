@@ -30,8 +30,29 @@ jobs:
                         cid=run('sudo','docker','compose','ps','-q',service).strip()
                         if not cid or 'nginx' not in run('sudo','docker','inspect','-f','{{.Config.Image}}',cid):continue
                     found=True
+                    cid=run('sudo','docker','compose','ps','-q',service).strip()
+                    print('BFNLOG',role,'log driver',run('sudo','docker','inspect','-f','{{.HostConfig.LogConfig.Type}}',cid).strip())
+                    if role=='nginx':
+                        config=run('sudo','docker','exec',cid,'nginx','-T')
+                        for tag in ['access_log','error_log']:
+                            entries=re.findall(r'^\s*'+tag+r'\s+([^ ;]+)',config,re.M)
+                            print('BFNLOG',tag,'targets',[t if t in ['off','stderr','/dev/stdout','/dev/stderr','/var/log/nginx/access.log','/var/log/nginx/error.log'] else 'custom' for t in entries])
+                            paths=set(entries+['/var/log/nginx/'+tag.split('_')[0]+'.log'])
+                            for f in paths:
+                                if not re.fullmatch(r'/var/log/nginx/[a-zA-Z0-9._-]+',f):continue
+                                if sp.call(['sudo','docker','exec',cid,'test','-f',f],stdout=sp.DEVNULL,stderr=sp.DEVNULL):continue
+                                data=run('sudo','docker','exec',cid,'tail','-n','15000',f).splitlines()
+                                codes=collections.Counter()
+                                for line in data:
+                                    status=re.search(r'HTTP/[^"]+" (\d{3}) ',line)
+                                    if status: codes[status[1]]+=1
+                                    for key in ['upstream timed out','connect() failed','client prematurely closed','worker_connections','[crit]','[error]']:
+                                        if key in line.lower():codes[key]+=1
+                                print('BFNLOG',tag,'file',len(data),dict(codes))
+                    else:
+                        print('BFNLOG backend explicit access log', '--access-log' in run('sudo','docker','exec',cid,'cat','/proc/1/cmdline'))
                     c=collections.Counter()
-                    p=sp.Popen(['sudo','docker','compose','logs','--no-color','--no-log-prefix','--since','3h','--tail','60000',service],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,errors='replace')
+                    p=sp.Popen(['sudo','docker','logs','--since','3h','--tail','60000',cid],stdout=sp.PIPE,stderr=sp.STDOUT,text=True,errors='replace')
                     for line in p.stdout:
                         c['lines']+=1
                         if '__common-e7d464978c1ef5163083c51c8de3542b.js' in line:
