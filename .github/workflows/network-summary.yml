@@ -20,7 +20,7 @@ jobs:
             python3 - <<'PY'
             import re, subprocess as sp,collections
             def run(*a):
-                return sp.check_output(a,text=True,stderr=sp.DEVNULL)
+                return sp.check_output(a,text=True,errors='replace',stderr=sp.DEVNULL)
             services=run('sudo','docker','compose','ps','--services').split()
             for role in ['nginx','backend']:
                 found=False
@@ -43,12 +43,31 @@ jobs:
                                 if sp.call(['sudo','docker','exec',cid,'test','-f',f],stdout=sp.DEVNULL,stderr=sp.DEVNULL):continue
                                 data=run('sudo','docker','exec',cid,'tail','-n','15000',f).splitlines()
                                 codes=collections.Counter()
-                                for line in data:
+                                from datetime import datetime,timezone
+                            times=collections.Counter()
+                            now=datetime.now(timezone.utc)
+                            for line in data:
+                                dt=re.search(r'\[(\d{2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{4})\]',line)
+                                if dt: stamp=datetime.strptime(dt[1],'%d/%b/%Y:%H:%M:%S %z').astimezone(timezone.utc)
+                                elif re.match(r'^\d{4}/\d{2}/\d{2} ',line):stamp=datetime.strptime(line[:19],'%Y/%m/%d %H:%M:%S').replace(tzinfo=timezone.utc)
+                                else:continue
+                                gap=(now-stamp).total_seconds()
+                                m=re.search(r'HTTP/[^"]+" (\d{3}) (\d+)',line)
+                                kind='bundle' if '__common-e7d464978c1ef5163083c51c8de3542b.js' in line else 'page' if re.search(r'GET /(training|stats)[ ?]',line) else 'api' if ' /api/' in line else 'other'
+                                if m and m[1] in ['502','503','504']:times[stamp.strftime('%m%d-%H')+'-'+kind+'-'+m[1]]+=1
+                                if gap>10800:continue
+                                if m:
+                                    codes[kind]+=1
+                                    if m[1] in ['499','408','502','503','504','500']:codes[kind+'_'+m[1]]+=1
+                                    if kind=='bundle' and m[1]=='200':codes['short' if int(m[2])<879940 else 'full']+=1
+                                for item in ['upstream prematurely','no live upstreams','reset by peer','timed out','too many open files','limiting requests','refused']:
+                                    if item in line.lower():codes[item]+=1
                                     status=re.search(r'HTTP/[^"]+" (\d{3}) ',line)
                                     if status: codes[status[1]]+=1
                                     for key in ['upstream timed out','connect() failed','client prematurely closed','worker_connections','[crit]','[error]']:
                                         if key in line.lower():codes[key]+=1
-                                print('BFNLOG',tag,'file',len(data),dict(codes))
+                                print('BFNLOG',tag,'last3h',len(data),dict(codes))
+                            print('BFNLOG buckets',times.most_common(12))
                     else:
                         print('BFNLOG backend explicit access log', '--access-log' in run('sudo','docker','exec',cid,'cat','/proc/1/cmdline'))
                     c=collections.Counter()
