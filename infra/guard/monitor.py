@@ -26,9 +26,12 @@ def recent(lines, now):
 
 def get(path):
     started = time.monotonic()
-    body = subprocess.check_output([
+    return checked_response(started, subprocess.check_output([
         'curl', '-fsS', '--max-time', '9', '--compressed', BASE + path,
-    ], timeout=11, stderr=subprocess.DEVNULL)
+    ], timeout=11, stderr=subprocess.DEVNULL))
+
+
+def checked_response(started, body):
     if time.monotonic() - started > 5:
         raise TimeoutError
     return body
