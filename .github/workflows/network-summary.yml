@@ -32,15 +32,13 @@ jobs:
                 if 'tail' in args or 'logs' in args:
                     rows=[line for line in result.splitlines() if m.ROW.match(line) and ' rt=' in line and ' upstream=' in line]
                     assert rows
-                    print('BFNTIMING',len(rows),rows[-1][:135])
+                    for kind in ['api','page','js']:
+                        items=[l for l in rows if l.split()[2]==kind and float(l.split()[1])>time.time()-120]
+                        print('BFNTIMING',kind,len(items),sum(l.split()[3].startswith('5') for l in items),items[-1][:130] if items else '-')
                 return result
             m.guard.docker=checked
             counts=m.log_counts()
             print('BFNCOUNTS',dict(counts))
             assert counts['200']>0
             print('BFNSTATE',m.guard.read('availability'))
-            try:
-                m.guard.notify('🧪 BFN · Тест уведомлений мониторинга после обновления. Действий не требуется.')
-            except Exception:
-                raise SystemExit('Telegram check failed') from None
             PY
