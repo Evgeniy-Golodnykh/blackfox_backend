@@ -55,11 +55,11 @@ jobs:
               done
             done
 
-    - name: External HTTPS from runner
-      shell: bash
-      run: |
-        for endpoint in /training /stats /api/coaches/ /_expo/static/js/web/__common-e7d464978c1ef5163083c51c8de3542b.js; do
-          for n in 1 2 3; do
-            curl --compressed --max-time 14 -s -o /dev/null -w "BFNREMOTE $endpoint %{http_code} %{time_starttransfer} %{time_total} %{size_download}\n" "https://www.blackfoxnutrition.ru$endpoint" || true
+      - name: External HTTPS from runner
+        shell: bash
+        run: |
+          for endpoint in /training /stats /api/coaches/ /_expo/static/js/web/__common-e7d464978c1ef5163083c51c8de3542b.js; do
+            for n in 1 2 3; do
+              curl --compressed --max-time 14 -s -o /dev/null -w "BFNREMOTE $endpoint %{http_code} %{time_starttransfer} %{time_total} %{size_download}\n" "https://www.blackfoxnutrition.ru$endpoint" || true
+            done
           done
-        done
