@@ -228,7 +228,7 @@ def training():
 
 def workout_lines(user, today):
     from programs.load import monday
-    from programs.models import ProgramEnrollment, TrainingPhase
+    from programs.models import OwnWorkout, ProgramEnrollment, TrainingPhase
     from programs.views import overview
 
     lines = []
@@ -251,6 +251,15 @@ def workout_lines(user, today):
             state = 'сделана' if day['done'] else 'ещё не сделана'
             lines.append(f'Программа «{data["title"]}»: сегодня день '
                          f'{day["day"]} «{day["title"]}», {state}.')
+    # Only structured facts. Personal notes stay out of the general chat.
+    own = OwnWorkout.objects.filter(
+        user=user, done_on__range=(today - timedelta(days=6), today),
+        done=True).order_by('done_on', 'pk')
+    for session in own:
+        lines.append(f'Своя тренировка {session.done_on}: '
+                     f'{session.get_kind_display()}, выполнено, '
+                     f'минут: {session.minutes or "нет данных"}, '
+                     f'RPE: {session.effort or "нет данных"}.')
     return lines
 
 

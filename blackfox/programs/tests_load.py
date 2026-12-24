@@ -38,6 +38,30 @@ class LoadTests(APITestCase):
             user=self.anna, day=self.days[day], effort=effort,
             done_on=START + timedelta(days=day - 1))
 
+    def test_plan_then_edit_one_session(self):
+        def total(scope):
+            weeks = self.client.get(
+                URL + '?scope=' + scope + '&progress=1').json()['weeks']
+            return sum(w['fact'] or 0 for w in weeks)
+
+        base = '/api/training/own/'
+        with at(1), mock.patch('programs.own.local_today', return_value=START):
+            entry = self.client.post(base, dict(
+                kind='run', done_on=str(START), done=False,
+                note='8 x 200 м', minutes=45), format='json')
+            self.assertEqual(entry.status_code, 201, entry.data)
+            self.assertEqual(total('all'), 0)
+            path = base + str(entry.data['id']) + '/'
+            for effort in (7, 5):
+                self.client.patch(path, dict(
+                    done=True, result='8 км за 45:10', effort=effort),
+                    format='json')
+                self.assertEqual(total('all'), 45 * effort)
+                self.assertEqual(total('own'), 45 * effort)
+            self.assertEqual(len(self.client.get(base).data), 1)
+            self.client.delete(path)
+            self.assertEqual(total('all'), 0)
+
     def test_only_own(self):
         self.log(1, 7)
         OwnWorkout.objects.create(user=self.anna, done_on=START,

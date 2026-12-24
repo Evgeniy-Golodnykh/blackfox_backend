@@ -20,6 +20,28 @@ class PreviewTests(APITestCase):
         self.client.force_authenticate(make('foxrunner'))
 
     @patch('programs.fox_result.coach.complete')
+    def test_review(self, complete):
+        complete.return_value = json.dumps({'analysis': 'Разбор'})
+        data = dict(mode='review', plan='8 x 200 м', kind='Бег',
+                    done=False, minutes=None, effort=None, sets='',
+                    result='', note='private')
+        for done in (False, True):
+            if done:
+                data.update(done=True, result='8 км за 45:10', effort=7)
+            response = self.client.post(URL, data, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(response.data, {'analysis': 'Разбор'})
+            sent = json.loads(complete.call_args.args[3][0]['content'])
+            self.assertEqual(sent['done'], done)
+            self.assertEqual(sent['result'], data['result'])
+            self.assertEqual(sent['plan'], data['plan'])
+            self.assertNotIn('note', sent)
+        self.assertFalse(OwnWorkout.objects.exists())
+        data['done'] = False
+        self.assertEqual(self.client.post(
+            URL, data, format='json').status_code, 400)
+
+    @patch('programs.fox_result.coach.complete')
     def test_preview_only(self, complete):
         complete.return_value = json.dumps(dict(blocks=[
             RUN, dict(kind='other', text='5×500 м гребли'),

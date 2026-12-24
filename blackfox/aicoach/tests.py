@@ -376,6 +376,18 @@ class TrainingTests(APITestCase):
             context.build(self.maria, coach.today_of(self.maria))
             lines.assert_not_called()
 
+    def test_own_workout_facts(self):
+        from programs.models import OwnWorkout
+        today = coach.today_of(self.maria)
+        for done in (True, False):
+            OwnWorkout.objects.create(
+                user=self.maria, done_on=today, done=done,
+                minutes=45, effort=7, note='private')
+        lines = context.workout_lines(self.maria, today)
+        self.assertEqual(len(lines), 1)
+        self.assertIn('RPE: 7', lines[0])
+        self.assertNotIn('private', lines[0])
+
     @override_settings(AI_TRAINING=True)
     def test_workouts_when_on(self):
         brief = context.build(self.maria, coach.today_of(self.maria))
