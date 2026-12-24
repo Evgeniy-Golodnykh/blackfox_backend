@@ -13,12 +13,12 @@ from checkins.views import can_read, not_your_client_message
 
 User = get_user_model()
 
-HISTORY_DAYS = 120
+HISTORY_DAYS = 52 * 7
 
 
 class ActivityView(APIView):
     """GET /api/activity/?user=<username> — calories burned per day (last
-    120 days, newest first), freshly pulled from FatSecret if stale.
+    52 weeks, newest first), freshly pulled from FatSecret if stale.
 
     {"fatsecret": true, "days": [{"date": "2026-11-22",
      "calories_burned": 2335}, …]}"""

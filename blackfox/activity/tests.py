@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -113,6 +113,14 @@ class EndpointTests(APITestCase):
         )
         ActivityDay.objects.create(user=self.client_user,
                                    date=date.today(), calories_burned=2335)
+
+    def test_history_includes_26_weeks(self, sync):
+        self.client.force_authenticate(self.client_user)
+        day = date.today() - timedelta(weeks=26)
+        ActivityDay.objects.create(user=self.client_user, date=day,
+                                   calories_burned=2222)
+        self.assertIn({'date': str(day), 'calories_burned': 2222},
+                      self.client.get(URL).json()['days'])
 
     def test_own_days(self, sync):
         self.client.force_authenticate(self.client_user)

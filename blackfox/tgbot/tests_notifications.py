@@ -403,6 +403,29 @@ class CardDataTests(TestCase):
         self.user.first_name = 'Анна'
         self.user.save()
 
+    def test_day_balance_uses_pairs_and_rolling_weight(self):
+        first = TODAY - timedelta(days=6)
+        eat(self.user, first, calories=2000, weight=82)
+        eat(self.user, TODAY, calories=1500, weight=81)
+        ActivityDay.objects.create(user=self.user, date=first,
+                                   calories_burned=2770)
+        ActivityDay.objects.create(user=self.user, date=TODAY,
+                                   calories_burned=2270)
+        points = cards.day_card(self.user, TODAY, with_meals=False)['balance']
+        self.assertEqual(len(points), 7)
+        self.assertEqual(points[0]['estimate'], -0.1)
+        self.assertIsNone(points[1]['estimate'])
+        self.assertEqual(points[-1]['estimate'], -0.2)
+        self.assertEqual(points[-1]['scale'], -0.5)
+
+    def test_day_without_targets_or_optional_values(self):
+        FoodDiary.objects.create(user=self.user, date=TODAY,
+                                 calories_actual=1550, weight_actual=71)
+        data = cards.day_card(self.user, TODAY, with_meals=False)
+        self.assertTrue(digest.daily_report(self.user, TODAY))
+        self.assertTrue(all(p['estimate'] is None and p['scale'] is None
+                            for p in data['balance']))
+
     def test_day_card(self):
         for back in (1, 2, 4):
             eat(self.user, TODAY - timedelta(days=back), weight=82.0)

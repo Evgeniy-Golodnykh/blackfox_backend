@@ -141,6 +141,38 @@
   .win .w { font-size: 14px; font-weight: 600; line-height: 1.3; color: #E6E8EA; }
   .win .d { margin-top: 7px; font-size: 12px; font-weight: 500; line-height: 1.4; color: #A9ADB1; }
   .title-xl { font-family: 'Tektur', sans-serif; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; text-align: center; margin-top: 2px; }
+  #card.daily {
+    --muted:#acbbcc; --dim:#94a5b9; --text:#f4f7fc;
+    background:radial-gradient(ellipse 86% 25% at 12% 0%,#274563,transparent),linear-gradient(#162331,#0e141c);
+    color:var(--text);
+  }
+  .daily > * { flex-shrink:0 }
+  .daily .card { background:linear-gradient(130deg,#252d37,#191e25); border:0 }
+  #card.daily { justify-content:space-between }
+  .daily .spacer { display:none }
+  .daily .energy {
+    background:radial-gradient(ellipse 65% 155% at 96% 0%,#305476,transparent),
+               linear-gradient(115deg,#1d2c40,#233b51);
+    box-shadow:inset 0 0 0 1px #99cfff20;
+  }
+  .daily .energy .name { color:#c0d6eb }
+  /* Let shorter reports use some of the spare height inside each section. */
+  .daily > .card, .daily .dayplots > .card { padding-block:calc(14px + var(--extra,0px)) }
+  .daily .rings { padding-block:calc(3px + var(--extra,0px)) }
+  .daily .r .lbl::after { content:none }
+  .daily .insight .d { overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden }
+  .dayhead { display:flex; align-items:center; gap:14px; padding:0 8px 10px }
+  .dayhead .logo { width:47px; height:42px }
+  .dayhead .brand { color:#aacff4; font-size:10px; letter-spacing:.25em }
+  .dayhead b { display:block; font:600 25px Tektur }
+  .dayhead aside { margin-left:auto; text-align:right; font:500 16px Tektur; max-width:52% }
+  .dayhead small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin-top:4px; font:500 13px Montserrat; color:var(--muted) }
+  .dayplots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+  .dayplots .card { padding:14px 15px }
+  .dayplots .reading { margin:6px 0 3px; font-size:17px; font-weight:600 }
+  .dayplots small,.dayplots .key,.dayplots .missing { color:var(--muted); font:500 11px Montserrat }
+  .dayplots svg { display:block; width:100%; margin-top:7px }
+  .dayplots .missing { margin-top:22px; line-height:1.5 }
 </style>
 </head>
 <body>
@@ -309,7 +341,7 @@
       return { title: 'Недобор калорий', color: C.silver,
         text: `На ${fmt(-diff)} ккал меньше нормы. Сильный недобор тяжело держать долго — лучше ровно каждый день.` };
     }
-    if (t.protein && r.protein < t.protein * 0.9) {
+    if (t.protein && r.protein != null && r.protein < t.protein * 0.9) {
       const g = Math.round(t.protein - r.protein);
       const chicken = Math.max(50, Math.round(g / 0.23 / 10) * 10);
       return { title: 'Калории в норме, белка мало', color: C.orange,
@@ -353,6 +385,67 @@
       <div class="sentence">Нет взвешиваний за последние недели. Взвешивайтесь 2–3 раза в неделю утром натощак — в отчёте появится средний вес и его тренд.</div></div>`;
   }
 
+  // Both panels use the same seven calendar dates, including missing days.
+  function dayCharts(r) {
+    const days = r.last7 || [];
+    if (!days.length) return '';
+    const blue = '#9DCFFF', green = '#86DFB5';
+    const x = i => 16 + 30 * i;
+    const text = (i, y, value, color = '#B9C8DA') =>
+      `<text x="${x(i)}" y="${y}" font-size="10" fill="${color}" text-anchor="middle">${value}</text>`;
+    const grid = [18, 49, 80].map(y =>
+      `<path d="M0 ${y}h212" stroke="#394653"/>`).join('');
+    const axis = step => days.map((day,i) => i % step ? '' :
+      text(i, 98, d(day.date).getUTCDate(), i === 6 ? C.white : C.silver)).join('');
+    const plot = body => `<svg viewBox="0 0 212 102">${grid}${body}</svg>`;
+    const target = r.target?.calories || 0;
+    const max = Math.max(1, target, ...days.map(day => day.calories || 0));
+    const height = value => 80 - 59 * value / max;
+    const bars = days.map(({calories:v},i) => {
+      if (!v) return '';
+      const y = height(v);
+      const label = i === 0 || i === 6 ? text(i, Math.min(y,height(target))-7,fmt(v),C.white) : '';
+      return `<rect x="${x(i)-9}" y="${y}" width="18" height="${80-y}" rx="3" fill="${i===6?blue:'#6084ac'}"/>` + label;
+    }).join('');
+    const plan = target ? `<path d="M0 ${height(target)}h212" stroke="#E1EEFF" stroke-width="1.6" stroke-dasharray="5 4"/>` : '';
+    const points = r.balance || [];
+    const values = key => points.map(p => p[key]);
+    const scale = values('scale'), estimate = values('estimate');
+    const all = [...scale, ...estimate].filter(Number.isFinite);
+    const low = Math.min(0,...all), high = Math.max(0,...all);
+    const y = v => 44 - (v-(low+high)/2)*40 / Math.max(.05,high-low);
+    const signed = v => v == null ? '—' : Number(v.toFixed(2)).toLocaleString('ru-RU',{signDisplay:'exceptZero'});
+    const last = series => series.filter(Number.isFinite).pop();
+    function curve(series, color, dashed) {
+      let path = '', markers = '';
+      series.forEach((v,i) => {
+        if (v == null) return;
+        const prev = series[i-1];
+        path += prev == null ? `M${x(i)} ${y(v)}` :
+          ` C${x(i)-18} ${y(prev)} ${x(i)-12} ${y(v)} ${x(i)} ${y(v)}`;
+        if (i%3 && prev != null && series[i+1]!=null) return;
+        markers += `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="#172331" stroke="${color}" stroke-width="2"/>`;
+        const other = (dashed ? scale : estimate)[i];
+        if (i%3 || (dashed && other != null && signed(other)===signed(v))) return;
+        const above = other == null ? y(v)>49 : v>other;
+        markers += text(i,y(v)+(above?-9:16),signed(v),color);
+      });
+      return `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.3" stroke-linecap="round" ${dashed?'stroke-dasharray="5 4"':''}/>` + markers;
+    }
+    const paired = estimate.filter(Number.isFinite).length;
+    const calories = `<div class="card"><div class="title caps">Калории · 7 дней</div>
+      <div class="reading num">${fmt(r.avg7?.calories ?? r.calories)} <small>ккал/день</small></div>
+      <div class="key">${target ? '┄ План '+fmt(target)+' ккал' : 'Без плана'}</div>
+      ${plot(bars+plan+axis(2))}</div>`;
+    const chart = all.length ? plot(curve(estimate,green,true)+curve(scale,blue,false)+axis(3)) :
+      '<div class="missing">Пока нет данных о весе и расходе</div>';
+    return `<div class="dayplots">${calories}
+      <div class="card"><div class="title caps">Баланс · 7 дней</div>
+      <div class="reading num" style="color:${green}">${paired?signed(last(estimate))+' кг':'—'} <small>по расчёту${paired && paired<7?' · '+paired+'/7':''}</small></div>
+      <div class="key" style="color:${blue}">${last(scale)==null?'Нет замеров для сравнения':signed(last(scale))+' кг на весах · ср. 7 дн.'}</div>
+      ${chart}</div></div>`;
+  }
+
   function renderDay(r) {
     const t = r.target || {};
     const calP = pct(r.calories, t.calories), protP = pct(r.protein, t.protein);
@@ -372,13 +465,14 @@
     const meals = (r.meals || []).filter((m) => m.calories > 0);
     const mealsTotal = meals.reduce((a, m) => a + m.calories, 0) || 1;
     const foods = (r.topFoods || []).filter((f) => f.calories > 0);
-    const hasWeight = r.weight && r.weight.points && r.weight.points.filter((p) => p.weight != null).length >= 2;
-
-    return `${header(pillDate(r.date), r.name)}
+    return `<div class="dayhead"><div class="logo">${LOGO}</div>
+      <div><div class="brand">BLACK FOX</div><b>Итоги дня</b></div>
+      <aside>${d(r.date).toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'})}
+        <small>${esc(r.name || '')}</small></aside></div>
       <div class="rings">
         ${ring(calP / 100, calColor, calP == null ? fmt(r.calories) : `${calP}<small>%</small>`, t.calories ? `${fmt(r.calories)} / ${fmt(t.calories)}` : 'ккал', 'Калории')}
-        ${ring(protP / 100, C.white, protP == null ? fmt(r.protein) : `${protP}<small>%</small>`, t.protein ? `${fmt(r.protein)} / ${fmt(t.protein)} г` : 'г белка', 'Белок')}
-        ${ring(nextGoal ? streak / nextGoal : 0, C.white, fmt(streak), `${plural(streak, 'день', 'дня', 'дней')} подряд`, 'Серия')}
+        ${ring(protP / 100, '#9ACFFF', protP == null ? fmt(r.protein) : `${protP}<small>%</small>`, t.protein ? `${fmt(r.protein)} / ${fmt(t.protein)} г` : 'г белка', 'Белок')}
+        ${ring(nextGoal ? streak / nextGoal : 0, '#86DFB5', fmt(streak), `${plural(streak, 'день', 'дня', 'дней')} подряд`, 'Серия')}
       </div>
       ${r.burned ? `<div class="card energy" data-prio="8">
         <div><div class="name caps">Съедено</div><b class="num">${fmt(r.calories)}<span>ккал</span></b></div>
@@ -387,13 +481,13 @@
       </div>` : ''}
       ${ins ? `<div class="card insight"><div class="bar" style="background:${ins.color}"></div>
         <div><div class="t">${esc(ins.title)}</div><div class="d">${esc(ins.text)}</div></div></div>` : ''}
-      <div class="card">
+      ${rows.length ? `<div class="card">
         <div class="titlerow"><div class="title caps">Питание</div>${t.calories ? `<div class="legend"><span><i style="background:${C.orange}"></i>мимо</span><span><i style="background:${C.grey}"></i>близко</span><span><i style="background:${C.green}"></i>в цели</span></div>` : ''}</div>
         <div class="cells">
           ${rows.map(([name, v, tg, kind]) => `<div class="cell"><div class="name caps">${name}</div>
             <div class="v num"><b>${fmt(v)}</b><span>${tg ? ` / ${fmt(tg)}` : ' г'}</span></div>${seg(grade(v, tg, kind))}</div>`).join('')}
         </div>
-      </div>
+      </div>` : ''}
       ${meals.length ? `<div class="card meals" data-prio="7">
         <div class="titlerow"><div class="title caps">Приёмы пищи</div><div class="side num">${fmt(r.calories)} ккал</div></div>
         <div class="stack">${meals.map((m, i) => `<div style="flex:${m.calories};background:${MEAL_COLORS[i % MEAL_COLORS.length]}"></div>`).join('')}</div>
@@ -406,12 +500,7 @@
       </div>` : ''}
       ${activityCard(r.workouts, r.supplements, 'Тренировка и БАД')}
       ${checkinCard(r.checkin, 'Самочувствие утром')}
-      ${r.last7 && r.last7.length ? `<div class="card chart" data-prio="6">
-        <div class="titlerow"><div class="title caps">Калории · 7 дней</div>${t.calories ? `<div class="side num"><span style="color:${C.norm}">- - -</span> норма ${fmt(t.calories)}</div>` : ''}</div>
-        ${r.avg7 ? `<div class="sub num">В среднем ${fmt(r.avg7.calories)} ккал · белок ${fmt(r.avg7.protein)} г в день</div>` : ''}
-        ${dayBars(r.last7, t.calories, r.date, { height: 96 + (r.__extra || 0) })}
-      </div>` : ''}
-      ${hasWeight ? weightCard(r.weight, { height: 86, compact: true }).replace('class="card chart"', 'class="card chart" data-prio="5"') : weightHint()}
+      ${dayCharts(r)}
       <div class="spacer"></div>${foot}`;
   }
 
@@ -529,6 +618,8 @@
 
   window.renderCard = function (data) {
     const el = document.getElementById('card');
+    el.style.removeProperty('--extra');
+    el.classList.toggle('daily', data.kind !== 'week');
     const draw = (extra) => {
       const r = { ...data, __extra: extra };
       el.innerHTML = r.kind === 'week' ? renderWeek(r) : renderDay(r);
@@ -536,9 +627,19 @@
     draw(0);
     return document.fonts.ready.then(() => {
       fit(el);
+      if (data.kind === 'day') {
+        const blocks = [...el.children].filter(node => node.offsetHeight);
+        const padded = blocks.filter(node => node.matches('.card,.rings,.dayplots'));
+        const css = getComputedStyle(el);
+        const free = el.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom)
+          - (blocks.length - 1) * parseFloat(css.rowGap)
+          - blocks.reduce((sum, node) => sum + node.getBoundingClientRect().height, 0);
+        el.style.setProperty('--extra', Math.max(0, Math.floor(free / (2 * padded.length + blocks.length))) + 'px');
+        return;
+      }
       // Осталось пустое место внизу — отдаём его графику калорий.
       const spare = el.querySelector('.spacer')?.offsetHeight || 0;
-      if (spare > 24) {
+      if (data.kind === 'week' && spare > 24) {
         draw(Math.min(spare - 12, 220));
         fit(el);
       }

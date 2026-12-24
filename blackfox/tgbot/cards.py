@@ -6,6 +6,7 @@ The contract is in the app repo, docs/telegram-bot-reports.md («Картинк�
 
 from datetime import timedelta
 
+from activity.models import ActivityDay
 from tgbot.digest import (
     burned_on, day_comment, diary_by_date, has_food, kg, plural,
     weights_by_date,
@@ -142,12 +143,45 @@ def supplements_between(user, since, until):
 
 
 def macro_average(entries, field):
-    values = [getattr(e, f'{field}_actual') for e in entries]
+    values = [getattr(e, f'{field}_actual') for e in entries
+              if getattr(e, f'{field}_actual') is not None]
     return round(sum(values) / len(values)) if values else None
 
 
 def first_name(user):
     return (user.first_name or '').strip() or None
+
+
+def balance_series(user, date, diary):
+    """Match energyVsScale: paired days and a rolling seven-day weight."""
+    start = date - timedelta(days=6)
+    weights = weights_by_date(user, start - timedelta(days=6), date)
+    burned = dict(ActivityDay.objects.filter(
+        user=user, date__range=(start, date), calories_burned__gt=0,
+    ).values_list('date', 'calories_burned'))
+    points = []
+    baseline = None
+    kcal = 0
+    for i in range(7):
+        day = start + timedelta(days=i)
+        entry = diary.get(day)
+        paired = day in burned and has_food(entry)
+        if paired:
+            kcal += entry.calories_actual - burned[day]
+        values = [float(w) for d, w in weights.items()
+                  if 0 <= (day - d).days < 7 and w and w > 0]
+        mean = sum(values) / len(values) if values else None
+        if baseline is None:
+            baseline = mean
+        points.append({
+            'date': day.isoformat(),
+            'estimate': round(kcal / 7700, 5) if paired else None,
+            'scale': round(mean - baseline, 5) if mean is not None else None,
+        })
+    if sum(bool(w and w > 0) for w in weights.values()) < 2:
+        for point in points:
+            point['scale'] = None
+    return points, burned.get(date)
 
 
 def day_card(user, date, with_meals=True):
@@ -170,11 +204,11 @@ def day_card(user, date, with_meals=True):
         'date': date.isoformat(),
         'name': first_name(user),
         'calories': entry.calories_actual,
-        'protein': round(entry.protein_actual),
-        'fat': round(entry.fat_actual),
-        'carbs': round(entry.carbohydrate_actual),
-        'fiber': round(entry.fiber_actual),
-        'sugar': round(entry.sugar_actual),
+        'protein': macro_average([entry], 'protein'),
+        'fat': macro_average([entry], 'fat'),
+        'carbs': macro_average([entry], 'carbohydrate'),
+        'fiber': macro_average([entry], 'fiber'),
+        'sugar': macro_average([entry], 'sugar'),
         'target': target,
         'streak': logging_streak(user, date),
         'meals': [],
@@ -203,7 +237,7 @@ def day_card(user, date, with_meals=True):
     supplements = supplements_between(user, date, date)
     if supplements:
         data['supplements'] = supplements
-    burned = burned_on(user, date)
+    data['balance'], burned = balance_series(user, date, week)
     if burned:
         data['burned'] = burned
     weight = weight_block(user, date)

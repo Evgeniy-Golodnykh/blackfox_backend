@@ -57,7 +57,7 @@ def day_month(date):
 
 
 def has_food(entry):
-    return entry is not None and entry.calories_actual > 0
+    return entry is not None and (entry.calories_actual or 0) > 0
 
 
 def in_norm(entry):
@@ -142,6 +142,19 @@ def with_comment(user, date, lines, caption):
     return caption + ' · 💬 комментарий тренера'
 
 
+def nutrient_lines(entry):
+    for label, actual, goal in (
+        ('Белки', entry.protein_actual, entry.protein_target),
+        ('Жиры', entry.fat_actual, entry.fat_target),
+        ('Углеводы', entry.carbohydrate_actual, entry.carbohydrate_target),
+        ('Клетчатка', entry.fiber_actual, entry.fiber_target),
+    ):
+        if actual is None:
+            continue
+        yield (f'{label} {num(actual)} / {num(goal)} г' if goal
+               else f'{label} {num(actual)} г')
+
+
 def daily_report(user, date):
     """The day's numbers against the plan, or None if nothing was logged."""
 
@@ -158,14 +171,7 @@ def daily_report(user, date):
         lines.append(f'{num(calories)} / {num(target)} ккал · {percent}%')
     else:
         lines.append(f'{num(calories)} ккал')
-    for label, actual, goal in (
-        ('Белки', entry.protein_actual, entry.protein_target),
-        ('Жиры', entry.fat_actual, entry.fat_target),
-        ('Углеводы', entry.carbohydrate_actual, entry.carbohydrate_target),
-        ('Клетчатка', entry.fiber_actual, entry.fiber_target),
-    ):
-        lines.append(f'{label} {num(actual)} / {num(goal)} г' if goal
-                     else f'{label} {num(actual)} г')
+    lines.extend(nutrient_lines(entry))
 
     if target:
         lines.append('')
@@ -180,7 +186,8 @@ def daily_report(user, date):
         else:
             lines.append('✅ В пределах нормы')
             caption += '✅ в норме'
-        protein_left = (entry.protein_target or 0) - entry.protein_actual
+        protein_left = ((entry.protein_target or 0) - entry.protein_actual
+                        if entry.protein_actual is not None else 0)
         if entry.protein_target and protein_left > entry.protein_target * 0.1:
             lines.append(f'🥩 Белка не хватило {num(protein_left)} г')
         streak = norm_streak(user, date)
