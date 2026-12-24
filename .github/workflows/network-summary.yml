@@ -56,6 +56,11 @@ jobs:
                                     kind='bundle' if '__common-e7d464978c1ef5163083c51c8de3542b.js' in line else 'page' if re.search(r'GET /(training|stats)[ ?]',line) else 'api' if ' /api/' in line else 'other'
                                     if m and m[1] in ['502','503','504']:times[stamp.strftime('%m%d-%H')+'-'+kind+'-'+m[1]]+=1
                                     if gap>10800:continue
+                                    if m and m[1] in ['502','503','504','499']:
+                                        codes[stamp.strftime('%H:%M')+'-'+kind+'-'+m[1]]+=1
+                                    if m and kind=='bundle':
+                                        codes['bytes_'+m[1]+'_'+m[2]]+=1
+                                    if tag=='error_log':codes['recent_lines']+=1
                                     if m:
                                         codes[kind]+=1
                                         if m[1] in ['499','408','502','503','504','500']:codes[kind+'_'+m[1]]+=1
