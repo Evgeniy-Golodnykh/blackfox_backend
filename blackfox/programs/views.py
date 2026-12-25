@@ -411,8 +411,15 @@ class DiaryView(APIView):
     def get(self, request, slug):
         logs = (WorkoutLog.objects.select_related('day')
                 .filter(user=request.user, day__program__slug=slug))
+        from programs.import_whoop import reading
+        from programs.models import DeviceSession
+        devices = DeviceSession.objects.filter(
+            user=request.user, source='whoop', log__in=logs).select_related(
+                'user')
+        by_log = {s.log_id: reading(s) for s in devices}
         return Response([{
             'day': log.day.day,
+            'whoop': by_log.get(log.pk),
             'title': log.day.title,
             **log_data(log),
         } for log in logs])

@@ -89,3 +89,23 @@ class ProgressPhoto(models.Model):
 
     def __str__(self):
         return f'{self.user} · {self.month:%m.%Y} · {self.get_pose_display()}'
+
+
+class WhoopNight(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    sleep_id = models.CharField(max_length=128)
+    details = models.JSONField(default=dict, blank=True)
+    wake = models.DateTimeField()
+    minutes = models.PositiveSmallIntegerField(null=True)
+    recovery = models.FloatField(null=True)
+    hrv = models.FloatField(null=True)
+    resting = models.FloatField(null=True)
+    synced = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('user', 'sleep_id'),
+                                    name='unique_whoop_sleep'),
+        ]
+        indexes = [models.Index(fields=['user', 'wake'])]

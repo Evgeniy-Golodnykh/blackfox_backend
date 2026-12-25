@@ -2,6 +2,10 @@
 
 from django.urls import include, path
 
+from checkins.whoop_nights import NightsView
+from programs.import_whoop import ImportView
+from programs.whoop import callback
+from programs.connections import Connections
 from users.admin_api import AdminUserView
 from users.analytics import AnalyticsView
 from users.milestones import EventView, FactsView
@@ -42,6 +46,10 @@ router.register(
 )
 
 urlpatterns = [
+    path('integrations/whoop/nights/', NightsView.as_view()),
+    path('integrations/whoop/workouts/', ImportView.as_view()),
+    path('integrations/whoop/callback/', callback),
+    path("users/me/devices/", Connections.as_view()),
     path('signup/',
          CustomUserViewSet.as_view({'post': 'create'}),
          name='signup'),

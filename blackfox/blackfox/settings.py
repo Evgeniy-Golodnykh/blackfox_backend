@@ -375,3 +375,6 @@ LOGGING = {
                            'level': 'ERROR', 'propagate': False},
     },
 }
+
+WHOOP_CLIENT_ID = os.getenv('WHOOP_CLIENT_ID', '').strip()
+WHOOP_CLIENT_SECRET = os.getenv('WHOOP_CLIENT_SECRET', '').strip()

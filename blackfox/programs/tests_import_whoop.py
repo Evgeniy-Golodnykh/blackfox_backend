@@ -1,0 +1,145 @@
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.test import override_settings
+from django.utils.timezone import now
+from rest_framework.test import APITestCase
+
+from coaching.models import CoachClient
+from course.progress import local_today
+from programs.models import (
+    DeviceSession, OwnWorkout, ProgramDay, ProgramEnrollment,
+    TrainingProgram, WhoopLink, WorkoutLog,
+)
+from programs.tests import make
+from programs.tests_personal import coach
+from programs.whoop import WhoopError, cipher
+
+URL = '/api/integrations/whoop/workouts/'
+
+
+@override_settings(WHOOP_CLIENT_ID='demo', WHOOP_CLIENT_SECRET='demo')
+class ImportTests(APITestCase):
+    def setUp(self):
+        self.user = make('runner')
+        self.client.force_authenticate(self.user)
+        WhoopLink.objects.create(
+            user=self.user, member=42, expires=now() + timedelta(days=1),
+            tokens=cipher().encrypt(b'["access","refresh"]').decode())
+        self.date = local_today(self.user) - timedelta(days=1)
+        start = now().replace(hour=9, minute=0) - timedelta(days=1)
+        self.row = dict(id='w', user_id=42, sport_name='running',
+                        start=start.isoformat(), score_state='SCORED',
+                        end=(start + timedelta(minutes=45)).isoformat(),
+                        score=dict(distance_meter=8100, strain=13,
+                                   zone_durations=dict(zone_one_milli=61500)))
+        mock = patch('programs.whoop.remote')
+        self.remote = mock.start()
+        self.addCleanup(mock.stop)
+        self.remote.return_value = dict(records=[self.row])
+
+    def plan(self, title='Бег'):
+        program = TrainingProgram.objects.get(slug='hyrox')
+        ProgramEnrollment.objects.create(
+            user=self.user, program=program, started_on=self.date,
+            paid_until=self.date + timedelta(days=60))
+        return ProgramDay.objects.create(
+            program=program, day=1, title=title, base='x', minutes=45)
+
+    def sync(self):
+        return self.client.post(URL, {'action': 'sync'}, format='json')
+
+    def test_exact(self):
+        day = self.plan()
+        self.sync()
+        data = self.sync().json()
+        self.assertEqual(len(data['entries']), 1)
+        self.assertEqual(WorkoutLog.objects.get().day, day)
+        self.assertFalse(OwnWorkout.objects.exists())
+        self.assertEqual(data['entries'][0]['metrics']['z1'], 61.5)
+        self.assertEqual(WorkoutLog.objects.get().actual_minutes, 45)
+
+    def test_manual(self):
+        own = OwnWorkout.objects.create(user=self.user, done=True,
+                                        done_on=self.date, effort=9)
+        row = self.sync().json()['pending'][0]
+        body = dict(id=row['id'], matches=row['matches'],
+                    kind='own', pk=own.pk)
+        self.assertEqual(self.client.post(URL, body, format='json')
+                         .status_code, 200)
+        self.assertEqual(self.client.post(URL, body, format='json')
+                         .status_code, 409)
+        self.assertEqual(OwnWorkout.objects.get().effort, 9)
+
+    def test_review(self):
+        day = self.plan('Интервалы')
+        row = self.sync().json()['pending'][0]
+        self.assertFalse(WorkoutLog.objects.exists())
+        body = dict(id=row['id'], matches=row['matches'],
+                    kind='plan', pk=day.pk)
+        self.client.post(URL, body, format='json')
+        self.assertEqual(WorkoutLog.objects.get().day, day)
+
+    def test_pages(self):
+        self.remote.side_effect = [
+            dict(records=[self.row], next_token='next'),
+            dict(records=[self.row, dict(self.row, score_state='PENDING',
+                                         id='unscored')])]
+        self.sync()
+        self.assertTrue(self.remote.call_args.args[1].startswith(
+            '/developer/v2/activity/workout?'))
+        self.assertIn('nextToken=next', self.remote.call_args.args[1])
+        self.assertEqual(OwnWorkout.objects.count(), 1)
+        self.assertEqual(DeviceSession.objects.count(), 1)
+
+    def test_failure(self):
+        self.remote.side_effect = [
+            dict(records=[self.row], next_token='next'),
+            WhoopError('unavailable')]
+        self.assertEqual(self.sync().status_code, 502)
+        self.assertFalse(DeviceSession.objects.exists())
+
+    def test_guard(self):
+        self.remote.return_value = dict(records=[dict(self.row, user_id=43)])
+        self.assertEqual(self.sync().status_code, 502)
+        self.assertFalse(DeviceSession.objects.exists())
+
+    def test_coach(self):
+        self.sync()
+        trainer = coach('trainer')
+        self.client.force_authenticate(trainer)
+        url = URL + '?user=runner'
+        self.assertEqual(self.client.get(url).status_code, 403)
+        CoachClient.objects.create(coach=trainer, client=self.user)
+        self.assertEqual(len(self.client.get(url).json()['entries']), 1)
+        self.assertEqual(self.sync().status_code, 403)
+
+    def test_overlap(self):
+        self.remote.return_value = dict(records=[self.row,
+                                                 dict(self.row, id='w2')])
+        self.assertEqual(len(self.sync().json()['pending']), 2)
+        self.assertFalse(OwnWorkout.objects.exists())
+
+    def test_program_history(self):
+        day = self.plan()
+        log = WorkoutLog.objects.create(user=self.user, done_on=self.date,
+                                        day=day, note='keep', effort=8)
+        row = self.sync().json()['pending'][0]
+        self.client.post(URL, dict(id=row['id'], matches=row['matches'],
+                                   kind='log', pk=log.pk), format='json')
+        history = self.client.get('/api/programs/hyrox/diary/').json()
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]['note'], 'keep')
+        self.assertEqual(history[0]['effort'], 8)
+        self.assertEqual(history[0]['whoop']['metrics']['strain'], 13)
+
+    def test_changed_matches(self):
+        self.plan('Интервалы')
+        row = self.sync().json()['pending'][0]
+        OwnWorkout.objects.create(user=self.user, done=True,
+                                  done_on=self.date)
+        response = self.client.post(
+            URL, dict(id=row['id'], matches=row['matches'], kind='separate'),
+            format='json')
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(OwnWorkout.objects.count(), 1)

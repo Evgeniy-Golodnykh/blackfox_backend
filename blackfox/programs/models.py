@@ -712,3 +712,49 @@ class SharedAdvice(models.Model):
 
     class Meta:
         unique_together = ('user', 'slot')
+
+
+class DeviceSession(models.Model):
+    """Allowlisted workout summary, pending explicit diary reconciliation."""
+
+    class Source(models.TextChoices):
+        WHOOP = 'whoop', 'WHOOP'
+        GARMIN = 'garmin', 'Garmin'
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    source = models.CharField(max_length=8, choices=Source.choices)
+    external_id = models.CharField(max_length=128)
+    started = models.DateTimeField()
+    ended = models.DateTimeField()
+    kind = models.CharField(max_length=10, choices=OwnWorkout.Kind.choices)
+    metrics = models.JSONField(default=dict, blank=True)
+    own = models.ForeignKey(OwnWorkout, null=True, blank=True,
+                            on_delete=models.SET_NULL)
+    log = models.ForeignKey(WorkoutLog, null=True, blank=True,
+                            on_delete=models.SET_NULL)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'source', 'external_id'],
+                                    name='device_session_identity'),
+            models.CheckConstraint(
+                check=models.Q(ended__gt=models.F('started')),
+                name='device_session_order'),
+            models.CheckConstraint(
+                check=models.Q(own__isnull=True) | models.Q(log__isnull=True),
+                name='device_session_one_target'),
+        ]
+        indexes = [models.Index(fields=['user', 'started'])]
+
+
+class WhoopLink(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL,
+                                on_delete=models.CASCADE)
+    member = models.BigIntegerField(unique=True, null=True)
+    tokens = models.TextField(blank=True, editable=False)
+    expires = models.DateTimeField(null=True)
+    nonce = models.CharField(max_length=64, null=True, unique=True)
+    deadline = models.DateTimeField(null=True)
+    outcome = models.CharField(max_length=24, blank=True)

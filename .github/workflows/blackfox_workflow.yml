@@ -88,9 +88,11 @@ jobs:
     - name: executing remote ssh commands to deploy
       uses: appleboy/ssh-action@master
       env:
+        WHOOP_CLIENT_ID: ${{ secrets.WHOOP_CLIENT_ID }}
+        WHOOP_CLIENT_SECRET: ${{ secrets.WHOOP_CLIENT_SECRET }}
         BFN_PLAN: ${{ needs.build_and_push_to_docker_hub.outputs.plan }}
       with:
-        envs: BFN_PLAN
+        envs: BFN_PLAN,WHOOP_CLIENT_ID,WHOOP_CLIENT_SECRET
         command_timeout: 30m
         host: ${{ secrets.HOST_IP }}
         username: ${{ secrets.HOST_USERNAME }}
@@ -124,6 +126,8 @@ jobs:
             echo AI_API_KEY=${{ secrets.AI_API_KEY }} >> .env
             echo OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }} >> .env
             echo AI_REASONING=${{ secrets.AI_REASONING }} >> .env
+            printf 'WHOOP_CLIENT_ID=%s\n' "$WHOOP_CLIENT_ID" >> .env
+            printf 'WHOOP_CLIENT_SECRET=%s\n' "$WHOOP_CLIENT_SECRET" >> .env
             echo AI_TRAINING=${{ secrets.AI_TRAINING }} >> .env
             echo AI_MODEL=${{ secrets.AI_MODEL }} >> .env
             echo AI_BASE_URL=${{ secrets.AI_BASE_URL }} >> .env
