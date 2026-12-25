@@ -73,6 +73,9 @@ def in_reach(enrollment, on, today):
     program = enrollment.program
     personal = personal_of(program)
     if personal is not None:
+        if (personal.auto_close and personal.access_until
+                and on > personal.access_until):
+            return False
         if personal.status == personal.Status.CLOSED:
             return False
         if personal.status == personal.Status.PAUSED:

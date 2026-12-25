@@ -120,16 +120,16 @@ def night_fields(score, row, wake, keys):
     return fields
 
 
-def report(user, owner):
+def night_days(user, start, end):
     zone = zone_of(user)
-    today = now().astimezone(zone).date()
+    bounds = (start - timedelta(days=1), end + timedelta(days=1))
     nights = WhoopNight.objects.filter(
-        user=user, wake__gte=now() - timedelta(days=182)).order_by('-wake')
+        user=user, wake__date__range=bounds).order_by('-wake')
     keys = providers.selected(providers.choices(user), 'nights')
     days = {}
     for n in nights:
         date = n.wake.astimezone(zone).date()
-        if date >= today - timedelta(days=179):
+        if start <= date <= end:
             details = {k: v for k, v in n.details.items()
                        if (k if k in EXTRA else 'sleep') in keys}
             values = {k: getattr(n, k) if k in keys else None
@@ -137,6 +137,13 @@ def report(user, owner):
             days.setdefault(date, dict(
                 date=date, details=details, **values,
                 minutes=n.minutes if 'sleep' in keys else None))
+    return days
+
+
+def report(user, owner):
+    zone = zone_of(user)
+    today = now().astimezone(zone).date()
+    days = night_days(user, today - timedelta(days=179), today)
     connected = owner and whoop.enabled() and WhoopLink.objects.filter(
         user=user, member__isnull=False).exists()
     return Response(dict(connected=connected, today=today,

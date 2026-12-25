@@ -422,6 +422,20 @@ class PersonalProgram(models.Model):
                   'неделю — вся текущая неделя (пн–вс).')
     status = models.CharField(max_length=6, choices=Status.choices,
                               default=Status.ACTIVE, verbose_name='статус')
+    access_until = models.DateField(null=True, blank=True)
+    reminder_days = models.PositiveSmallIntegerField(null=True, blank=True)
+    auto_close = models.BooleanField(default=True)
+    reminded_until = models.DateField(null=True, editable=False)
+
+    def expired(self, today):
+        return bool(self.auto_close and self.access_until
+                    and today > self.access_until)
+
+    def term(self):
+        return {'access_until': self.access_until,
+                'reminder_days': self.reminder_days,
+                'auto_close': self.auto_close}
+
     paused_on = models.DateField(
         null=True, blank=True, verbose_name='на паузе с',
         help_text='С этого дня новые тренировки не открываются.')

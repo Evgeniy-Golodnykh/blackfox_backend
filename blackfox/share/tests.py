@@ -43,6 +43,32 @@ class DataTests(TestCase):
     def setUp(self):
         self.anna = make_user()
 
+    def test_device_formats(self):
+        from datetime import datetime, timezone
+
+        from checkins.models import WhoopNight
+        from programs.models import WhoopLink
+
+        WhoopLink.objects.create(user=self.anna, member=400)
+        WhoopNight.objects.create(
+            user=self.anna, sleep_id='test', recovery=72, hrv=105,
+            wake=datetime(2026, 12, 3, 10, tzinfo=timezone.utc))
+        dates = options(self.anna, TODAY)['wearable']
+        self.assertEqual(dates[0]['variants'], [32, 34])
+        card = build(self.anna, 32, {}, TODAY)
+        self.assertEqual(card['recovery'], 72)
+        self.assertNotIn('hrv', card)
+        self.assertIsNone(build(self.anna, 43, {}, TODAY))
+        self.assertIsNone(build(make_user('other'), 32, {}, TODAY))
+        self.assertIsNone(build(self.anna, 32, {'date': '2026-12-02'}, TODAY))
+
+    def test_more_formats(self):
+        food(self.anna, TODAY)
+        for variant in (44, 46, 47):
+            self.assertEqual(build(self.anna, variant, {}, TODAY)['variant'],
+                             variant)
+        self.assertIsNone(build(self.anna, 45, {}, TODAY))
+
     def test_private_selection(self):
         lift = dict(name='Жим', unit='повт', sets=[dict(kg=70, value=6)])
         item = OwnWorkout.objects.create(
@@ -192,6 +218,10 @@ class DataTests(TestCase):
         data = build(self.anna, 8, {}, TODAY)  # the latest log
         self.assertEqual((data['day'], data['total']), (2, 4))
         self.assertEqual(data['hero'], '✓')
+        for variant in (30, 31):
+            card = build(self.anna, variant, {}, TODAY)
+            self.assertEqual(card['hero'], '✓')
+            self.assertEqual(card['day'], 2)
         self.assertEqual(data['rows'], [['Присед', '100 кг'],
                                         ['Гребля 2000 м', '7:41'],
                                         ['Разминка', '']])

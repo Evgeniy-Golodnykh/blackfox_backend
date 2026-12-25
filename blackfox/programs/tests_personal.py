@@ -555,3 +555,48 @@ class AssistTests(PersonalCase):
         self.assertEqual(len(self.client.post(url, args).json()['days']), 3)
         self.as_(self.wolf)
         self.assertEqual(self.client.post(url, args).status_code, 403)
+
+
+class TermTests(PersonalCase):
+    def test_limit_week_and_renew(self):
+        slug = self.create(opens='week', access_until=str(self.today),
+                           reminder_days=5)['slug']
+        self.write_days(slug, 1, 3, 5)
+        self.assertEqual(self.states(slug), {1: 'open', 3: 'open', 5: 'later'})
+        url = f'/api/programs/{slug}/days/3/'
+        self.assertEqual(self.client.put(url, {'version': 'base'},
+                                         format='json').status_code, 200)
+        self.today += timedelta(days=1)
+        self.assertEqual(self.states(slug), {1: 'closed', 3: 'open',
+                                             5: 'closed'})
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.delete(url).status_code, 403)
+        self.as_(self.fox)
+        response = self.client.patch(URL + slug + '/', {
+            'access_until': str(self.today + timedelta(days=8))},
+            format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.states(slug)[5], 'open')
+        self.assertEqual(WorkoutLog.objects.count(), 1)
+
+    def test_dates_and_reminders(self):
+        from programs.personal import alert_personal_terms
+
+        slug = self.create(access_until=str(self.today + timedelta(days=5)),
+                           reminder_days=5, auto_close=False)['slug']
+        self.write_days(slug, 1)
+        for data in [{'access_until': str(START - timedelta(days=1))},
+                     {'reminder_days': -1}, {'auto_close': 'false'}]:
+            self.assertEqual(self.client.patch(URL + slug + '/', data,
+                                               format='json').status_code, 400)
+        self.send.return_value = True
+        self.assertEqual(alert_personal_terms(), 1)
+        self.assertEqual(alert_personal_terms(), 0)
+        self.today += timedelta(days=6)
+        self.assertEqual(self.states(slug)[1], 'open')
+
+    def test_future_week(self):
+        slug = self.create(starts_on=str(self.today + timedelta(days=1)),
+                           opens='week')['slug']
+        self.write_days(slug, 1)
+        self.assertEqual(self.states(slug)[1], 'later')

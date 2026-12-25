@@ -145,6 +145,10 @@ def last_open_day(personal, enrollment, today):
     if (personal.status == personal.Status.PAUSED and personal.paused_on
             and personal.paused_on <= until):
         until = personal.paused_on - timedelta(days=1)
+    if personal.auto_close and personal.access_until:
+        until = min(until, personal.access_until)
+    if today < enrollment.started_on:
+        return 0
     return day_number(enrollment, until)
 
 
@@ -194,6 +198,8 @@ def day_state(day, enrollment, today):
     personal = personal_of(enrollment.program)
     if personal is not None:
         if personal.status == personal.Status.CLOSED:
+            return 'closed'
+        if personal.expired(today):
             return 'closed'
         if day < 1:
             return 'before'

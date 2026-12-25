@@ -28,7 +28,7 @@ from datetime import date, timedelta
 
 from django.db.models import Max
 
-from share import weekly
+from share import wearable, weekly
 from activity.cycles import burned as energy_by_date
 from programs.access import current_day, day_date, day_number, origin
 from programs.models import (
@@ -48,7 +48,10 @@ GROUPS = {1: 'day', 2: 'day', 3: 'day', 11: 'day', 12: 'day',
           17: 'program', 18: 'program', 19: 'streak', 20: 'streak',
           21: 'photos', 22: 'photos', 23: 'recap', 24: 'recap',
           25: 'medal', 26: 'training', 27: 'training',
-          28: 'training', 29: 'training'}
+          28: 'training', 29: 'training', 30: 'program', 31: 'program',
+          **dict.fromkeys(wearable.FIELDS, 'wearable'),
+          44: 'day', 45: 'day', 46: 'week', 47: 'week',
+          48: 'weight', 49: 'streak', 50: 'program'}
 # The app's medals (src/features/stats/medals/art.ts); the app counts what
 # is earned, the picture only draws the medal it is asked for.
 MEDAL_ID = re.compile(
@@ -59,7 +62,7 @@ MEDAL_ID = re.compile(
 # A streak this long gets the bot's congratulations and the app's invite.
 MILESTONES = (7, 14, 30)
 # Need the workout done (a result to show).
-NEEDS_LOG = (8, 9, 17)
+NEEDS_LOG = (8, 9, 17, 30, 31, 50)
 PERIODS = {3: '3 недели', 6: '6 недель', 12: '3 месяца', 26: 'полгода'}
 WEEKDAYS = ('Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс')
 
@@ -113,7 +116,7 @@ def day_data(user, day, variant):
         'streak': streak,
         'streakWord': days_word(streak),
     }
-    if variant == 2:
+    if variant in (2, 45):
         burned = burned_on(user, day)
         if not burned:
             return None  # «Энергия» needs the calories burned
@@ -518,7 +521,7 @@ def program_build(user, variant, params, today):
     log = find_log(user, params)
     if log is None and variant in NEEDS_LOG:
         return None
-    if variant == 8 or variant == 9:
+    if variant in (8, 9, 30, 31, 50):
         return workout_data(log)
     if variant == 17:
         return progress_data(log, today)
@@ -562,6 +565,20 @@ def build(user, variant, params, today):
     group = GROUPS.get(variant)
     if group is None:
         raise ValueError('variant')
+    if group == 'wearable':
+        return wearable_card(user, variant, params, today)
+    return standard_card(user, variant, params, today, group)
+
+
+def wearable_card(user, variant, params, today):
+    day = parse_date(params.get('date')) or today
+    data = wearable.readings(user, today, day).get(day, {}).get(variant)
+    if data:
+        data.update(date=day_month(day), variant=variant)
+    return data
+
+
+def standard_card(user, variant, params, today, group):
     if group == 'day':
         day = parse_date(params.get('date')) or today
         data = day_data(user, day, variant)
@@ -767,7 +784,11 @@ def options(user, today):
                           .filter(user=user).order_by('-started_on'))
                 if current_day(e, today) >= 1]
     streak, last = current_streak(user, today)
+    device = [{'date': d.isoformat(), 'label': date_label(d, today),
+               'variants': list(cards)}
+              for d, cards in wearable.readings(user, today).items()]
     return {'days': days, 'weeks': weeks, 'weight': weight,
+            'wearable': device,
             'programs': programs,
             'training': weekly.choices(user, today, week_range),
             'streak': ({'days': streak, 'date': last.isoformat(),

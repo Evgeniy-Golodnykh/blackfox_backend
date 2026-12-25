@@ -103,7 +103,10 @@ def overview(enrollment, today):
             'day': d.day,
             'date': day_date(enrollment, d.day),
             'title': d.title,
-            'state': day_state(d.day, enrollment, today),
+            'state': ('open' if d.pk in logs and personal_of(program)
+                      and personal_of(program).expired(today)
+                      and personal_of(program).status != 'closed'
+                      else day_state(d.day, enrollment, today)),
             'done': d.pk in logs,
             'level': logs[d.pk].level if d.pk in logs else None,
         } for d in days],
@@ -123,6 +126,7 @@ def personal_data(enrollment):
     if personal is None:
         return None
     return {
+        **personal.term(),
         'coach': name_of(personal.coach),
         'opens': personal.opens,
         'status': personal.status,
@@ -312,6 +316,12 @@ def open_day(request, slug, day, writing=False):
     row = get_object_or_404(ProgramDay, program=enrollment.program, day=day)
     today = local_today(request.user)
     state = day_state(day, enrollment, today)
+    personal = personal_of(enrollment.program)
+    if (not writing and personal and personal.status != 'closed'
+            and personal.expired(today)
+            and WorkoutLog.objects.filter(
+                user=request.user, day=row).exists()):
+        return enrollment, row, today
     if state != 'open':
         return Response({'detail': STATE_MESSAGES[state], 'state': state},
                         status=status.HTTP_403_FORBIDDEN)

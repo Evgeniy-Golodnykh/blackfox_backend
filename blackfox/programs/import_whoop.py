@@ -75,7 +75,13 @@ def pages(link, endpoint, end, days, deadline):
 
 def plans_for(user):
     plans = {}
-    for date, day, log in sessions_of(user, local_today(user)):
+    from programs.access import personal_of
+
+    today = local_today(user)
+    for date, day, log in sessions_of(user, today):
+        personal = personal_of(day.program)
+        if personal and personal.expired(today):
+            continue
         if not log and not day.reported_skip:
             plans.setdefault(date, []).append(day)
     return plans

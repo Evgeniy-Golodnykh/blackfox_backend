@@ -16,6 +16,7 @@ from django.db.models import Count, F, Max, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -111,6 +112,42 @@ def send_in_background(user, text, button, *, wait=False):
     return True
 
 
+def validated_term(data, start, personal=None):
+    try:
+        return parse_term(data, start, personal)
+    except ValueError as exc:
+        raise ValidationError({'detail': str(exc)})
+
+
+def apply_term(personal, data, start):
+    start = start or enrollment_for(personal).started_on
+    term = validated_term(data, start, personal)
+    if personal.access_until != term['access_until']:
+        personal.reminded_until = None
+    for field, value in term.items():
+        setattr(personal, field, value)
+
+
+def parse_term(data, start, personal=None):
+    old = personal.term() if personal else {}
+    end = data.get('access_until', old.get('access_until'))
+    if isinstance(end, str):
+        try:
+            end = date.fromisoformat(end)
+        except ValueError:
+            raise ValueError('Укажите дату окончания.')
+    if end is not None and (not isinstance(end, date) or end < start):
+        raise ValueError('Окончание не может быть раньше старта.')
+    days = data.get('reminder_days', old.get('reminder_days'))
+    if days is not None and (type(days) is not int or not 0 <= days <= 365):
+        raise ValueError('Укажите от 0 до 365 дней.')
+    close = data.get('auto_close', old.get('auto_close', True))
+    if type(close) is not bool:
+        raise ValueError('Проверьте настройку автозакрытия.')
+    return dict(access_until=end, auto_close=close,
+                reminder_days=days if end else None)
+
+
 def parse_date(raw, today):
     if not raw:
         return today
@@ -152,6 +189,7 @@ def summary(personal, request, today, unread=None):
         'client': person_card(personal.client, request),
         'status': personal.status,
         'opens': personal.opens,
+        **personal.term(),
         'starts_on': enrollment.started_on,
         'current_day': current_day(enrollment, today),
         # The date of the last written workout (None — nothing yet).
@@ -277,6 +315,7 @@ class PersonalProgramsView(APIView):
         if start is None:
             return Response({'starts_on': [bad_start_message]},
                             status=status.HTTP_400_BAD_REQUEST)
+        term = validated_term(request.data, start)
         opens = request.data.get('opens') or PersonalProgram.Opens.DAY
         if opens not in PersonalProgram.Opens.values:
             return Response({'opens': ['day или week.']},
@@ -322,7 +361,7 @@ class PersonalProgramsView(APIView):
                                              started_on=start)
             personal = PersonalProgram.objects.create(
                 program=program, client=client, coach=request.user,
-                opens=opens)
+                opens=opens, **term)
             if week is not None:
                 week.save(program=program)
         transaction.on_commit(lambda: send_in_background(
@@ -385,6 +424,7 @@ class PersonalProgramView(APIView):
             return Response(errors, status=status.HTTP_400_BAD_REQUEST)
 
         program = personal.program
+        apply_term(personal, data, start)
         was = personal.status
         with transaction.atomic():
             if title:
@@ -744,6 +784,8 @@ def alert_personal_gaps(today=None):
     for personal in (PersonalProgram.objects
                      .select_related('program', 'program__schedule', 'client')
                      .filter(status=PersonalProgram.Status.ACTIVE)):
+        if personal.expired(today):
+            continue
         schedule = personal.program.schedule
         if schedule.gap_alerted_on == today:
             continue
@@ -765,4 +807,36 @@ def alert_personal_gaps(today=None):
         schedule.gap_alerted_on = today
         schedule.save(update_fields=['gap_alerted_on'])
         sent += 1
+    return sent
+
+
+def alert_personal_terms():
+    sent = 0
+    rows = PersonalProgram.objects.filter(
+        status='active', access_until__isnull=False,
+        reminder_days__isnull=False).select_related('client', 'program')
+    for row in rows:
+        today = local_today(row.client)
+        end = row.access_until
+        if (row.reminded_until == end
+                or not 0 <= (end - today).days <= row.reminder_days
+                or today < enrollment_for(row).started_on):
+            continue
+        claimed = PersonalProgram.objects.filter(
+            pk=row.pk, status='active', access_until=end,
+            reminder_days=row.reminder_days, reminded_until__isnull=True)
+        if not claimed.update(reminded_until=end):
+            continue
+        ok = False
+        try:
+            ok = send_in_background(
+                row.client,
+                f'Срок программы «{row.program.title}» до {end:%d.%m.%Y} '
+                'включительно. Для продления свяжитесь с тренером.',
+                ('Открыть программу', path_of(row.program)), wait=True)
+        finally:
+            if not ok:
+                rows.model.objects.filter(
+                    pk=row.pk, reminded_until=end).update(reminded_until=None)
+        sent += int(bool(ok))
     return sent

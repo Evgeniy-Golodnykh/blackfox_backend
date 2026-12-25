@@ -25,7 +25,12 @@
   body.demo { background: #4a5560; }
 
   #sticker { width: 440px; text-align: center; }
-  #sticker.narrow { width: 320px; }
+  #sticker.narrow { width: 408px; }
+  #sticker .sub, #sticker .t { overflow-wrap: anywhere; }
+  .symbol { width: 1em; height: 1em; vertical-align: -.14em; }
+  .stamp { margin: 12px auto; width: 76px; height: 76px; display:grid; place-items:center;
+    border-radius:50%; color:#91e2ba; background:#83e5bb14; border:3px solid currentColor; font-size:46px; }
+  .stamp svg { display:block; }
   .clear { text-shadow: 0 1px 12px rgba(0,0,0,.45); padding: 8px 0; }
   .dark { background: linear-gradient(145deg,#24384df5,#131e2af5); border-radius: 22px; padding: 28px 26px 22px; }
   .left { text-align: left; }
@@ -214,7 +219,38 @@
       <div style="font-weight:600;overflow-wrap:anywhere">${esc(detail)}</div>
       <div style="margin-top:9px;font-size:13px;color:#afb6bc">${esc(caption)}</div>`;
   }
+  const mint='#87daa7', lilac='#c6b5ff', coral='#ff929b';
+  const zone = n => n>=67?mint:n>=34?'#ffc56c':coral;
+  const clock = n => Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+  const big=(v,unit='',color=W)=>`<div class="hero" style="color:${color};font-size:64px">${v}${unit?'<small>'+unit+'</small>':''}</div>`;
+  const cap=(title,when,color=G)=>`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;gap:8px"><div class="k" style="color:${color};text-align:left">${title}</div><div class="k" style="letter-spacing:.08em">${esc(when)}</div></div>`;
+  const dial=(v,unit,ratio,color)=>ring(ratio,152,10,color,`<div class="n" style="font-size:42px;font-weight:600">${v}<span style="font-size:20px">${unit}</span></div>`);
+  const stripe=(items)=>`<div style="display:flex;gap:4px;border-radius:20px;overflow:hidden;height:12px;margin:20px 0 10px">${items.filter(([n])=>n>0).map(([v,c])=>`<div style="flex:${v};background:${c}"></div>`).join('')}</div>`;
+  const device=(title,body,color=G,style='dark')=>[style,'logoSmall',d=>
+    cap(title,d.date,color)+body(d)+`<div class="k" style="margin-top:20px;letter-spacing:.15em">WHOOP${d.partial?' · День идёт':''}</div>`];
+  const tiles=(count,total,color)=>`<div style="display:flex;gap:5px;margin:18px 0">${Array.from({length:total},(_,i)=>`<div style="flex:1;height:22px;border-radius:5px;background:${i<count?color:'#ffffff22'}"></div>`).join('')}</div>`;
   const V = {
+    32: device('Восстановление',d=>dial(num(d.recovery),'%',d.recovery/100,zone(d.recovery)),mint),
+    33: device('Время сна',d=>`<svg width="51" height="51" viewBox="0 0 40 40"><path fill="${lilac}" d="M19 2a18 18 0 1 0 19 24A20 20 0 0 1 19 2"/><path fill="white" d="M30 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/></svg>`+big(clock(d.minutes),'',lilac)+'<div class="sub">часы · минуты</div>',lilac,'clear'),
+    34: device('Вариабельность пульса',d=>'<div class="t">HRV</div>'+big(num(d.hrv),'мс',G)),
+    35: device('Пульс покоя',d=>`<svg width="48" height="42" viewBox="0 0 48 42"><path d="M24 39L6 21C-6 7 11 -5 24 8C37 -5 54 7 42 21Z" fill="${coral}"/></svg>`+big(num(d.resting),'уд/мин'),coral),
+    36: device('Фазы сна',d=>big(clock(d.light+d.deep+d.rem),'',lilac)+stripe([[d.light,G],[d.deep,lilac],[d.rem,'#ee9bdb']])+cells([[clock(d.light),'Лёгкий'],[clock(d.deep),'Глубокий'],[clock(d.rem),'REM']]),lilac),
+    37: device('Сон и потребность',d=>dial(num(100*d.minutes/d.needed),'%',d.minutes/d.needed,lilac)+cells([[clock(d.minutes),'Сон'],[clock(d.needed),'Потребность']]),lilac),
+    38: device('Режим сна',d=>`<div style="display:flex;justify-content:space-evenly">${[[d.efficiency,'Эффективность',G],[d.consistency,'Регулярность',lilac]].map(([v,k,c])=>`<div>${dial(v,'%',v/100,c)}<div class="k" style="margin-top:12px">${k}</div></div>`).join('')}</div>`,lilac),
+    39: device('Движение',d=>big(num(d.steps),'',mint)+'<div class="t" style="margin-top:9px">Шаги за день</div>',mint,'clear'),
+    40: device('Дневная нагрузка',d=>dial(dec(d.strain),'',d.strain/21,G)+'<div class="sub">Strain · из 21</div>'),
+    41: device('Расход энергии',d=>big(num(d.kcal),'ккал',O)+'<div class="sub">Суммарный расход за день</div>',O),
+    42: device('Баланс нагрузки',d=>`<div style="display:flex"><div style="flex:1">${dial(num(d.recovery),'%',d.recovery/100,zone(d.recovery))}<div class="sub">Восстановление</div></div><div style="flex:1">${dial(dec(d.strain),'',d.strain/21,G)}<div class="sub">Strain</div></div></div>`),
+    43: device('Моё утро',d=>`<div style="display:flex;align-items:center;gap:20px"><div>${dial(num(d.recovery),'%',d.recovery/100,zone(d.recovery))}<div class="sub">Восстановление</div></div><div style="flex:1">${[['Сон',clock(d.minutes)],['HRV',num(d.hrv)+' мс'],['Покой',num(d.resting)+' уд/мин']].map(([a,b])=>`<div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #ffffff25;font-size:14px"><span>${a}</span><b>${b}</b></div>`).join('')}</div></div>`),
+    44: ['dark','logoSmall',d=>cap('Дневник питания',d.date)+big(num(d.calories),'ккал')+stripe([[d.protein*4,G],[d.fat*9,O],[d.carbs*4,mint]])+cells([[d.protein+' г','Белки'],[d.fat+' г','Жиры'],[d.carbs+' г','Углеводы']])],
+    45: ['dark','logoText',d=>cap('Баланс дня',d.date)+big(signed(d.balance,num),'ккал',G)+cells([[num(d.eaten),'Получено'],[num(d.burned),'Потрачено']])],
+    46: ['dark','logoSmall',d=>cap('Калории по дням',d.range)+`<div style="display:flex;align-items:end;gap:6px">${d.days.map(x=>`<div style="flex:1"><div class="n" style="font-size:13px">${x.norm==null?'—':x.calories}</div><div style="margin:6px auto;width:65%;border-radius:5px;height:${Math.max(2,x.calories/Math.max(1,...d.days.map(t=>t.calories))*98)}px;background:${x.norm==null?'#ffffff33':x.norm?mint:G}"></div><div class="k">${esc(x.wd)}</div></div>`).join('')}</div>`],
+    47: ['clear','text',d=>cap('Дни в норме',d.range)+big(d.inNorm,'из '+d.logged,mint)+tiles(d.inNorm,d.logged,mint)+'<div class="sub">Среди дней с записями питания</div>'],
+    48: ['dark','logoSmall',d=>cap('Изменение веса',d.period)+big(signed(d.change,dec),'кг')+spark(d.points,342,58,true)+cells([[dec(d.start),'Старт · кг'],[dec(d.end),'Сейчас · кг']])],
+    49: ['dark','logoText',d=>cap('Серия в норме',d.range,O)+big(num(d.streak),esc(d.streakWord),O)+tiles(d.streak%7||7,7,O)+'<div class="sub">Дни текущей семидневки</div>'],
+    50: ['dark','logoSmall',d=>cap('✓ Тренировка',d.date,mint)+`<div class="t" style="font-size:22px">${esc(d.title)}</div><div class="sub">${esc(d.program)}</div><div style="border-top:2px dashed #ffffff44;margin-top:18px"></div>`+cells([[d.day+' / '+d.total,'День'],d.feel&&[esc(d.feel),'Самочувствие']])+ (d.hero==='✓'?'':big(esc(d.hero)))],
+
+
     // Питание за день — калории и БЖУ.
     1: ['clear', 'text', (d) => `
       <div class="t">Питание · ${esc(d.date)}</div>
@@ -325,11 +361,22 @@
 
     // Тренировка штампом.
     9: ['dark', 'logoSmall', (d) => `
-      <div class="k" style="color:${G}">✓ Тренировка сделана</div>
-      <div class="hero" style="font-size:${d.hero.length > 6 ? 44 : 64}px;margin-top:10px">${esc(d.hero)}</div>
+      <div class="k" style="color:${G}">${d.hero==='✓'?'':'✓ '}Тренировка сделана</div>
+      ${d.hero==='✓'?'<div class="stamp">✓</div>':`<div class="hero" style="font-size:${d.hero.length > 6 ? 44 : 64}px;margin-top:10px">${esc(d.hero)}</div>`}
       ${d.title ? `<div class="sub" style="font-weight:600">${esc(d.title)}</div>` : ''}
       <div class="sub">${esc(d.program)} · день ${d.day}/${d.total}</div>
       ${d.feel ? cells([[`<span style="font-size:22px">${esc(d.feel)}</span>`, 'самочувствие']]) : ''}`, true],
+
+    30: ['dark', 'logoSmall', d => `
+      <div style="display:flex;justify-content:space-between;color:#92c9ff"><div class="k" style="color:inherit">✓ Выполнено</div><div class="k">${esc(d.date)}</div></div>
+      <div class="hero" style="font-size:62px">${d.day}<small style="opacity:.58">/ ${d.total}</small></div>
+      <div style="margin:18px 0;height:7px;border-radius:6px;overflow:hidden;background:#ffffff20"><div style="background:#92c9ff;height:100%;width:${100*d.day/Math.max(1,d.total)}%"></div></div>
+      <div class="t">${esc(d.title)}</div><div class="sub">${esc(d.program)} · день программы</div>`],
+    31: ['clear', 'text', d => `
+      <div class="k">${esc(d.date)} · день ${d.day}</div>
+      <div class="hero" style="font-size:58px">${d.hero==='✓'?'ГОТОВО':esc(d.hero)}</div>
+      <div class="sub" style="font-size:19px">${esc(d.title)}</div>
+      <div class="pill">✓ ${esc(d.program)}</div>`],
 
     // Программа.
     10: ['dark', 'insta', (d) => `
@@ -548,6 +595,39 @@
   }
 
 
+  // Server Chromium cannot rely on system emoji or symbol fonts.
+  const paths = {
+    '✓': 'M4 12.5 9.5 18 20 6',
+    '→': 'M3 12H21M14 5L21 12 14 19',
+    '≈': 'M3 9Q7 5 12 9T21 9M3 16Q7 12 12 16T21 16',
+    '🔥': 'M13 1C13 8 6 8 7 14Q4 13 4 9C-2 26 26 28 20 10Q19 14 17 14C19 7 15 3 13 1Z',
+  };
+  function drawSymbols(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+      if (/[✓→≈🔥]/u.test(walker.currentNode.data)) nodes.push(walker.currentNode);
+    }
+    for (const node of nodes) {
+      const parts = node.data.split(/([✓→≈🔥])\uFE0F?/u);
+      node.replaceWith(...parts.map((part,i) => {
+        if (i%2 === 0) return part;
+        const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('class','symbol');
+        svg.setAttribute('viewBox','0 0 24 24');
+        const path = document.createElementNS(svg.namespaceURI,'path');
+        path.setAttribute('d',paths[part]);
+        path.setAttribute('fill',part==='🔥'?'#ffad58':'none');
+        path.setAttribute('stroke',part==='🔥'?'none':'currentColor');
+        path.setAttribute('stroke-width',part==='✓'?3.4:2);
+        path.setAttribute('stroke-linecap','round');
+        path.setAttribute('stroke-linejoin','round');
+        svg.append(path);
+        return svg;
+      }));
+    }
+  }
+
   window.renderShare = function (data) {
     const [style, footer, body, narrow] = V[data.variant];
     const el = document.getElementById('sticker');
@@ -555,7 +635,15 @@
     // For the bot: a photo can't be see-through, so a plain dark backdrop.
     el.style.cssText = data.solid && style !== 'story' ? 'border-radius:0;background:#111213' : '';
     el.innerHTML = body(data) + footers[footer]();
-    return document.fonts.ready.then(() => { if (style === 'story') fitStory(el); });
+    drawSymbols(el);
+    return document.fonts.ready.then(() => {
+      if (style === 'story') fitStory(el);
+      for (const hero of el.querySelectorAll('.hero')) {
+        let size = parseFloat(getComputedStyle(hero).fontSize);
+        while (hero.scrollWidth > hero.clientWidth + 1 && size > 22)
+          hero.style.fontSize = (--size) + 'px';
+      }
+    });
   };
 
   // A story is a fixed 9:16 frame: when its text doesn't fit (a long
@@ -597,7 +685,9 @@
     const photos = { pose: 'front', period: '3 месяца', weight: -6.4, weightFrom: 88, weightTo: 81.6, waist: -8, waistFrom: 94, waistTo: 86,
       before: { month: 'Сентябрь', short: 'Сен', src: shot('#2B2D31') }, after: { month: 'Декабрь', short: 'Дек', src: shot('#33363B') } };
     const recap = { kind: 'month', head: 'Итоги месяца', title: 'Ноябрь 2026', weight: -3.4, weightFrom: 86.1, weightTo: 82.7, normPct: 73, logged: 28, loggedWord: 'дней', streak: 12, streakWord: 'дней' };
-    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak, photos, photos, recap, recap, { medal: 'sp-run-5', date: '2 декабря 2026' }, {range:'24–30 ноября',count:3,rows:[{day:'Пн',titles:['Силовая','Бег']},{day:'Чт',titles:['Гребля']}]}, {range:'24–30 ноября',count:3,measured:2,minutes:90,load:630}, {range:'24–30 ноября',volume:4810,sets:9,reps:67}, {range:'24–30 ноября',kg:85,reps:6,previous:80,name:'Присед со штангой'}][n];
+    const watch = {date:'3 декабря',minutes:454,light:250,deep:88,rem:116,needed:490,
+      efficiency:94,consistency:86,hrv:82,resting:54,recovery:79,kcal:2380,steps:10840,strain:14.2};
+    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak, photos, photos, recap, recap, { medal: 'sp-run-5', date: '2 декабря 2026' }, {range:'24–30 ноября',count:3,rows:[{day:'Пн',titles:['Силовая','Бег']},{day:'Чт',titles:['Гребля']}]}, {range:'24–30 ноября',count:3,measured:2,minutes:90,load:630}, {range:'24–30 ноября',volume:4810,sets:9,reps:67}, {range:'24–30 ноября',kg:85,reps:6,previous:80,name:'Присед со штангой'}, workout, workout,...Array(12).fill(watch),day,day,week,week,weight,streak,workout][n];
     document.body.className = 'demo';
     window.renderShare({ ...data, variant: n });
   }
