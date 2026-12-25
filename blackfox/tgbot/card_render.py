@@ -6,6 +6,7 @@ returns None, and the caller sends the text version instead.
 """
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from django.conf import settings
@@ -21,6 +22,9 @@ class CardRenderer:
         self._playwright = None
         self._browser = None
         self._broken = False
+        # Playwright keeps its event loop alive between renders. Keep it
+        # off the thread used by Django for the next recipient's queries.
+        self._worker = ThreadPoolExecutor(max_workers=1)
 
     def __enter__(self):
         return self
@@ -41,6 +45,9 @@ class CardRenderer:
     def render(self, data):
         """JPEG bytes, or None if it couldn't be drawn."""
 
+        return self._worker.submit(self._render, data).result()
+
+    def _render(self, data):
         if self._broken:
             return None
         try:
@@ -66,6 +73,14 @@ class CardRenderer:
             return None
 
     def close(self):
+        if self._worker is not None:
+            try:
+                self._worker.submit(self._close).result()
+            finally:
+                self._worker.shutdown()
+                self._worker = None
+
+    def _close(self):
         try:
             if self._browser is not None:
                 self._browser.close()

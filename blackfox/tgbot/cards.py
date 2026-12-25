@@ -33,7 +33,7 @@ def average(values):
     return round(sum(values) / len(values), 1) if values else None
 
 
-def weight_block(user, date):
+def weight_block(user, date, include_slots=False):
     """Average of the 7 days to `date` vs the 7 before, and weekly
     averages for up to 5 weeks — as in the app, not single weigh-ins."""
 
@@ -52,6 +52,8 @@ def weight_block(user, date):
         if value is not None:
             points.append({'label': start.strftime('%d.%m'),
                            'weight': value})
+            if include_slots:
+                points[-1]['slot'] = 4 - back
     if avg is None:
         return None
     block = {'avg': avg, 'points': points}
@@ -269,7 +271,8 @@ def week_extras(user, start, logged, target):
     extras = {}
     if target.get('protein'):
         extras['proteinDays'] = sum(
-            1 for e in logged if e.protein_actual >= 0.9 * target['protein'])
+            1 for e in logged if e.protein_actual is not None
+            and e.protein_actual >= 0.9 * target['protein'])
     energy = energy_of(user, logged)
     if energy:
         extras['energy'] = energy
@@ -310,6 +313,12 @@ def week_card(user, monday):
             for i in range(7)
         ],
     }
+    if target.get('calories'):
+        data['inNorm'] = sum(
+            1 for e in logged if e.calories_target
+            and abs(e.calories_actual - e.calories_target)
+            <= e.calories_target * 0.1
+        )
     data.update(week_extras(user, start, logged, target))
     checkin = checkin_of(user, start, end)
     if checkin:
@@ -320,7 +329,7 @@ def week_card(user, monday):
     supplements = supplements_between(user, start, end)
     if supplements:
         data['supplements'] = supplements
-    weight = weight_block(user, end)
+    weight = weight_block(user, end, include_slots=True)
     if weight:
         data['weight'] = weight
     return data
@@ -331,9 +340,10 @@ def workouts_words(n):
 
 
 def week_in_norm(data):
-    """Days with calories within ±10% of the week's target, or None
-    without a target — as the picture counts them."""
+    """Use each day's plan when available, else the weekly target."""
 
+    if 'inNorm' in data:
+        return data['inNorm']
     target = data.get('target', {}).get('calories')
     if not target:
         return None
@@ -344,8 +354,8 @@ def week_in_norm(data):
 def week_win(data):
     """«Победа недели» — the first that fits: the weight went down, 5+
     days in the norm, 3+ workouts, protein on target 5+ days, every day
-    logged; else the days in the norm. Short words for the caption; the
-    picture (card.html, weekWin) says the same. None if nothing to praise.
+    logged; else the days in the norm. Short words for the caption.
+    None if nothing to praise.
     """
 
     weight = data.get('weight') or {}

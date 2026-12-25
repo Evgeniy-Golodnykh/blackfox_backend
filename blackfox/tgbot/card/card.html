@@ -173,6 +173,20 @@
   .dayplots small,.dayplots .key,.dayplots .missing { color:var(--muted); font:500 11px Montserrat }
   .dayplots svg { display:block; width:100%; margin-top:7px }
   .dayplots .missing { margin-top:22px; line-height:1.5 }
+  #card.weekly { gap:9px; padding:22px; }
+  .weekly .dayhead { padding-bottom:3px }
+  .weekly .r .wrap { width:94px; height:94px }
+  .weekly .r { gap:4px }
+  .weekly .r .big { font-size:24px }
+  .weekly .r .big small { font-size:14px }
+  .weekly .r .big:not(:has(small)) { font-size:22px }
+  .weekly .cells { margin-top:8px }
+  .weekly > .card { padding-block:calc(11px + var(--extra,0px)) }
+  .weekly .compare { display:grid; grid-template-columns:1.8fr 1fr 1fr 1fr; gap:7px; text-align:right; color:#bdccdd; font:500 12px Montserrat }
+  .compare > :nth-child(4n+1) { text-align:left }
+  .compare b { font:500 14px Tektur; color:#eef6ff }
+  .compare b:nth-child(4n) { color:#9ccfff }
+  .weeknotes { font:500 12px Montserrat; text-align:center; color:#bcdcff }
 </style>
 </head>
 <body>
@@ -437,6 +451,7 @@
       <div class="reading num">${fmt(r.avg7?.calories ?? r.calories)} <small>ккал/день</small></div>
       <div class="key">${target ? '┄ План '+fmt(target)+' ккал' : 'Без плана'}</div>
       ${plot(bars+plan+axis(2))}</div>`;
+    if (r.kind === 'week') return `<div class="dayplots">${calories}${weeklyWeight(r.weight)}</div>`;
     const chart = all.length ? plot(curve(estimate,green,true)+curve(scale,blue,false)+axis(3)) :
       '<div class="missing">Пока нет данных о весе и расходе</div>';
     return `<div class="dayplots">${calories}
@@ -504,104 +519,100 @@
       <div class="spacer"></div>${foot}`;
   }
 
-  // Победа недели — первое подходящее: вес вниз, дни в норме, тренировки,
-  // белок, записи каждый день; иначе — сколько дней в норме.
-  function weekWin(r, logged, inNorm) {
-    const w = r.weight || {};
-    const delta = w.avg != null && w.prevAvg != null ? w.avg - w.prevAvg : null;
-    const workouts = typeof r.workouts === 'number' ? r.workouts : Array.isArray(r.workouts) ? r.workouts.length : 0;
-    if (delta != null && delta <= -0.2) return { v: `−${fmt(-delta, 1)}<small>кг</small>`, w: 'средний вес за неделю',
-      d: `${fmt(w.prevAvg, 1)} → ${fmt(w.avg, 1)} кг. Ровно в нужную сторону — так и держим.` };
-    if (inNorm != null && inNorm >= 5) return { v: `${inNorm}<small>из 7</small>`, w: 'дней калории в норме',
-      d: 'Стабильность важнее идеальных дней — вот она.' };
-    if (workouts >= 3) return { v: `${workouts}`, w: plural(workouts, 'тренировка', 'тренировки', 'тренировок') + ' по программе',
-      d: 'Тело запоминает регулярность — отличная неделя.' };
-    if (r.proteinDays != null && r.proteinDays >= 5) return { v: `${r.proteinDays}<small>дн.</small>`, w: 'белок в цели',
-      d: 'Белок держит мышцы и сытость — это база.' };
-    if (logged === 7) return { v: '7<small>из 7</small>', w: 'дней с записями',
-      d: 'Ни одного пропуска — так тренер видит всю картину.' };
-    if (inNorm) return { v: `${inNorm}<small>из 7</small>`, w: plural(inNorm, 'день', 'дня', 'дней') + ' в норме',
-      d: 'Неделя за неделей — дальше будет легче.' };
-    return null;
+  function weeklyWeight(w) {
+    const pts = w?.points || [];
+    if (pts.length < 2) {
+      return `<div class="card"><div class="title caps">Средний вес</div>
+        <div class="reading num">${w?.avg == null ? 'Нет замеров' : fmt(w.avg,1)+' кг'}</div>
+        <div class="missing">${w ? 'Для графика нужны замеры за две недели.' : 'Добавьте вес в чек-ин, чтобы следить за динамикой.'}</div></div>`;
+    }
+    const values = pts.map(p => p.weight);
+    const lo = Math.min(...values), hi = Math.max(...values);
+    const x = i => 20 + 172*i/(pts.length-1);
+    const y = value => 47 - (value-(hi+lo)/2)*42/Math.max(.1,hi-lo);
+    const path = pts.map((p,i) =>
+      (i && (p.slot == null || p.slot === pts[i-1].slot+1) ? 'L' : 'M') +
+      x(i)+' '+y(p.weight)).join(' ');
+    const delta = w.prevAvg == null ? null : w.avg - w.prevAvg;
+    return `<div class="card"><div class="title caps">Средний вес · кг</div>
+      <div class="reading num">${fmt(w.avg,1)} кг</div>
+      <div class="key">${delta == null ? 'Нет прошлой недели' : change(delta,1)+' кг за неделю'}</div>
+      <svg viewBox="0 0 212 102">
+      <path d="M0 18H212M0 49H212M0 80H212" stroke="#394653"/>
+      <path d="${path}" stroke="#99ceff" stroke-width="2.4" fill="none"/>
+      ${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.weight)}" r="3" fill="#202931" stroke="#99ceff" stroke-width="2"/>
+        <text x="${x(i)}" y="98" fill="#c1d1de" text-anchor="middle" font-size="10">${esc(p.label)}</text>
+        ${!i || i===pts.length-1 ? `<text x="${x(i)}" y="${y(p.weight)-9}" fill="white" font-size="11" text-anchor="middle">${fmt(p.weight,1)}</text>` : ''}`).join('')}
+      </svg></div>`;
+  }
+
+  function change(n, digits) {
+    const rounded = Number(n.toFixed(digits));
+    return (rounded>0 ? '+' : '') + fmt(rounded,digits);
+  }
+
+  function comparison(r) {
+    const rows = [
+      ['Ккал в день',r.prev?.calories,r.avg.calories,0],
+      ['Белок, г',r.prev?.protein,r.avg.protein,0],
+      ['Вес, кг',r.weight?.prevAvg,r.weight?.avg,1],
+    ].filter(([,before,now])=>before != null && now != null);
+    if (!rows.length) return '';
+    return `<div class="card compare">
+      <div class="caps title">К прошлой неделе</div><span>Было</span><span>Сейчас</span><span>Разница</span>
+      ${rows.map(([label,before,now,n])=>`<span>${label}</span><b>${fmt(before,n)}</b>
+        <b>${fmt(now,n)}</b><b>${change(now-before,n)}</b>`).join('')}</div>`;
   }
 
   function renderWeek(r) {
-    const t = r.target || {};
-    const logged = r.days.filter((x) => x.calories).length;
-    const avg = (r.avg && r.avg.calories) ?? (logged ? r.days.reduce((a, x) => a + (x.calories || 0), 0) / logged : null);
-    const inNorm = t.calories ? r.days.filter((x) => x.calories && grade(x.calories, t.calories, 'range') === 2).length : null;
-    const avgP = pct(avg, t.calories);
-    const w = r.weight || {};
-    const hasWeight = w.points && w.points.filter((p) => p.weight != null).length >= 2;
-    const a = d(r.from), b = d(r.to);
-    const pill = a.getUTCMonth() === b.getUTCMonth()
-      ? `${a.getUTCDate()}–${b.getUTCDate()} ${MONTHS_SHORT[b.getUTCMonth()]}`
-      : `${pillDate(r.from)} – ${pillDate(r.to)}`;
-    const av = r.avg || {};
-    const rows = [
-      ['Белки', av.protein, t.protein, 'minimum'],
-      ['Жиры', av.fat, t.fat, 'range'],
-      ['Углеводы', av.carbs, t.carbs, 'range'],
-      ['Клетчатка', av.fiber, t.fiber, 'minimum'],
-      ['Сахар', av.sugar, t.sugar, 'maximum'],
-    ].filter((x) => x[1] != null);
-
-    // Итог недели: что вышло и как по сравнению с прошлой.
-    const lines = [];
-    if (r.prev && r.prev.calories && avg) {
-      const dc = Math.round(avg - r.prev.calories);
-      lines.push(Math.abs(dc) < 30 ? 'Калорий — столько же, сколько неделей раньше.'
-        : `Калорий в среднем на ${fmt(Math.abs(dc))} ${dc < 0 ? 'меньше' : 'больше'}, чем неделей раньше.`);
+    const t = r.target || {}, av = r.avg, e = r.energy;
+    const logged = r.days.filter(day=>day.calories>0).length;
+    const ratio = pct(av.calories,t.calories);
+    const inNorm = t.calories ? r.inNorm ?? r.days.filter(day=>grade(day.calories,t.calories,'range')===2).length : null;
+    const start = d(r.from), end = d(r.to);
+    const dateLabel = date => date.toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
+    const period = (start.getUTCMonth()===end.getUTCMonth()?start.getUTCDate():dateLabel(start))+'–'+dateLabel(end);
+    const facts = [];
+    if (t.calories) {
+      const diff = av.calories-t.calories;
+      facts.push(diff ? `В среднем на ${fmt(Math.abs(diff))} ккал в день ${diff>0?'выше':'ниже'} плана.` : 'Среднее за день совпало с планом.');
     }
-    if (r.prev && r.prev.protein && av.protein != null) {
-      const dp = Math.round(av.protein - r.prev.protein);
-      if (Math.abs(dp) >= 3) lines.push(`Белка — на ${Math.abs(dp)} г в день ${dp > 0 ? 'больше' : 'меньше'}.`);
-    }
-    if (r.proteinDays != null && t.protein) lines.push(`Белок в цели ${r.proteinDays} ${plural(r.proteinDays, 'день', 'дня', 'дней')} из ${logged}.`);
-    const good = inNorm != null && logged && inNorm >= Math.ceil(logged * 0.7);
-    const summary = lines.length ? `<div class="card insight" data-prio="9"><div class="bar" style="background:${good ? C.green : C.orange}"></div>
-        <div><div class="t">${good ? 'Ровная неделя' : 'Итог недели'}</div><div class="d">${esc(lines.join(' '))}</div></div></div>` : '';
-
-    const e = r.energy;
-    const kg = e ? e.balance / 7700 : null;
-
-    const win = weekWin(r, logged, inNorm);
-    return `${header(pill, r.name)}
-      <div class="title-xl">Итоги недели</div>
-      ${win ? `<div class="card win"><div class="k caps">Победа недели</div>
-        <div class="row"><div class="v num">${win.v}</div><div class="w">${esc(win.w)}</div></div>
-        <div class="d">${esc(win.d)}</div></div>` : ''}
+    if (t.protein && av.protein != null && av.protein < t.protein)
+      facts.push(`До цели по белку в среднем не хватило ${fmt(t.protein-av.protein)} г в день.`);
+    const rows = [['Белки',av.protein,t.protein,'minimum'],['Жиры',av.fat,t.fat,'range'],
+      ['Углеводы',av.carbs,t.carbs,'range'],['Клетчатка',av.fiber,t.fiber,'minimum'],
+      ['Сахар',av.sugar,t.sugar,'maximum']].filter(row=>row[1]!=null);
+    const notes = [];
+    if (r.workouts) notes.push('Тренировки по программе · '+r.workouts);
+    if (r.supplements?.due) notes.push('БАД · '+r.supplements.taken+' из '+r.supplements.due);
+    const check = checkinCard(r.checkin,'Самочувствие');
+    return `<div class="dayhead"><div class="logo">${LOGO}</div>
+      <div><div class="brand">BLACK FOX</div><b>Итоги недели</b></div>
+      <aside>${period}<small>${esc(r.name || '')}</small></aside></div>
       <div class="rings">
-        ${ring(logged / r.days.length, C.silver, `${logged}<small>/${r.days.length}</small>`, 'с записями', 'Записи')}
-        ${ring(avgP / 100, avgP == null ? C.silver : [C.orange, C.silver, C.green][grade(avg, t.calories, 'range')], avgP == null ? fmt(avg) : `${avgP}<small>%</small>`, `${fmt(avg)} ккал`, 'Калории')}
-        ${ring(inNorm == null ? 0 : inNorm / r.days.length, C.green, inNorm ?? '—', `${plural(inNorm ?? 0, 'день', 'дня', 'дней')} в цели`, 'В норме')}
+        ${ring(logged/7,'#90caff',logged+'<small>/7</small>','дней','Записи')}
+        ${ring(ratio/100,ratio==null?C.silver:[C.orange,C.silver,C.green][grade(av.calories,t.calories,'range')],ratio==null?fmt(av.calories):ratio+'<small>%</small>',ratio==null?'ккал в день':fmt(av.calories)+' ккал',ratio==null?'Калории':'К плану')}
+        ${ring(inNorm/7,'#86DFB5',inNorm==null?'—':inNorm+'<small>/7</small>',inNorm==null?'без плана':'дней','В цели')}
       </div>
-      ${summary.replace('data-prio="9"', 'data-prio="2"')}
-      <div class="card chart">
-        <div class="titlerow"><div class="title caps">Калории по дням</div>${t.calories ? `<div class="side num"><span style="color:${C.norm}">- - -</span> норма ${fmt(t.calories)}</div>` : ''}</div>
-        ${dayBars(r.days, t.calories, null, { height: 112 + (r.__extra || 0), colorByGrade: true })}
-      </div>
-      ${rows.length ? `<div class="card" data-prio="3">
-        <div class="titlerow"><div class="title caps">Питание · в среднем за день</div>${t.calories ? `<div class="legend"><span><i style="background:${C.orange}"></i>мимо</span><span><i style="background:${C.green}"></i>в цели</span></div>` : ''}</div>
-        <div class="cells">
-          ${rows.map(([name, v, tg, kind]) => `<div class="cell"><div class="name caps">${name}</div>
-            <div class="v num"><b>${fmt(v)}</b><span>${tg ? ` / ${fmt(tg)}` : ' г'}</span></div>${seg(grade(v, tg, kind))}</div>`).join('')}
-        </div>
-      </div>` : ''}
-      ${e ? `<div class="card energy" data-prio="7">
+      ${e ? `<div class="card energy">
         <div><div class="name caps">Съедено · день</div><b class="num">${fmt(e.eaten)}<span>ккал</span></b></div>
-        <div><div class="name caps">Потрачено · день</div><b class="num">${fmt(e.burned)}<span>ккал</span></b></div>
-        <div><div class="name caps">За ${e.days} ${plural(e.days, 'день', 'дня', 'дней')}</div><b class="num" style="color:${e.balance <= 0 ? C.green : C.orange}">≈ ${e.balance <= 0 ? '−' : '+'}${fmt(Math.abs(e.balance))}<span>ккал</span></b>
-          <div class="tiny num">≈ ${fmt(Math.abs(kg), 1)} кг ${e.balance <= 0 ? 'дефицита' : 'профицита'}</div></div>
+        <div><div class="name caps">Расход · день</div><b class="num">${fmt(e.burned)}<span>ккал</span></b></div>
+        <div><div class="name caps">Баланс · ${e.days===7?'неделя':e.days+' дн.'}</div><b class="num" style="color:#99ceff">${change(e.balance,0)}<span>ккал</span></b></div>
       </div>` : ''}
-      ${activityCard(r.workouts, r.supplements, 'Тренировки и БАД за неделю')}
-      ${checkinCard(r.checkin, 'Самочувствие · в среднем')}
-      ${hasWeight ? weightCard(w, { height: 92, compact: true }).replace('class="card chart"', 'class="card chart" data-prio="6"') : weightHint()}
-      <div class="spacer"></div>${foot}`;
+      <div class="card insight"><div class="bar" style="background:#8dcaff"></div><div>
+        <div class="t">${logged===7?'Все 7 дней с записями':'Дней с записями · '+logged+' из 7'}</div>
+        <div class="d">${facts.join(' ') || 'Средние рассчитаны по дням с записями о питании.'}</div>
+      </div></div>
+      ${comparison(r)}
+      ${rows.length ? `<div class="card"><div class="title caps">Питание · в среднем за день, г</div>
+        <div class="cells">${rows.map(([name,v,tg,kind])=>`<div class="cell"><div class="name caps">${name}</div>
+        <div class="v num"><b>${fmt(v)}</b><span>${tg?' / '+fmt(tg):''}</span></div>${seg(grade(v,tg,kind))}</div>`).join('')}</div></div>` : ''}
+      ${check}
+      ${notes.length?`<div class="weeknotes">${notes.join('　·　')}</div>`:''}
+      ${dayCharts({...r,last7:r.days,avg7:av})}
+      ${foot}`;
   }
 
-  // Всё, что не влезает в лист 540×960, убираем — сначала наименее важное (меньший data-prio).
-  // Из двух наименее важных блоков убираем тот, которого хватит, — чтобы не оставлять дыру.
   function fit(el) {
     for (let guard = 0; guard < 12; guard++) {
       const over = el.scrollHeight - el.clientHeight;
@@ -619,30 +630,18 @@
   window.renderCard = function (data) {
     const el = document.getElementById('card');
     el.style.removeProperty('--extra');
-    el.classList.toggle('daily', data.kind !== 'week');
-    const draw = (extra) => {
-      const r = { ...data, __extra: extra };
-      el.innerHTML = r.kind === 'week' ? renderWeek(r) : renderDay(r);
-    };
-    draw(0);
+    el.classList.add('daily');
+    el.classList.toggle('weekly', data.kind === 'week');
+    el.innerHTML = data.kind === 'week' ? renderWeek(data) : renderDay(data);
     return document.fonts.ready.then(() => {
       fit(el);
-      if (data.kind === 'day') {
-        const blocks = [...el.children].filter(node => node.offsetHeight);
-        const padded = blocks.filter(node => node.matches('.card,.rings,.dayplots'));
-        const css = getComputedStyle(el);
-        const free = el.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom)
-          - (blocks.length - 1) * parseFloat(css.rowGap)
-          - blocks.reduce((sum, node) => sum + node.getBoundingClientRect().height, 0);
-        el.style.setProperty('--extra', Math.max(0, Math.floor(free / (2 * padded.length + blocks.length))) + 'px');
-        return;
-      }
-      // Осталось пустое место внизу — отдаём его графику калорий.
-      const spare = el.querySelector('.spacer')?.offsetHeight || 0;
-      if (data.kind === 'week' && spare > 24) {
-        draw(Math.min(spare - 12, 220));
-        fit(el);
-      }
+      const blocks = [...el.children].filter(node => node.offsetHeight);
+      const padded = blocks.filter(node => node.matches('.card,.rings,.dayplots'));
+      const css = getComputedStyle(el);
+      const free = el.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom)
+        - (blocks.length - 1) * parseFloat(css.rowGap)
+        - blocks.reduce((sum, node) => sum + node.getBoundingClientRect().height, 0);
+      el.style.setProperty('--extra', Math.max(0, Math.floor(free / (2 * padded.length + blocks.length))) + 'px');
     });
   };
 
