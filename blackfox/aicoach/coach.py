@@ -12,7 +12,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from aicoach import context, providers
+from aicoach import context, providers, week_review
 from aicoach.models import (
     AiHandoff, AiMemory, AiMessage, AiPlan, AiSummary, AiUsage)
 
@@ -486,21 +486,31 @@ def reply(user, text):
     line = AiMessage.objects.create(user=user, role=AiMessage.Role.USER,
                                     text=text)
     today = today_of(user)
-    brief = context.build(user, today)
+    review = week_review.requested(text)
     try:
-        system = system_for(brief)
-        if (text.lower().startswith(DYNAMICS_ASK.lower())
-                and brief['diary'] and not brief['careful']):
-            system += '\n\n' + DYNAMICS
-        raw = complete(user, AiUsage.Kind.REPLY, system, history(user),
-                       brief)
+        if review:
+            facts = week_review.facts(user, today, *review)
+            brief = {'text': '\n'.join(facts), 'coach': None}
+            raw = complete(user, AiUsage.Kind.REPLY,
+                           week_review.SYSTEM + brief['text'],
+                           [{'role': 'user', 'content': text}], brief,
+                           max_tokens=1200)
+        else:
+            brief = context.build(user, today)
+            system = system_for(brief)
+            if (text.lower().startswith(DYNAMICS_ASK.lower())
+                    and brief['diary'] and not brief['careful']):
+                system += '\n\n' + DYNAMICS
+            raw = complete(user, AiUsage.Kind.REPLY, system, history(user),
+                           brief)
     except providers.ProviderError:
         line.delete()  # unanswered: neither kept nor counted
         raise
     data = parse(raw)
     with transaction.atomic():
-        remember(user, data.get('remember'))
-        agree(user, data.get('agree'), today)
+        if not review:
+            remember(user, data.get('remember'))
+            agree(user, data.get('agree'), today)
         message = coach_message(user, data, brief)
     summarize(user)  # after the answer is saved, outside its transaction
     return message  # noqa: R504
