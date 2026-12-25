@@ -105,3 +105,28 @@ class CycleTests(APITestCase):
             self.assertEqual(response.status_code, 204)
         data = self.client.get('/api/integrations/sources/').json()
         self.assertEqual(data['pending'], {'nights': True})
+
+    def test_recent_request_and_incomplete_score(self):
+        self.row.update(score_state='PENDING_SCORE', score=None,
+                        step_count=304)
+        with patch('programs.whoop.access_token', return_value='test'), (
+                patch('programs.whoop.remote')) as remote:
+            remote.return_value = dict(records=[self.row], next_token='x')
+            self.assertEqual(self.client.post(URL).status_code, 200)
+            remote.assert_called_once_with(
+                'GET', '/developer/v2/cycle?limit=25', 'test')
+        day = self.client.get('/api/activity/').json()['days'][0]
+        self.assertEqual(day['steps'], 304)
+        self.assertIsNone(day['strain'])
+
+    def test_invalid_old_record_and_foreign_member(self):
+        bad = dict(self.row, start='invalid')
+        with patch('activity.cycles.pages',
+                   return_value=[dict(records=[self.row, bad])]):
+            self.assertEqual(self.client.post(URL).status_code, 200)
+        self.assertEqual(WhoopCycle.objects.count(), 1)
+        self.row['id'] = 5
+        with patch('activity.cycles.pages', return_value=[dict(
+                records=[self.row, dict(self.row, user_id=999)])]):
+            self.assertEqual(self.client.post(URL).status_code, 502)
+        self.assertEqual(WhoopCycle.objects.count(), 1)

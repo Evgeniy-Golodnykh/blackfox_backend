@@ -49,8 +49,10 @@ def fetch(link):
 
 
 def pages(link, endpoint, end, days, deadline):
-    params = dict(start=(end - timedelta(days=days)).isoformat(),
-                  end=end.isoformat(), limit=25)
+    params = {'limit': 25}
+    if days is not None:
+        params.update(start=(end - timedelta(days=days)).isoformat(),
+                      end=end.isoformat())
     token = whoop.access_token(link)
     refreshed = False
     for _ in range(12):
@@ -66,7 +68,7 @@ def pages(link, endpoint, end, days, deadline):
             refreshed = True
             continue
         yield page
-        if not page.get('next_token'):
+        if days is None or not page.get('next_token'):
             return
         params['nextToken'] = page['next_token']
     raise whoop.WhoopError('unavailable')

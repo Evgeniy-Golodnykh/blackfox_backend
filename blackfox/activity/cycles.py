@@ -73,30 +73,60 @@ def mask(c, keys):
 def readings(link, history=False):
     end = now()
     zone = zone_of(link.user)
-    recent = WhoopCycle.objects.filter(
-        user=link.user, member=link.member, start__gte=end - timedelta(days=3))
-    window = 182 if history else (7 if recent.exists() else 60)
+    # Recent cycles include the open cycle. Avoid relying on date filters
+    # or pagination for the first screen and regular foreground refresh.
+    window = {'1': 182, '28': 28}.get(history)
+    invalid = False
+    seen = False
     for page in pages(link, 'cycle', end, window, monotonic() + 22):
         for row in page['records']:
             if row['user_id'] != link.member:
                 raise whoop.WhoopError('conflict')
-            if row['score_state'] != 'SCORED':
+            try:
+                entry = parse_cycle(row, zone, end)
+            except (KeyError, ValueError, OverflowError, TypeError):
+                invalid = True
                 continue
-            start = parse_datetime(row['start'])
-            if not start or is_naive(start):
-                raise ValueError
-            if not end - timedelta(days=window + 1) <= start <= end:
-                continue
-            score = row['score']
-            kj = score.get('kilojoule')
-            strain = score.get('strain')
-            if strain is not None and number(strain) > 21:
-                raise ValueError
-            yield number(row['id']), dict(
-                start=start, date=start.astimezone(zone).date(),
-                steps=row.get('step_count', score.get('step_count')),
-                partial=not row.get('end'), strain=strain,
-                kcal=round(number(kj) / 4.184) if kj is not None else None)
+            if entry:
+                seen = True
+                yield entry
+    if invalid and not seen:
+        raise ValueError
+
+
+def parse_cycle(row, zone, end):
+    start = parse_datetime(row['start'])
+    if not start or is_naive(start):
+        raise ValueError
+    if not end - timedelta(days=183) <= start <= end:
+        return None
+    key = row['id']
+    if type(key) is not int or not 0 < key < 2**63:
+        raise ValueError
+    steps = row.get('step_count')
+    score = row.get('score') if row.get('score_state') == 'SCORED' else {}
+    if not isinstance(score, dict):
+        score = {}
+    if steps is None:
+        steps = score.get('step_count')
+    fields = dict(start=start, date=start.astimezone(zone).date(),
+                  partial=not row.get('end'), steps=steps)
+    add_score(fields, score)
+    if not score and steps is None:
+        return None
+    return key, fields
+
+
+def add_score(fields, score):
+    if score.get('strain') is not None:
+        strain = number(score['strain'])
+        if strain > 21:
+            raise ValueError
+        fields['strain'] = strain
+    if score.get('kilojoule') is not None:
+        fields['kcal'] = round(number(score['kilojoule']) / 4.184)
+    elif 'kilojoule' in score:
+        fields['kcal'] = None
 
 
 class CycleSync(APIView):
@@ -117,16 +147,16 @@ class CycleSync(APIView):
         if not keys:
             return Response({'count': 0})
         try:
-            history = request.query_params.get('history') == '1'
+            history = request.query_params.get('history')
             rows = list(readings(link, history))
         except whoop.WhoopError as exc:
             if str(exc) == 'expired':
                 link.outcome = 'expired'
                 link.save(update_fields=['outcome'])
-            return Response(status=502)
+            return Response({'reason': str(exc)}, status=502)
         except (KeyError, ValueError, TypeError, OverflowError,
                 AttributeError):
-            return Response(status=502)
+            return Response({'reason': 'invalid_cycle'}, status=502)
         for key, fields in rows:
             save_cycle(link, key, fields, keys)
         providers.mark(user, 'cycles')
@@ -136,9 +166,9 @@ class CycleSync(APIView):
 def save_cycle(link, key, fields, keys):
     steps = fields.pop('steps')
     if 'energy' not in keys:
-        fields.pop('kcal')
+        fields.pop('kcal', None)
     if 'strain' not in keys:
-        fields.pop('strain')
+        fields.pop('strain', None)
     cycle, _ = WhoopCycle.objects.update_or_create(
         user=link.user, member=link.member, cycle=key, defaults=fields)
     if 'steps' in keys and providers.ready() and type(steps) is int:
