@@ -562,6 +562,10 @@ def build(user, variant, params, today):
     """The template's data for this person, or None (nothing to show).
     Raises ValueError for parameters that make no sense."""
 
+    # Both series use the same permission checks and field selection.
+    if 51 <= variant <= 100:
+        data = build(user, variant - 50, params, today)
+        return dict(data, variant=variant) if data else None
     group = GROUPS.get(variant)
     if group is None:
         raise ValueError('variant')

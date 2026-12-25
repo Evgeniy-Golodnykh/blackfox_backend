@@ -1,11 +1,11 @@
 <!doctype html>
 <!--
-  Картинки «Поделиться» (как у Strava): 29 вариантов — питание за день и за
+  Картинки «Поделиться» (как у Strava): 100 вариантов — питание за день и за
   неделю, вес, программа тренировок, серия дней в норме, «до и после»
   по фото прогресса (21, 22 — целая картинка для сторис, не наклейка). share/render.py открывает этот файл в
   headless Chromium, вызывает window.renderShare(data) и снимает #sticker в
   PNG с прозрачным фоном: человек кладёт картинку на своё фото в сторис.
-  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #29.
+  Данные — share/data.py. Без вызова показывает пример: share.html#1 … #100.
   Макеты — docs/share-cards/ в репозитории приложения.
 -->
 <html lang="ru">
@@ -151,7 +151,45 @@
   .rc .n { font-family: 'Tektur'; font-weight: 600; font-size: 58px; line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
   .rc .n small { font-size: 24px; margin-left: 4px; letter-spacing: 0; }
   .rc .k { margin-top: 8px; }
-.dark .pill{border-radius:10px}.dark .sub,.dark .k{color:#bbcadb}.dark .line{background:#ffffff20}</style>
+.dark .pill{border-radius:10px}.dark .sub,.dark .k{color:#bbcadb}.dark .line{background:#ffffff20}#sticker.mono {color:white;filter:grayscale(1);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#sticker.mono:not(.story){padding:26px 26px 21px;border-radius:26px;background:var(--surface);text-shadow:none}
+#sticker.mono.story{background:var(--surface)}
+.mono .pb{background:transparent}
+.mono .k,.mono .sub,.mono .brand,.mono .t{color:#efefef!important}
+.mono .pill{color:#fff;background:#ffffff1a;border:1px solid #ffffff36;border-radius:30px}
+.mono .line{background:#ffffff45}
+.mono .grid{gap:6px}
+.mono .grid .cell{min-width:0}
+.mono .cell .n{font-size:26px}
+.mono .cell .k{letter-spacing:.08em}
+.mono .hero{letter-spacing:-.055em}
+.mono .hero small{letter-spacing:-.02em}
+#sticker.air{ text-shadow:0 2px 6px #0007 }
+#sticker.ink{filter:grayscale(1) invert(1)}
+#sticker.mini{text-align:left}
+.ink .pairMini img{filter:invert(1)}
+.mini .hero .symbol{width:.82em;height:.82em}
+.mini .sub{font-variant-numeric:tabular-nums}
+.signature{display:flex;align-items:center;gap:8px;font:600 16px Tektur;letter-spacing:.09em;border-bottom:1px solid #ffffff52;padding-bottom:13px;margin-bottom:18px}
+.signature svg{width:26px;height:24px}
+.signature em{margin-left:auto;font:600 12px Montserrat;letter-spacing:0}
+.mini .t{font-size:13px;letter-spacing:.14em}
+.mini .hero{font-size:76px;margin:6px 0 10px}
+.mini .hero small{font-size:23px;margin-left:10px}
+.mini .sub{font-size:16px;line-height:1.4;margin-top:8px}
+.meter{height:5px;border-radius:6px;background:#ffffff38;margin:16px 0;overflow:hidden}
+.meter i,.ticks i{display:block;background:white;height:100%}
+.ticks,.pairMini{display:flex;gap:8px;align-items:end;margin:14px 0}
+.ticks i{flex:1;height:14px;border-radius:3px}
+.pairMini div{flex:1;text-align:center;font-size:12px}
+.pairMini img{display:block;width:100%;aspect-ratio:1;object-fit:cover;margin-bottom:6px}
+#sticker.accent{filter:none}
+#sticker.accent.ink{filter:invert(1)}
+.accent .signature,.accent .logo,.accent .logoStack,.accent .at,.accent .brand,.accent .pill,.accent .goals,.accent .flame,.accent .k,.accent .sub,.accent .t{filter:grayscale(1)}
+.accent .hero small,.accent .n small{color:#fff}
+.accent .meter i{background:var(--highlight)}
+.accent .stamp{border-color:currentColor;background:none}
+</style>
 </head>
 <body>
 <div id="sticker"></div>
@@ -225,10 +263,10 @@
   const big=(v,unit='',color=W)=>`<div class="hero" style="color:${color};font-size:64px">${v}${unit?'<small>'+unit+'</small>':''}</div>`;
   const cap=(title,when,color=G)=>`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;gap:8px"><div class="k" style="color:${color};text-align:left">${title}</div><div class="k" style="letter-spacing:.08em">${esc(when)}</div></div>`;
   const dial=(v,unit,ratio,color)=>ring(ratio,152,10,color,`<div class="n" style="font-size:42px;font-weight:600">${v}<span style="font-size:20px">${unit}</span></div>`);
-  const stripe=(items)=>`<div style="display:flex;gap:4px;border-radius:20px;overflow:hidden;height:12px;margin:20px 0 10px">${items.filter(([n])=>n>0).map(([v,c])=>`<div style="flex:${v};background:${c}"></div>`).join('')}</div>`;
+  const stripe=(items)=>`<div class="stripe" style="display:flex;gap:4px;border-radius:20px;overflow:hidden;height:12px;margin:20px 0 10px">${items.map(([v,c],i)=>[v,c,i]).filter(([n])=>n>0).map(([v,c,i])=>`<div data-tone="${i}" style="flex:${v};background:${c}"></div>`).join('')}</div>`;
   const device=(title,body,color=G,style='dark')=>[style,'logoSmall',d=>
     cap(title,d.date,color)+body(d)+`<div class="k" style="margin-top:20px;letter-spacing:.15em">WHOOP${d.partial?' · День идёт':''}</div>`];
-  const tiles=(count,total,color)=>`<div style="display:flex;gap:5px;margin:18px 0">${Array.from({length:total},(_,i)=>`<div style="flex:1;height:22px;border-radius:5px;background:${i<count?color:'#ffffff22'}"></div>`).join('')}</div>`;
+  const tiles=(count,total,color)=>`<div class="tiles" style="display:flex;gap:5px;margin:18px 0">${Array.from({length:total},(_,i)=>`<div style="flex:1;height:22px;border-radius:5px;background:${i<count?color:'#ffffff22'}"></div>`).join('')}</div>`;
   const V = {
     32: device('Восстановление',d=>dial(num(d.recovery),'%',d.recovery/100,zone(d.recovery)),mint),
     33: device('Время сна',d=>`<svg width="51" height="51" viewBox="0 0 40 40"><path fill="${lilac}" d="M19 2a18 18 0 1 0 19 24A20 20 0 0 1 19 2"/><path fill="white" d="M30 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/></svg>`+big(clock(d.minutes),'',lilac)+'<div class="sub">часы · минуты</div>',lilac,'clear'),
@@ -628,20 +666,140 @@
     }
   }
 
+  // Short, independently composed versions for overlaying a photo.
+  function shortCard(id,d) {
+    const macros = () => 'Б '+d.protein+'   /   Ж '+d.fat+'   /   У '+d.carbs+' г';
+    const day = (d.date || d.range || (id===21?'':d.period) || '') + (d.partial?' · День идёт':'');
+    const ratio = (a,b) => b ? a/b : null;
+    const series = {
+      1:()=>['Питание',num(d.calories),'ккал',macros(),ratio(d.calories,d.target)],
+      2:()=>['Энергобаланс',signed(d.balance,num),'ккал',num(d.eaten)+' получено  /  '+num(d.burned)+' расход'],
+      3:()=>['Белок',num(d.protein),'г',macros(),ratio(d.protein,d.targets?.protein)],
+      4:()=>['Неделя',d.logged,'из 7','Дни с записями',d.logged/7],
+      5:()=>['Питание за неделю',num(d.calories),'ккал','Среднее за день'],
+      6:()=>['Вес',dec(d.end),'кг',signed(d.change,dec)+' кг',null,spark(d.points,336,50,true)],
+      7:()=>['Динамика веса',signed(d.change,dec),'кг',dec(d.start)+' → '+dec(d.end)+' кг'],
+      8:()=>[d.title||d.program,d.hero,d.heroLabel,d.program],
+      9:()=>['Тренировка','✓','Готово',d.title||d.program],
+      10:()=>[d.title,d.workouts,'трен.',d.finished?'Программа завершена':'День '+d.day+' из '+d.total,d.percent==null?null:d.percent/100],
+      11:()=>['Углеводы',num(d.carbs),'г',num(d.calories)+' ккал',ratio(d.carbs,d.targets?.carbs)],
+      12:()=>['Мой день',num(d.calories),'ккал',d.target?'Цель '+num(d.target)+' ккал':''],
+      13:()=>['Дни в норме',d.inNorm,'из 7','Дней за неделю',d.inNorm/7],
+      14:()=>['Средний белок',d.protein,'г',macros()],
+      15:()=>['Моя неделя',d.inNorm,'в норме','Пн   Вт   Ср   Чт   Пт   Сб   Вс',null,'<div class="ticks">'+d.days.map(x=>'<i style="opacity:'+(x.norm==null?.12:x.norm?1:.4)+'"></i>').join('')+'</div>'],
+      16:()=>[d.program,d.done,'/ '+d.rows.length,'Неделя '+d.week,ratio(d.done,d.rows.length)],
+      17:()=>[d.program,d.percent,'%',d.done+' из '+d.planned+' тренировок',d.percent/100],
+      18:()=>[d.title||d.program,d.day,'/ '+d.total,d.sections.map(x=>x.title).join(' · ')],
+      19:()=>['В норме',d.streak,d.streakWord,'Без перерыва'],
+      20:()=>['Моя серия','×'+d.streak,'','Дней подряд в норме'],
+      21:()=>['До и после',d.period,'',d.weight==null?'':signed(d.weight,dec)+' кг',null,photoPair(d,false)],
+      22:()=>['Мой прогресс',d.waist!=null?signed(d.waist,dec):d.period,d.waist!=null?'см':'',d.waist!=null?'Талия':'',null,photoPair(d,true)],
+      23:()=>[d.head,d.logged,d.loggedWord,d.title+' · Дневник питания'],
+      24:()=>[d.title,d.normPct,'%','Дней в норме',d.normPct/100],
+      25:()=>['Достижение','✓','',window.BFNMedal.medalArt(d.medal).title],
+      26:()=>['Тренировки',d.count,'за неделю',d.rows.map(x=>x.day).join(' / ')],
+      27:()=>['Нагрузка',d.load,'ед.',d.minutes+' мин · учтено '+d.measured+' из '+d.count],
+      28:()=>['Объём',num(d.volume),'кг',d.sets+' подх. · '+d.reps+' повт.'],
+      29:()=>[d.hidden||!d.name?'Максимум':d.name,d.kg,'кг','× '+d.reps+' повт.'],
+      30:()=>['Этап',d.day,'из '+d.total,d.program,ratio(d.day,d.total)],
+      31:()=>[d.program,d.hero==='✓'?'Готово':d.hero,'',d.title],
+      32:()=>['Восстановление',d.recovery,'%','WHOOP',d.recovery/100],
+      33:()=>['Ночной сон',clock(d.minutes),'ч',''],
+      34:()=>['HRV',num(d.hrv),'мс','Вариабельность пульса'],
+      35:()=>['Пульс покоя',num(d.resting),'уд/мин',''],
+      36:()=>['Глубокий + REM',clock(d.deep+d.rem),'','Глубокий '+clock(d.deep)+'   /   REM '+clock(d.rem)],
+      37:()=>['Сон',clock(d.minutes),'','Потребность '+clock(d.needed),ratio(d.minutes,d.needed)],
+      38:()=>['Эффективность сна',num(d.efficiency),'%','Регулярность '+num(d.consistency)+'%',d.efficiency/100],
+      39:()=>['Активность',num(d.steps),'шагов',''],
+      40:()=>['Strain',dec(d.strain),'/ 21','Дневная нагрузка',d.strain/21],
+      41:()=>['Расход',num(d.kcal),'ккал','За день'],
+      42:()=>['Нагрузка и восстановление',dec(d.strain),'Strain','Восстановление '+d.recovery+'%',d.recovery/100],
+      43:()=>['Утро',d.recovery,'%','HRV '+num(d.hrv)+' мс · Пульс '+num(d.resting)+' уд/мин'],
+      44:()=>['Жиры',d.fat,'г',macros(),ratio(d.fat,d.targets?.fat)],
+      45:()=>['Расход за день',num(d.burned),'ккал','Баланс '+signed(d.balance,num)+' ккал'],
+      46:()=>['Ритм недели',num(d.calories),'ккал','В среднем за день',null,weekBars(d.days)],
+      47:()=>['В норме',num(100*d.inNorm/d.logged),'%',d.inNorm+' из '+d.logged+' дней с записями',ratio(d.inNorm,d.logged)],
+      48:()=>['Вес в начале',dec(d.start),'кг','Сейчас '+dec(d.end)+' кг'],
+      49:()=>['Серия',d.streak,d.streakWord,'В норме подряд',null,'<div class="ticks">'+Array.from({length:7},(_,i)=>'<i style="opacity:'+(i<((d.streak-1)%7+1)?1:.2)+'"></i>').join('')+'</div>'],
+      50:()=>[d.program,'№ '+d.day,'✓',d.title]
+    };
+    const [label,value,unit,note,progress,extra] = series[id]();
+    const meter = Number.isFinite(progress) ? '<div class="meter"><i style="width:'+Math.max(0,Math.min(100,100*progress))+'%"></i></div>' : '';
+    return '<div class="signature">'+LOGO+'<span>BFN</span><em>'+esc(day)+'</em></div>'+
+      '<div class="t">'+esc(label)+'</div><div class="hero">'+esc(value)+'<small>'+esc(unit||'')+'</small></div>'+
+      (extra||'')+meter+(note?'<div class="sub">'+esc(note)+'</div>':'');
+  }
+  function photoPair(d,round) {
+    return '<div class="pairMini">'+[d.before,d.after].map(x=>'<div><img style="border-radius:'+(round?'50%':'12px')+'" src="'+esc(x.src)+'">'+esc(x.short)+'</div>').join('')+'</div>';
+  }
+  function weekBars(days) {
+    const max=Math.max(1,...days.map(x=>x.calories||0));
+    return '<div class="ticks bars">'+days.map(x=>'<i style="height:'+Math.max(2,56*(x.calories||0)/max)+'px"></i>').join('')+'</div>';
+  }
+  // Only the data layer receives colour. The background keeps its alpha.
+  const accents = {
+    3:'food', 6:'sky', 9:'mint', 17:'lime', 20:'apricot', 27:'sky', 28:'lime',
+    32:'recovery', 33:'iris', 36:'sleep', 37:'iris', 40:'sky', 42:'dual',
+    44:'food', 49:'apricot',
+    51:'lime', 53:'mint', 56:'sky', 59:'mint', 67:'lime', 69:'apricot',
+    77:'sky', 78:'lime', 82:'recovery', 83:'iris', 84:'mint', 85:'rose',
+    89:'lime', 90:'sky', 96:'apricot'
+  };
+  window.accentIds = Object.keys(accents).map(Number);
+  function paintMetrics(el, data, surface) {
+    const id = data.variant, family = accents[id];
+    if (!family) return;
+    const palette = {
+      sky:['73ccff','005589'], mint:['65edc2','00644c'], lime:['c8f76c','486400'],
+      rose:['ff8e9f','a11b43'], apricot:['ffb467','8d4100'], iris:['c5a5ff','6636ab'],
+      pink:['f592dc','912070']
+    };
+    const ink = surface === 'ink';
+    const color = key => {
+      const pair = palette[key];
+      // The parent inverts white text in ink mode.
+      return '#' + (ink ? (0xffffff ^ parseInt(pair[1],16)).toString(16).padStart(6,'0') : pair[0]);
+    };
+    el.classList.add('accent');
+    const recovery = data.recovery >= 67 ? 'mint' : data.recovery >= 34 ? 'apricot' : 'rose';
+    const tones = {dual:[recovery,'sky'], recovery:[recovery], sleep:['sky','iris','pink'],food:['mint','apricot','sky']};
+    const keys = tones[family] || [family];
+    const main = color(keys[0]);
+    const pick = i => color(keys[i % keys.length]);
+    const all = (selector,fn) => el.querySelectorAll(selector).forEach(fn);
+    el.style.setProperty('--highlight',main);
+    all('.ring circle[stroke-dasharray]',(node,i)=>node.style.stroke=pick(id===3?Math.max(0,i-1):i));
+    all('.chart path',node=>node.style.stroke=main);
+    all('.chart circle:last-child',node=>node.style.fill=main);
+    all('.stripe > div',node=>node.style.background=pick(Number(node.dataset.tone)));
+    if (id===49) all('.tiles > div',(node,i)=>node.style.background=i<(data.streak%7||7)?main:'#ffffff22');
+    if (id===96) all('.bars i',(node,i)=>node.style.background=data.days[i].calories ? main : '#ffffff40');
+    if (id===33) all('svg > path:first-child',node=>node.style.fill=main);
+    if (id===3) all('.ring circle[stroke-dasharray]',(node,i)=>{if(!i)node.style.stroke='white'});
+    if (id>50 || [9,20,27,28,33,49].includes(id))
+      all('.hero, .stamp, :scope > .n',node=>node.style.color=main);
+  }
   window.renderShare = function (data) {
-    const [style, footer, body, narrow] = V[data.variant];
+    const mini = data.variant > 50;
+    const id = mini ? data.variant - 50 : data.variant;
+    const [style, footer, body, narrow] = mini ? ['mini','none',d=>shortCard(id,d)] : V[id];
     const el = document.getElementById('sticker');
     el.className = style + (narrow ? ' narrow' : '');
-    // For the bot: a photo can't be see-through, so a plain dark backdrop.
-    el.style.cssText = data.solid && style !== 'story' ? 'border-radius:0;background:#111213' : '';
+    const backgrounds = {air:'transparent',ink:'transparent',smoke:'rgba(0,0,0,.60)',mist:'rgba(0,0,0,.32)',black:'#090909'};
+    const surface = data.solid || [21,22].includes(data.variant) ? 'black' : data.surface || (style.startsWith('clear')?'air':'smoke');
+    el.style.cssText = '';
+    el.style.setProperty('--surface', backgrounds[surface] || backgrounds.smoke);
+    el.classList.add('mono',surface);
     el.innerHTML = body(data) + footers[footer]();
     drawSymbols(el);
-    return document.fonts.ready.then(() => {
+    paintMetrics(el,data,surface);
+    return Promise.all([document.fonts.ready,...Array.from(el.querySelectorAll('img'),img=>img.decode())]).then(() => {
       if (style === 'story') fitStory(el);
-      for (const hero of el.querySelectorAll('.hero')) {
+      for (const hero of el.querySelectorAll('.hero, .cell .n')) {
         let size = parseFloat(getComputedStyle(hero).fontSize);
-        while (hero.scrollWidth > hero.clientWidth + 1 && size > 22)
+        while (hero.scrollWidth > hero.clientWidth + 1 && size > 15)
           hero.style.fontSize = (--size) + 'px';
+        if (hero.scrollWidth > hero.clientWidth + 1) hero.style.whiteSpace = 'normal';
       }
     });
   };
@@ -687,9 +845,10 @@
     const recap = { kind: 'month', head: 'Итоги месяца', title: 'Ноябрь 2026', weight: -3.4, weightFrom: 86.1, weightTo: 82.7, normPct: 73, logged: 28, loggedWord: 'дней', streak: 12, streakWord: 'дней' };
     const watch = {date:'3 декабря',minutes:454,light:250,deep:88,rem:116,needed:490,
       efficiency:94,consistency:86,hrv:82,resting:54,recovery:79,kcal:2380,steps:10840,strain:14.2};
-    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak, photos, photos, recap, recap, { medal: 'sp-run-5', date: '2 декабря 2026' }, {range:'24–30 ноября',count:3,rows:[{day:'Пн',titles:['Силовая','Бег']},{day:'Чт',titles:['Гребля']}]}, {range:'24–30 ноября',count:3,measured:2,minutes:90,load:630}, {range:'24–30 ноября',volume:4810,sets:9,reps:67}, {range:'24–30 ноября',kg:85,reps:6,previous:80,name:'Присед со штангой'}, workout, workout,...Array(12).fill(watch),day,day,week,week,weight,streak,workout][n];
+    const data = [null, day, day, day, week, week, weight, weight, workout, workout, program, day, day, week, week, week, pweek, progress, content, streak, streak, photos, photos, recap, recap, { medal: 'sp-run-5', date: '2 декабря 2026' }, {range:'24–30 ноября',count:3,rows:[{day:'Пн',titles:['Силовая','Бег']},{day:'Чт',titles:['Гребля']}]}, {range:'24–30 ноября',count:3,measured:2,minutes:90,load:630}, {range:'24–30 ноября',volume:4810,sets:9,reps:67}, {range:'24–30 ноября',kg:85,reps:6,previous:80,name:'Присед со штангой'}, workout, workout,...Array(12).fill(watch),day,day,week,week,weight,streak,workout][(n-1)%50+1];
     document.body.className = 'demo';
-    window.renderShare({ ...data, variant: n });
+    window.example = { ...data, variant:n };
+    window.ready = window.renderShare(window.example);
   }
 })();
 </script>

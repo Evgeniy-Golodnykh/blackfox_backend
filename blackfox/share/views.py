@@ -28,7 +28,7 @@ from .render import render
 
 PARAMS = ('date', 'weeks', 'log', 'program', 'day', 'before', 'after',
           'pose', 'kind', 'start', 'medal', 'sessions', 'hidden',
-          'preview')
+          'preview', 'surface')
 # Whole pictures with the client's photos, not stickers.
 STORY_VARIANTS = (21, 22, 24)
 LINK_SALT = 'share-file'
@@ -60,6 +60,9 @@ def picture(user, variant, params):
         return None, Response({'detail': 'Пока нечем поделиться: нет '
                                'данных за этот период.'},
                               status=status.HTTP_404_NOT_FOUND)
+    surface = params.get('surface')
+    if surface in ('air', 'ink', 'smoke', 'black', 'mist'):
+        data['surface'] = surface
     png = render(data)
     if png is None:
         return None, Response({'detail': 'Не получилось нарисовать '
@@ -143,7 +146,7 @@ class SendView(APIView):
         png, error = picture(request.user, variant, params)
         if error:
             return error
-        caption = ('Ваша картинка «До и после» для сторис — отметьте '
+        caption = ('Ваша картинка для сторис — отметьте '
                    '@blackfox_nutrition 🦊' if variant in STORY_VARIANTS else
                    'Ваша картинка для сторис. Сохраните её и наложите на '
                    'своё фото — отметьте @blackfox_nutrition 🦊')

@@ -385,6 +385,26 @@ class ViewTests(APITestCase):
         food(self.anna, TODAY)
         self.client.force_authenticate(self.anna)
 
+    def test_compact_background_in_signed_download(self):
+        params = {'variant': 51, 'surface': 'mist'}
+        with mock.patch('share.views.render', return_value=PNG) as render:
+            self.client.get('/api/share/image/', params)
+            preview = render.call_args.args[0]
+            self.assertEqual(preview['surface'], 'mist')
+            self.assertEqual(preview['variant'], 51)
+            url = self.client.post('/api/share/link/', params).json()['url']
+            self.client.force_authenticate(None)
+            self.assertEqual(self.client.get(url).status_code, 200)
+            self.assertEqual(render.call_args.args[0], preview)
+
+    def test_compact_requires_same_data(self):
+        for variant in (2, 52):
+            response = self.client.get('/api/share/image/', {
+                'variant': variant})
+            self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.client.get(
+            '/api/share/image/?variant=101').status_code, 400)
+
     def test_preview_matches_download(self):
         pic = self.client.get('/api/share/image/?variant=1')
         for token, code in [(pic['X-BFN-Preview'], 200), ('stale', 409)]:
