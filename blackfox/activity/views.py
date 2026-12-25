@@ -49,4 +49,8 @@ class ActivityView(APIView):
                 if cycle.kcal:
                     day['source'] = 'whoop'
             result.append(day)
-        return Response({'fatsecret': has_fatsecret(user), 'days': result})
+        data = {'fatsecret': has_fatsecret(user), 'days': result}
+        if 'whoop' in providers.options(user).get('energy', []):
+            source = providers.choices(user).get('energy', 'whoop')
+            data['whoop_energy'] = source == 'whoop'
+        return Response(data)

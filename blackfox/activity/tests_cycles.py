@@ -130,3 +130,32 @@ class CycleTests(APITestCase):
                 records=[self.row, dict(self.row, user_id=999)])]):
             self.assertEqual(self.client.post(URL).status_code, 502)
         self.assertEqual(WhoopCycle.objects.count(), 1)
+
+    def test_signed_cycle_ids_are_opaque(self):
+        for key in (-2147483648, '-2147483648', -(2**63), 2**63 - 1):
+            self.row.update(id=key, step_count=14257)
+            self.assertEqual(self.sync().status_code, 200)
+        self.assertEqual(WhoopCycle.objects.count(), 3)
+        day = self.client.get('/api/activity/').json()['days'][0]
+        self.assertEqual(day['steps'], 14257)
+        self.assertEqual(day['calories_burned'], 2000)
+
+    def test_stale_page_retries_and_keeps_real_dates(self):
+        old = dict(self.row, start=(now() - timedelta(days=11)).isoformat(),
+                   end=(now() - timedelta(days=10)).isoformat())
+        new = dict(self.row, id=-42, step_count=123)
+        with patch('activity.cycles.pages', side_effect=[
+                [dict(records=[old])], [dict(records=[new])]]) as pages:
+            result = self.client.post(URL)
+        self.assertEqual(pages.call_args.args[3], 8)
+        self.assertEqual(result.json()['latest'], self.today.isoformat())
+        self.assertEqual(WhoopCycle.objects.count(), 2)
+        self.assertEqual(burned(self.user)[self.today], 2000)
+
+    def test_stale_only_does_not_confirm_current_sync(self):
+        self.row.update(start=(now() - timedelta(days=11)).isoformat(),
+                        end=(now() - timedelta(days=10)).isoformat())
+        self.sync()
+        data = self.client.get('/api/integrations/sources/').json()
+        self.assertNotIn('cycles', data['synced'])
+        self.assertEqual(burned(self.user)[self.today], 1700)

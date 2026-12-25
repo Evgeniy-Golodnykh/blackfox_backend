@@ -76,9 +76,19 @@ def readings(link, history=False):
     # Recent cycles include the open cycle. Avoid relying on date filters
     # or pagination for the first screen and regular foreground refresh.
     window = {'1': 182, '28': 28}.get(history)
+    deadline = monotonic() + 22
+    rows = collect(link, zone, end, window, deadline)
+    today = end.astimezone(zone).date()
+    if not any(item['date'] == today for item in rows.values()):
+        recent = collect(link, zone, end, 8, deadline)
+        rows.update(recent)
+    return rows.items()
+
+
+def collect(link, zone, end, window, deadline):
+    rows = {}
     invalid = False
-    seen = False
-    for page in pages(link, 'cycle', end, window, monotonic() + 22):
+    for page in pages(link, 'cycle', end, window, deadline):
         for row in page['records']:
             if row['user_id'] != link.member:
                 raise whoop.WhoopError('conflict')
@@ -88,10 +98,22 @@ def readings(link, history=False):
                 invalid = True
                 continue
             if entry:
-                seen = True
-                yield entry
-    if invalid and not seen:
+                key, fields = entry
+                rows[key] = fields
+    if invalid and not rows and window == 8:
         raise ValueError
+    return rows
+
+
+def cycle_id(value):
+    # Cycle identifiers are opaque signed int64 values, not measurements.
+    if isinstance(value, str) and value.isascii():
+        digits = value[1:] if value.startswith('-') else value
+        if digits.isdecimal() and len(digits) <= 19:
+            value = int(value)
+    if type(value) is not int or not -(2**63) <= value < 2**63:
+        raise ValueError
+    return value
 
 
 def parse_cycle(row, zone, end):
@@ -100,9 +122,7 @@ def parse_cycle(row, zone, end):
         raise ValueError
     if not end - timedelta(days=183) <= start <= end:
         return None
-    key = row['id']
-    if type(key) is not int or not 0 < key < 2**63:
-        raise ValueError
+    key = cycle_id(row['id'])
     steps = row.get('step_count')
     score = row.get('score') if row.get('score_state') == 'SCORED' else {}
     if not isinstance(score, dict):
@@ -157,10 +177,28 @@ class CycleSync(APIView):
         except (KeyError, ValueError, TypeError, OverflowError,
                 AttributeError):
             return Response({'reason': 'invalid_cycle'}, status=502)
-        for key, fields in rows:
-            save_cycle(link, key, fields, keys)
+        latest = store_cycles(link, rows, keys)
+        return Response({'count': len(rows), 'latest': latest})
+
+
+def store_cycles(link, rows, keys):
+    user = link.user
+    for key, fields in rows:
+        save_cycle(link, key, fields.copy(), keys)
+    today = local_today(user)
+    latest = max((fields['date'] for _, fields in rows
+                  if visible(fields, keys, today)),
+                 default=None)
+    if latest and latest >= today - timedelta(days=1):
         providers.mark(user, 'cycles')
-        return Response({'count': len(rows)})
+    return latest
+
+
+def visible(fields, keys, today):
+    if fields['partial'] and fields['date'] != today:
+        return False
+    return any(fields.get('kcal' if k == 'energy' else k) is not None
+               for k in keys)
 
 
 def save_cycle(link, key, fields, keys):
