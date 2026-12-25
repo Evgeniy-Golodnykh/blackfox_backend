@@ -1,11 +1,11 @@
 name: BFN Fox synthetic examples
 on:
   push:
-    branches: [diagnostics/fox-review-69275c7]
+    branches: [diagnostics/fox-history-f8229de]
 permissions: {}
 jobs:
   summary:
-    if: github.event.head_commit.message == 'Check two synthetic Fox examples 69275c7'
+    if: github.event.head_commit.message == 'Verify Fox history f8229de'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -25,22 +25,37 @@ jobs:
             from aicoach import providers, coach, week_review, context
             assert providers.name() == 'openai'
             print('BFN_TRAINING',context.training())
-            for count,total,scope,details in [
-                (1,360,'Все','Только цифры из запроса, без доступа к журналу.'),
-                (3,1050,'Свои','''Период 2026-12-14 — 2026-12-20. Занятий 3, нагрузка 1050 ед.
-            Те же дни прошлой недели: 3 занятия, 900 ед.
-            2026-12-14 Силовая: 420 ед., мин 60, RPE 7
-            2026-12-16 Бег: 180 ед., мин 45, RPE 4
-            2026-12-19 Силовая: 450 ед., мин 50, RPE 9
-            2026-12-19 из 5: сон 3, бодрость 3, стресс 3.
-            2026-12-20 из 5: сон 2, бодрость 2, стресс 4.''')]:
-                msg=f'Разбери неделю 2026-12-14 — 2026-12-20. Раздел «{scope}». Выполнено занятий: {count}, нагрузка: {total} ед. Учитывай только выполненные тренировки этого раздела.'
-                assert week_review.requested(msg) and not coach.over_budget()
-                provider=providers.get()
-                raw=provider.complete(week_review.SYSTEM+'Сегодня 2026-12-21.\n'+details,[dict(role='user',content=msg)],max_tokens=1200)
-                text=json.loads(raw)['text']
-                assert text.strip()
-                print('BFN_EXAMPLE',count,json.dumps(text,ensure_ascii=False))
-
+            assert context.training()
+            from datetime import date,timedelta
+            from django.db import transaction
+            from django.contrib.auth import get_user_model
+            from uuid import uuid4
+            from programs.models import OwnWorkout
+            User=get_user_model()
+            name='fox_'+uuid4().hex
+            cases=[]
+            with transaction.atomic():
+                u=User.objects.create_user(username=name,email=name+'@example.invalid',password=None,role=User.Roles.USER,gender='female')
+                prefs=context.prefs_of(u)
+                assert prefs.use_programs
+                start=date(2026,12,14)
+                for offset,kind,minutes,rpe in [(-7,'run',60,5),(-4,'strength',60,5),(-2,'run',60,5),(0,'strength',60,7),(2,'run',45,4),(5,'strength',50,9),(7,'run',40,4),(10,'bike',40,4)]:
+                    OwnWorkout.objects.create(user=u,done_on=start+timedelta(days=offset),kind=kind,minutes=minutes,effort=rpe,done=True)
+                for i,total,prev in [(0,1050,900),(7,320,1050)]:
+                    d=start+timedelta(days=i)
+                    msg=f'Разбери мои тренировки за неделю с {d} по {d+timedelta(days=6)}. Учитывай только выполненные занятия.'
+                    facts=week_review.facts(u,date(2026,12,28),*week_review.requested(msg))
+                    assert f'нагрузка {total} ед.' in facts[1] and f'{prev} ед.' in facts[2]
+                    cases.append((msg,chr(10).join(facts)))
+                prefs.use_programs=False
+                prefs.save()
+                assert 'без доступа' in week_review.facts(u,date(2026,12,28),start,'Все')[1]
+                transaction.set_rollback(True)
+            assert not User.objects.filter(username=name).exists()
+            print('BFN_PRIVACY_OK')
+            for msg,details in cases:
+                assert not coach.over_budget()
+                raw=providers.get().complete(week_review.SYSTEM+details,[dict(role='user',content=msg)],max_tokens=1200)
+                print('BFN_EXAMPLE',json.dumps(json.loads(raw)['text'],ensure_ascii=False))
             """, 'fox-example', 'exec'))
             PYTHON
