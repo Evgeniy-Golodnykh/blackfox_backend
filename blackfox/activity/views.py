@@ -7,7 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from activity.models import ActivityDay
+from activity.cycles import sources
 from activity.sync import has_fatsecret, sync_if_stale
 from checkins.views import can_read, not_your_client_message
 
@@ -35,9 +35,15 @@ class ActivityView(APIView):
             return Response({'fatsecret': False, 'days': []})
         sync_if_stale(user)
         since = timezone.localdate() - timedelta(days=HISTORY_DAYS)
-        days = ActivityDay.objects.filter(user=user, date__gte=since)
-        return Response({
-            'fatsecret': has_fatsecret(user),
-            'days': [{'date': d.date.isoformat(),
-                      'calories_burned': d.calories_burned} for d in days],
-        })
+        days, cycles = sources(user, date__gte=since)
+        result = []
+        for date in sorted(days.keys() | cycles.keys(), reverse=True):
+            day = dict(date=date.isoformat(),
+                       calories_burned=days.get(date, 0))
+            cycle = cycles.get(date)
+            if cycle:
+                day.update(strain=cycle.strain, partial=cycle.partial)
+                if cycle.kcal:
+                    day['source'] = 'whoop'
+            result.append(day)
+        return Response({'fatsecret': has_fatsecret(user), 'days': result})

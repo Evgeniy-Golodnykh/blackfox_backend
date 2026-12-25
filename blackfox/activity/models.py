@@ -29,3 +29,18 @@ class ActivityDay(models.Model):
 
     def __str__(self):
         return f'{self.user}: {self.calories_burned} ккал за {self.date}'
+
+
+class WhoopCycle(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,
+                             on_delete=models.CASCADE)
+    member = models.BigIntegerField()
+    cycle = models.BigIntegerField()
+    start = models.DateTimeField()
+    date = models.DateField(db_index=True)
+    partial = models.BooleanField()
+    kcal = models.PositiveIntegerField(null=True)
+    strain = models.FloatField(null=True)
+
+    class Meta:
+        unique_together = [('user', 'member', 'cycle')]

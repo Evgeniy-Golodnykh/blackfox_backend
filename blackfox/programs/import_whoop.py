@@ -139,7 +139,7 @@ def reading(s):
                 title=s.get_kind_display(), metrics=s.metrics)
 
 
-def feed(user, owner):
+def feed(user, owner, limit=30):
     link = owner and WhoopLink.objects.filter(
         user=user, member__isnull=False).first()
     qs = DeviceSession.objects.filter(
@@ -152,11 +152,12 @@ def feed(user, owner):
             choices, ids = options(s, plans)
             pending.append(dict(reading(s), choices=choices, matches=ids))
     entries = []
-    for s in qs.exclude(log=None, own=None).exclude(reviewed_at=None)[:30]:
+    matched = qs.exclude(log=None, own=None).exclude(reviewed_at=None)
+    for s in matched[:limit]:
         title = s.log.day.title if s.log else s.own.label
         entries.append(dict(reading(s), target=title))
     return Response(dict(connected=bool(link), pending=pending,
-                         entries=entries))
+                         entries=entries, total=matched.count()))
 
 
 @transaction.atomic
@@ -204,7 +205,9 @@ class ImportView(APIView):
 
     def get(self, request):
         user = target_user(request)
-        return feed(user, user == request.user and user.role == 'user')
+        limit = None if request.query_params.get('all') == '1' else 30
+        owner = user == request.user and user.role == 'user'
+        return feed(user, owner, limit)
 
     def post(self, request):
         user, data = request.user, request.data

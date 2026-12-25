@@ -34,7 +34,7 @@ def course_done(user):
 
 
 def facts(user):
-    from activity.models import ActivityDay
+    from activity.cycles import burned as energy_by_date
     from aicoach.models import AiMemory, AiMessage
     from checkins.models import DailyCheckin, ProgressPhoto
     from coaching.models import Referral
@@ -63,9 +63,7 @@ def facts(user):
                           .values_list('created_at', flat=True)}),
         # Days with the watch's burn and the food: the balance in kcal.
         'energy': [{'date': d, 'burned': b, 'eaten': round(eaten.get(d, 0))}
-                   for d, b in ActivityDay.objects.filter(
-                       user=user, calories_burned__gt=0).order_by('date')
-                   .values_list('date', 'calories_burned')],
+                   for d, b in sorted(energy_by_date(user).items())],
         'course_done': course_done(user),
         'tips': events.get(MilestoneEvent.Kind.TIP, []),
         'videos': events.get(MilestoneEvent.Kind.VIDEO, []),

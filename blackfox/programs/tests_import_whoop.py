@@ -143,3 +143,19 @@ class ImportTests(APITestCase):
             format='json')
         self.assertEqual(response.status_code, 409)
         self.assertEqual(OwnWorkout.objects.count(), 1)
+
+    def test_expanded_history_is_not_limited_to_thirty(self):
+        for i in range(32):
+            start = now() - timedelta(days=i + 1)
+            own = OwnWorkout.objects.create(user=self.user, done=True,
+                                            done_on=start.date())
+            DeviceSession.objects.create(
+                user=self.user, source='whoop', external_id=str(i),
+                started=start, ended=start + timedelta(minutes=45),
+                kind='run', reviewed_at=now(), own=own)
+        page = self.client.get(URL).json()
+        self.assertEqual(page['total'], 32)
+        self.assertEqual(len(page['entries']), 30)
+        rows = self.client.get(URL + '?all=1').json()['entries']
+        self.assertEqual(len(rows), 32)
+        self.assertEqual(rows[:30], page['entries'])

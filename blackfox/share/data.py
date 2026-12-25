@@ -26,10 +26,10 @@ agree.
 import re
 from datetime import date, timedelta
 
-from django.db.models import Max, Sum
+from django.db.models import Max
 
 from share import weekly
-from activity.models import ActivityDay
+from activity.cycles import burned as energy_by_date
 from programs.access import current_day, day_date, day_number, origin
 from programs.models import (
     ProgramDay, ProgramEnrollment, WorkoutLog,
@@ -87,9 +87,7 @@ def week_range(monday):
 
 
 def burned_between(user, since, until):
-    total = ActivityDay.objects.filter(
-        user=user, date__gte=since, date__lte=until,
-    ).aggregate(total=Sum('calories_burned'))['total']
+    total = sum(energy_by_date(user, date__range=(since, until)).values())
     return total or None
 
 
@@ -750,9 +748,7 @@ def options(user, today):
     diary = diary_by_date(user, today - timedelta(days=27), today)
     food_days = sorted((d for d, e in diary.items() if has_food(e)),
                        reverse=True)
-    burned = set(ActivityDay.objects.filter(
-        user=user, date__in=food_days[:10], calories_burned__gt=0,
-    ).values_list('date', flat=True))
+    burned = energy_by_date(user, date__in=food_days[:10])
     days = [{'date': d.isoformat(), 'label': date_label(d, today),
              'energy': d in burned}
             for d in food_days[:10]]

@@ -1,0 +1,70 @@
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.test import override_settings
+from django.utils.timezone import now
+from rest_framework.test import APITestCase
+
+from activity.cycles import burned
+from activity.models import ActivityDay, WhoopCycle
+from course.progress import local_today
+from programs.models import WhoopLink
+from programs.tests import make
+
+URL = '/api/integrations/whoop/cycles/'
+
+
+@override_settings(WHOOP_CLIENT_ID='demo', WHOOP_CLIENT_SECRET='demo')
+class CycleTests(APITestCase):
+    def setUp(self):
+        self.user = make('cycleuser')
+        self.client.force_authenticate(self.user)
+        self.link = WhoopLink.objects.create(user=self.user, member=42)
+        self.today = local_today(self.user)
+        self.row = dict(user_id=42, id=1, score_state='SCORED',
+                        start=now().isoformat(),
+                        score=dict(kilojoule=8368, strain=12.4))
+        ActivityDay.objects.create(user=self.user, date=self.today,
+                                   calories_burned=1700)
+
+    def sync(self):
+        with patch('activity.cycles.pages',
+                   return_value=[dict(records=[self.row])]):
+            return self.client.post(URL)
+
+    def test_priority_replay_and_disconnect(self):
+        self.assertEqual(self.sync().status_code, 200)
+        self.sync()
+        self.assertEqual(WhoopCycle.objects.count(), 1)
+        self.assertEqual(burned(self.user)[self.today], 2000)
+        data = self.client.get('/api/activity/').json()['days'][0]
+        self.assertEqual(data['strain'], 12.4)
+        self.assertTrue(data['partial'])
+        self.assertEqual(data['source'], 'whoop')
+        self.link.delete()
+        self.assertEqual(burned(self.user)[self.today], 1700)
+        self.assertEqual(self.sync().status_code, 403)
+
+    def test_stale_partial_and_missing(self):
+        self.row['start'] = (now() - timedelta(days=1)).isoformat()
+        self.sync()
+        self.assertEqual(burned(self.user), {self.today: 1700})
+        self.row['start'] = now().isoformat()
+        self.row['score']['kilojoule'] = None
+        self.sync()
+        self.assertEqual(burned(self.user), {self.today: 1700})
+
+    def test_foreign(self):
+        self.row['user_id'] = 9999
+        self.assertEqual(self.sync().status_code, 502)
+        self.assertFalse(WhoopCycle.objects.exists())
+
+    def test_completed_cycle_and_health_fallback_by_date(self):
+        start = now() - timedelta(days=2)
+        self.row.update(start=start.isoformat(),
+                        end=(start + timedelta(days=1)).isoformat())
+        self.sync()
+        date = WhoopCycle.objects.get().date
+        ActivityDay.objects.create(user=self.user, date=date,
+                                   calories_burned=1920)
+        self.assertEqual(burned(self.user), {date: 2000, self.today: 1700})

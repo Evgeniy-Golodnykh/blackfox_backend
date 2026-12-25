@@ -134,7 +134,11 @@ class NightsView(APIView):
         if not link:
             return Response(status=403)
         try:
-            window = 182 if request.query_params.get('history') == '1' else 60
+            recent = WhoopNight.objects.filter(
+                user=user, wake__gte=now() - timedelta(days=3))
+            window = 7 if recent.exists() else 60
+            if request.query_params.get('history') == '1':
+                window = 182
             rows = list(readings(link, window))
         except whoop.WhoopError as exc:
             if str(exc) == 'expired':

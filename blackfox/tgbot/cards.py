@@ -6,7 +6,7 @@ The contract is in the app repo, docs/telegram-bot-reports.md («Картинк�
 
 from datetime import timedelta
 
-from activity.models import ActivityDay
+from activity.cycles import burned as energy_by_date
 from tgbot.digest import (
     burned_on, day_comment, diary_by_date, has_food, kg, plural,
     weights_by_date,
@@ -161,9 +161,7 @@ def balance_series(user, date, diary):
     """Match energyVsScale: paired days and a rolling seven-day weight."""
     start = date - timedelta(days=6)
     weights = weights_by_date(user, start - timedelta(days=6), date)
-    burned = dict(ActivityDay.objects.filter(
-        user=user, date__range=(start, date), calories_burned__gt=0,
-    ).values_list('date', 'calories_burned'))
+    burned = energy_by_date(user, date__range=(start, date))
     points = []
     baseline = None
     kcal = 0

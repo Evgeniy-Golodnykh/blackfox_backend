@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Optional, Tuple
 
-from activity.models import ActivityDay
+from activity.cycles import burned as energy_by_date
 from checkins.models import DailyCheckin
 from training.models import BodyStatsDiary, FoodDiary
 
@@ -114,8 +114,7 @@ def days_word(n):
 def burned_on(user, date):
     """Calories burned that day (from Apple Health via FatSecret), or None."""
 
-    day = ActivityDay.objects.filter(user=user, date=date).first()
-    return day.calories_burned if day else None
+    return energy_by_date(user, date=date).get(date)
 
 
 def signed(value):

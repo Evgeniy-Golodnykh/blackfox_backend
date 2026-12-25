@@ -216,7 +216,7 @@ def verdict(result, losing):
 # ----- data -----------------------------------------------------------------
 
 def gather(user, today):
-    from activity.models import ActivityDay
+    from activity.cycles import burned as energy_by_date
     from tgbot.digest import weights_by_date
     from training.models import FoodDiary, Project
 
@@ -226,9 +226,7 @@ def gather(user, today):
         user=user, date__gte=since, date__lte=today)}
     eaten = {d: e.calories_actual for d, e in diary.items()
              if (e.calories_actual or 0) > 0}
-    burned = {a.date: a.calories_burned for a in ActivityDay.objects.filter(
-        user=user, date__gte=since, date__lte=today)
-        if (a.calories_burned or 0) > 0}
+    burned = energy_by_date(user, date__gte=since, date__lte=today)
     weights = weights_by_date(user, date(2000, 1, 1), today)
     return project_row, diary, eaten, burned, weights
 
