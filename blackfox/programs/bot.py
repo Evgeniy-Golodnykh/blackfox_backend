@@ -75,7 +75,8 @@ def tell_client(user, text, path):
     from tgbot.models import TelegramAccount
     from tgbot.telegram_api import send_message
 
-    chat = (TelegramAccount.objects.filter(user=user, can_write=True)
+    chat = (TelegramAccount.objects.filter(user=user, user__is_active=True,
+                                           can_write=True)
             .values_list('telegram_id', flat=True).first())
     if chat:
         threading.Thread(target=send_message, args=(chat, text),

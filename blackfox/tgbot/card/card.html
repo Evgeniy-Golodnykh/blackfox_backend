@@ -383,7 +383,7 @@
     if (Array.isArray(workouts) && workouts.length) {
       workouts.slice(0, 2).forEach((w) => chips.push(`<div class="pill"><b>✓</b> ${esc(w.program)} · ${esc(w.title)}</div>`));
     } else if (typeof workouts === 'number') {
-      chips.push(`<div class="pill"><b>${workouts}</b> ${plural(workouts, 'тренировка', 'тренировки', 'тренировок')} по программе</div>`);
+      chips.push(`<div class="pill"><b>${workouts}</b> ${plural(workouts, 'тренировка', 'тренировки', 'тренировок')}</div>`);
     }
     if (supp && supp.due) {
       const p = Math.round((supp.taken / supp.due) * 100);
@@ -528,7 +528,8 @@
     }
     const values = pts.map(p => p.weight);
     const lo = Math.min(...values), hi = Math.max(...values);
-    const x = i => 20 + 172*i/(pts.length-1);
+    const slot = i => pts[i].slot ?? i;
+    const x = i => 20 + 172*(slot(i)-slot(0))/(slot(pts.length-1)-slot(0));
     const y = value => 47 - (value-(hi+lo)/2)*42/Math.max(.1,hi-lo);
     const path = pts.map((p,i) =>
       (i && (p.slot == null || p.slot === pts[i-1].slot+1) ? 'L' : 'M') +
@@ -567,14 +568,16 @@
   function renderWeek(r) {
     const t = r.target || {}, av = r.avg, e = r.energy;
     const logged = r.days.filter(day=>day.calories>0).length;
-    const ratio = pct(av.calories,t.calories);
+    const plannedActual = r.plannedActual ?? av.calories;
+    const ratio = pct(plannedActual,t.calories);
     const inNorm = t.calories ? r.inNorm ?? r.days.filter(day=>grade(day.calories,t.calories,'range')===2).length : null;
     const start = d(r.from), end = d(r.to);
     const dateLabel = date => date.toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
     const period = (start.getUTCMonth()===end.getUTCMonth()?start.getUTCDate():dateLabel(start))+'–'+dateLabel(end);
     const facts = [];
     if (t.calories) {
-      const diff = av.calories-t.calories;
+      const diff = plannedActual-t.calories;
+      if (r.plannedDays && r.plannedDays < logged) facts.push('Сравнение с планом за '+r.plannedDays+' дн.');
       facts.push(diff ? `В среднем на ${fmt(Math.abs(diff))} ккал в день ${diff>0?'выше':'ниже'} плана.` : 'Среднее за день совпало с планом.');
     }
     if (t.protein && av.protein != null && av.protein < t.protein)
@@ -583,7 +586,7 @@
       ['Углеводы',av.carbs,t.carbs,'range'],['Клетчатка',av.fiber,t.fiber,'minimum'],
       ['Сахар',av.sugar,t.sugar,'maximum']].filter(row=>row[1]!=null);
     const notes = [];
-    if (r.workouts) notes.push('Тренировки по программе · '+r.workouts);
+    if (r.workouts) notes.push('Тренировки · '+r.workouts);
     if (r.supplements?.due) notes.push('БАД · '+r.supplements.taken+' из '+r.supplements.due);
     const check = checkinCard(r.checkin,'Самочувствие');
     return `<div class="dayhead"><div class="logo">${LOGO}</div>
@@ -591,7 +594,7 @@
       <aside>${period}<small>${esc(r.name || '')}</small></aside></div>
       <div class="rings">
         ${ring(logged/7,'#90caff',logged+'<small>/7</small>','дней','Записи')}
-        ${ring(ratio/100,ratio==null?C.silver:[C.orange,C.silver,C.green][grade(av.calories,t.calories,'range')],ratio==null?fmt(av.calories):ratio+'<small>%</small>',ratio==null?'ккал в день':fmt(av.calories)+' ккал',ratio==null?'Калории':'К плану')}
+        ${ring(ratio/100,ratio==null?C.silver:[C.orange,C.silver,C.green][grade(plannedActual,t.calories,'range')],ratio==null?fmt(av.calories):ratio+'<small>%</small>',ratio==null?'ккал в день':fmt(plannedActual)+' ккал',ratio==null?'Калории':'К плану')}
         ${ring(inNorm/7,'#86DFB5',inNorm==null?'—':inNorm+'<small>/7</small>',inNorm==null?'без плана':'дней','В цели')}
       </div>
       ${e ? `<div class="card energy">

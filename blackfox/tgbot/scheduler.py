@@ -19,7 +19,7 @@ from django.utils import timezone
 from activity.sync import sync_activity
 from tgbot import cards, coach_week, digest, morning, streak
 from tgbot.card_render import CardRenderer
-from tgbot.models import NotificationLog, NotificationSettings
+from tgbot.models import NotificationLog, NotificationSettings, TelegramAccount
 from tgbot.telegram_api import BLOCKED, FAILED, send_message, send_photo
 from training.models import FoodDiary, Project
 
@@ -195,6 +195,10 @@ def due_messages(user, prefs, now, refresh=True):
     sent = set(NotificationLog.objects.filter(
         user=user, date__gte=today - timedelta(days=1),
     ).values_list('kind', 'date'))
+    from supplements.bot import due_reminders
+    supplements = due_reminders(user, local, today, sent, is_due, parse_time)
+    if not any(getattr(prefs, flag) for flag in NotificationSettings.FLAGS):
+        return supplements
     has_project = Project.objects.filter(user=user).exists()
     fatsecret = bool(user.fatsecret_token and user.fatsecret_secret)
     due = []
@@ -230,8 +234,8 @@ def due_messages(user, prefs, now, refresh=True):
 
     due.extend(morning_workout(user, local, today, sent))
     due.extend(access_reminder(user, local, today, sent))
-    from supplements.bot import due_reminders
-    due.extend(due_reminders(user, local, today, sent, is_due, parse_time))
+
+    due.extend(supplements)
     due.extend(morning_lesson(user, local, today, sent))
     due.extend(lesson_check(user, local, today, sent))
     due.extend(photo_reminder(user, prefs, local, today, sent))
@@ -286,24 +290,57 @@ def card_data(user, message):
 def send(account, message, renderer=None):
     """The picture with a caption when it can be drawn, else the text."""
 
-    if renderer is not None and message.share is not None:
-        from share.render import render
-        png = render({**message.share, 'solid': True})
-        if png:
-            return send_photo(account.telegram_id, png, message.caption,
-                              message.button, markup=message.markup)
-    if renderer is not None and message.card_date is not None:
-        data = card_data(account.user, message)
-        jpeg = renderer.render(data) if data else None
-        if jpeg:
-            return send_photo(account.telegram_id, jpeg, message.caption,
-                              message.button, markup=message.markup)
+    image = None
+    if renderer is not None:
+        try:
+            if message.share is not None:
+                from share.render import render
+                image = render({**message.share, 'solid': True})
+            elif message.card_date is not None:
+                data = card_data(account.user, message)
+                image = renderer.render(data) if data else None
+        except Exception:
+            logger.exception('Telegram card failed for %s', account.user_id)
+    if image:
+        return send_photo(account.telegram_id, image, message.caption,
+                          message.button, markup=message.markup)
     return send_message(account.telegram_id, message.text, message.button,
                         markup=message.markup, html=message.html)
 
 
 def new_renderer():
     return CardRenderer() if settings.TELEGRAM_REPORT_CARDS else None
+
+
+def set_all_notifications(telegram_id, enabled):
+    """/start and /stop in the bot: every kind on or off at once."""
+
+    # Every account of the person who wrote (a client who is a coach too).
+    users = list(TelegramAccount.objects.filter(
+        telegram_id=telegram_id).values_list('user_id', flat=True))
+    if not users:
+        return False
+    for user_id in users:
+        NotificationSettings.objects.update_or_create(
+            user_id=user_id,
+            defaults={flag: enabled for flag in NotificationSettings.FLAGS},
+        )
+    if not enabled:  # /stop and blocking switch the supplements off too
+        from supplements.models import SupplementSettings
+
+        SupplementSettings.objects.filter(user_id__in=users).update(
+            reminders=False)
+    return True
+
+
+def send_checked(account, message, renderer):
+    result = send(account, message, renderer)
+    if result == BLOCKED:
+        account.can_write = False
+        TelegramAccount.objects.filter(
+            telegram_id=account.telegram_id).update(can_write=False)
+        set_all_notifications(account.telegram_id, False)
+    return result
 
 
 def deliver(account, message, log_date, renderer=None):
@@ -317,15 +354,8 @@ def deliver(account, message, log_date, renderer=None):
             ) for kind in (message.kind, *message.also)]
     except IntegrityError:
         return 'skipped'
-    result = send(account, message, renderer)
-    if result == BLOCKED:
-        account.can_write = False
-        account.save(update_fields=['can_write'])
-        NotificationSettings.objects.update_or_create(
-            user=account.user,
-            defaults={flag: False for flag in NotificationSettings.FLAGS},
-        )
-    elif result == FAILED:
+    result = send_checked(account, message, renderer)
+    if result == FAILED:
         for log in logs:  # try again on the next run, while still in time
             log.delete()
     return result
@@ -393,7 +423,8 @@ def run_for(user, now, dry_run, refresh, renderer, due=None):
              or NotificationSettings(user=user))
     try:
         messages = (due(user, prefs, now) if due else
-                    due_messages(user, prefs, now, refresh=refresh))
+                    due_messages(user, prefs, now,
+                                 refresh=refresh and not dry_run))
     except Exception as err:
         logger.exception('Telegram schedule for %s failed: %s', user.pk,
                          type(err).__name__)
@@ -403,8 +434,15 @@ def run_for(user, now, dry_run, refresh, renderer, due=None):
         if dry_run:
             report.append((user.username, message, 'dry-run'))
             continue
-        result = deliver(user.telegram, message, log_date, renderer)
+        try:
+            result = deliver(user.telegram, message, log_date, renderer)
+        except Exception:
+            # Unknown delivery state. Keep the reservation to avoid replay.
+            logger.exception('Telegram delivery failed for %s', user.pk)
+            result = FAILED
         report.append((user.username, message, result))
+        if result == BLOCKED:
+            break
         time.sleep(PAUSE_BETWEEN_SENDS)
     return report
 
@@ -436,13 +474,13 @@ def send_now(user, kind, now=None):
             kind='checkin',
             text='Доброе утро! Чек-ин за 10 секунд: сон, бодрость, стресс, '
                  'голод.',
-            button=('Отметить', '/quick-add'),
+            button=('Отметить', '/quick-add?section=checkin'),
         )
     if message is None:
         return None
     renderer = new_renderer()
     try:
-        return send(user.telegram, message, renderer)
+        return send_checked(user.telegram, message, renderer)
     finally:
         if renderer is not None:
             renderer.close()

@@ -100,7 +100,7 @@ def sessions_by_user(ids, today):
                    .prefetch_related('program__days'))
     logs = {(log.user_id, log.day_id): log
             for log in WorkoutLog.objects.filter(
-                user_id__in=ids).select_related('day')}
+                user_id__in=ids, done_on__lte=today).select_related('day')}
     skips = set(WorkoutSkip.objects.filter(
         user_id__in=ids).values_list('user_id', 'day_id'))
     rows = {pk: [] for pk in ids}
@@ -308,7 +308,7 @@ def week_rows(user, start, today, selection):
         'title': own.label,
         'plan': None,
         'minutes': own.minutes,
-        'done': own.done,
+        'done': own.done and own.done_on <= today,
         'effort': own.effort,
         'result': own.result,
         'note': own.note,
@@ -384,8 +384,13 @@ def load_of(user, today, selection, whole=False):
         done_on__lte=max(first + timedelta(weeks=count),
                          today + timedelta(weeks=WEEKS_AHEAD))))
 
+    # A future mark cannot contribute to completed work, even in
+    # legacy mode. Keep the scheduled session visible as a plan.
+    for o in own:
+        if o.done_on > today:
+            o.done = False
     if general:
-        own = [o for o in own if o.done and o.done_on <= today]
+        own = [o for o in own if o.done]
     if scoped:
         own = []
 

@@ -309,7 +309,7 @@ def checkin_reminder(user, date):
         kind='checkin',
         text='Доброе утро! Чек-ин за 10 секунд: сон, бодрость, стресс, '
              'голод.',
-        button=('Отметить', '/quick-add'),
+        button=('Отметить', '/quick-add?section=checkin'),
     )
 
 
@@ -344,10 +344,13 @@ def evening_reminder(user, date, last_sent=None):
 
     streak = norm_streak(user, date - timedelta(days=1))
     if streak >= 3 and not in_norm(today):
-        protein_left = (today.protein_target or 0) - today.protein_actual
+        protein_left = ((today.protein_target or 0) - today.protein_actual
+                        if today.protein_actual is not None else None)
         over = today.calories_actual - (today.calories_target or 0)
         if today.calories_target and over > 0:
             hint = f'уже +{num(over)} ккал — на ужин что-то лёгкое'
+        elif protein_left is None:
+            hint = 'уточните количество белка в дневнике'
         elif protein_left > 0:
             hint = f'осталось добрать {num(protein_left)} г белка'
         else:
@@ -365,7 +368,7 @@ def evening_reminder(user, date, last_sent=None):
             kind='weigh_in',
             text='Два дня без взвешивания. Завтра утром взвесьтесь натощак '
                  'и внесите вес — так тренер видит настоящую динамику.',
-            button=('Внести вес', '/quick-add'),
+            button=('Внести вес', '/quick-add?section=checkin'),
         )
 
     close = close_day(user, date)
@@ -379,7 +382,7 @@ def evening_reminder(user, date, last_sent=None):
             kind='measurements',
             text='Пора обновить замеры: талия, живот, бёдра — раз в три '
                  'недели видно, как меняется фигура.',
-            button=('Внести замеры', '/quick-add'),
+            button=('Внести замеры', '/quick-add?section=measure'),
         )
     return None
 

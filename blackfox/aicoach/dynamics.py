@@ -181,6 +181,9 @@ def energy_vs_scale(eaten, burned, weights, start, end):
                   if weights.get(d - timedelta(days=i))]
         return sum(values) / len(values) if values else None
 
+    since = start - timedelta(days=6)
+    comparable = sum(1 for d, w in weights.items()
+                     if since <= d <= end and w and w > 0) >= 2
     kcal = days = 0
     baseline = scale = None
     d = start
@@ -188,7 +191,7 @@ def energy_vs_scale(eaten, burned, weights, start, end):
         if eaten.get(d) and burned.get(d):
             kcal += eaten[d] - burned[d]
             days += 1
-        avg = rolling(d)
+        avg = rolling(d) if comparable else None
         if baseline is None and avg is not None:
             baseline = avg
         scale = (avg - baseline
@@ -273,8 +276,9 @@ def analyse(user, today):
         energy_week = energy_total(eaten, burned, first, last)
 
         def avg(field, rows=days):
-            values = [getattr(r, field) or 0 for r in rows
-                      if getattr(r, field)]
+            values = [getattr(r, field) for r in rows]
+            values = [v for v in values if v is not None
+                      and (v or not field.endswith('_target'))]
             return sum(values) / len(values) if values else None
 
         weeks.append({
@@ -438,6 +442,7 @@ def week_lines(a):
                              f'взвешиваний {w["weigh_ins"]}')
                 prev = w['weight']
             else:
+                prev = None
                 parts.append('без взвешиваний')
             parts.append(f'дней в дневнике {w["logged"]}/{w["length"]}')
             if w['calories'] is not None:

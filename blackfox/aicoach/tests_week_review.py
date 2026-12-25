@@ -61,3 +61,80 @@ class ReviewTests(APITestCase):
         self.assertNotIn('Тренировки не разбирай', system)
         self.assertIn('Восстановление', system)
         self.assertNotIn('RPE 6', system)
+
+    def test_history_bounds(self):
+        for offset in [-42, -35, -34, -29]:
+            OwnWorkout.objects.create(
+                user=self.user, done_on=START + timedelta(days=offset),
+                kind='run', minutes=30, effort=5, done=True)
+        facts = self.facts()
+        self.assertIn('2026-11-16 — 2026-11-18: 2 занятий, 300', facts)
+        self.assertNotIn('2026-11-09', facts)
+        self.assertNotIn('450 ед.', facts)
+
+    def test_plan_and_exercise(self):
+        from programs.models import (
+            Movement, ProgramDay, TrainingProgram, WorkoutLog,
+        )
+
+        Movement.objects.create(id=7777, key='fox-test', name='Тест тяги',
+                                position=1, muscles=['спина'])
+        day = ProgramDay.objects.create(
+            program=TrainingProgram.objects.get(slug='hyrox'),
+            day=777, minutes=45, effort=5)
+        WorkoutLog.objects.create(
+            user=self.user, day=day, done_on=START,
+            actual_minutes=50, effort=7, exercises=[
+                dict(name='fox-test', question='PRIVATE', unit='повт',
+                     sets=[dict(value=8, kg=60)])])
+        facts = self.facts('Все')
+        self.assertIn('Тест тяги (спина)', facts)
+        self.assertIn('повт [8], кг [60]', facts)
+        self.assertIn('мин 50, RPE 7, план мин 45, план RPE 5', facts)
+        self.assertNotIn('PRIVATE', facts)
+        self.assertNotIn('Тест тяги', self.facts())
+
+    def test_profile(self):
+        from django.utils import timezone
+
+        from aicoach.tests import diary
+        from checkins.models import DailyCheckin
+        from questionnaire.models import Questionnaire
+
+        Questionnaire.objects.create(
+            user=self.user, consent_at=timezone.now(), version=1,
+            answers={'goal': 'Пробежать 10 км', 'health': ['PRIVATE']})
+        diary(self.user, START)
+        DailyCheckin.objects.create(user=self.user, date=START, sleep=2,
+                                    wellbeing=2, stress=4, hunger=3)
+        facts = self.facts()
+        for expected in ('сон 2', '1690', 'Пробежать 10 км'):
+            self.assertIn(expected, facts)
+        self.assertNotIn('PRIVATE', facts)
+        prefs = context.prefs_of(self.user)
+        prefs.use_questionnaire = prefs.use_diary = False
+        prefs.save()
+        for hidden in ('сон 2', '1690', 'Пробежать 10 км'):
+            self.assertNotIn(hidden, self.facts())
+
+    @patch('aicoach.coach.today_of', return_value=START)
+    @patch('aicoach.coach.complete', return_value='{"text":"Ответ"}')
+    def test_home_api(self, call, today):
+        OwnWorkout.objects.create(user=self.user, done_on=START
+                                  - timedelta(weeks=5), kind='run',
+                                  minutes=50, effort=5, done=True)
+        message = ('Разбери мои тренировки за неделю с 2026-12-21 по '
+                   '2026-12-27. Учитывай только выполненные занятия.')
+        response = self.client.post('/api/ai/messages/', {'text': message})
+        self.assertEqual(response.status_code, 201)
+        system = call.call_args.args[2]
+        self.assertIn('250 ед.', system)
+        self.assertIn('нагрузка 360', system)
+        self.assertNotIn('PRIVATE', system)
+
+    def test_saved_goal(self):
+        self.user.ai_memory.create(kind='routine', text='Цель — забег')
+        self.user.ai_memory.create(kind='routine', text='PRIVATE')
+        facts = self.facts()
+        self.assertIn('Цель — забег', facts)
+        self.assertNotIn('PRIVATE', facts)

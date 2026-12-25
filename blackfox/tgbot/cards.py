@@ -112,15 +112,18 @@ def checkin_of(user, since, until):
 
 
 def workouts_between(user, since, until):
-    """Workouts of training programs logged in those days:
-    [{"program", "title"}], newest first."""
+    """Completed program and personal workouts on their actual dates."""
+    from programs.models import OwnWorkout, WorkoutLog
 
-    from programs.models import WorkoutLog
-
-    return [{'program': log.day.program.title, 'title': log.day.title}
-            for log in WorkoutLog.objects.select_related(
-                'day', 'day__program').filter(
-                user=user, done_on__gte=since, done_on__lte=until)]
+    filters = dict(user=user, done_on__range=(since, until))
+    logs = WorkoutLog.objects.select_related('day__program').filter(**filters)
+    rows = [(log.done_on, log.day.program.title, log.day.title)
+            for log in logs]
+    own = OwnWorkout.objects.filter(done=True, **filters)
+    rows.extend((log.done_on, 'Свои', log.label) for log in own)
+    return [{'program': program, 'title': title}
+            for _, program, title in sorted(rows, key=lambda r: r[0],
+                                            reverse=True)]
 
 
 def supplements_between(user, since, until):
@@ -271,8 +274,9 @@ def week_extras(user, start, logged, target):
     extras = {}
     if target.get('protein'):
         extras['proteinDays'] = sum(
-            1 for e in logged if e.protein_actual is not None
-            and e.protein_actual >= 0.9 * target['protein'])
+            1 for e in logged if e.protein_target
+            and e.protein_actual is not None
+            and e.protein_actual >= e.protein_target)
     energy = energy_of(user, logged)
     if energy:
         extras['energy'] = energy
@@ -286,6 +290,9 @@ def week_extras(user, start, logged, target):
 
 
 def week_card(user, monday):
+    from training.goals import goal_of
+    from training.models import Project
+
     start, end = monday - timedelta(days=7), monday - timedelta(days=1)
     diary = diary_by_date(user, start, end)
     if not any(has_food(e) for e in diary.values()):
@@ -299,6 +306,7 @@ def week_card(user, monday):
             target[key] = round(sum(values) / len(values))
     data = {
         'kind': 'week',
+        'goal': goal_of(Project.objects.filter(user=user).first()),
         'from': start.isoformat(),
         'to': end.isoformat(),
         'name': first_name(user),
@@ -314,6 +322,9 @@ def week_card(user, monday):
         ],
     }
     if target.get('calories'):
+        planned = [e for e in logged if e.calories_target]
+        data['plannedDays'] = len(planned)
+        data['plannedActual'] = macro_average(planned, 'calories')
         data['inNorm'] = sum(
             1 for e in logged if e.calories_target
             and abs(e.calories_actual - e.calories_target)
@@ -351,8 +362,18 @@ def week_in_norm(data):
                and abs(day['calories'] - target) <= target * 0.1)
 
 
+def weight_win(goal, delta):
+    if delta is None:
+        return None
+    if goal == 'lose' and round(delta, 6) <= -0.2:
+        return 'weight', f'−{kg(-delta)} кг'
+    if goal == 'gain' and round(delta, 6) >= 0.2:
+        return 'weight', f'+{kg(delta)} кг'
+    return None
+
+
 def week_win(data):
-    """«Победа недели» — the first that fits: the weight went down, 5+
+    """«Победа недели» — the first that fits: weight toward goal, 5+
     days in the norm, 3+ workouts, protein on target 5+ days, every day
     logged; else the days in the norm. Short words for the caption.
     None if nothing to praise.
@@ -365,8 +386,9 @@ def week_win(data):
     workouts = data.get('workouts') or 0
     protein_days = data.get('proteinDays')
     logged = sum(1 for day in data['days'] if day['calories'])
-    if delta is not None and delta <= -0.2:
-        return 'weight', f'−{kg(-delta)} кг'
+    win = weight_win(data.get('goal'), delta)
+    if win:
+        return win
     if in_norm is not None and in_norm >= 5:
         return 'norm', f'{in_norm} из 7 дней в норме'
     if workouts >= 3:

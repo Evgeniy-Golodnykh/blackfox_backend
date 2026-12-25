@@ -17,7 +17,7 @@ from tgbot.link_codes import (
 )
 from tgbot import morning, onboarding
 from tgbot.models import NotificationSettings, TelegramAccount
-from tgbot.scheduler import send_now
+from tgbot.scheduler import local_now_for, send_now, set_all_notifications
 from tgbot.serializers import NotificationSettingsSerializer
 from tgbot.tips import day_tips
 from tgbot.telegram_api import SENT, edit_message, send_message
@@ -131,27 +131,6 @@ class MyNotificationsView(APIView):
         return Response(serializer.data)
 
 
-def set_all_notifications(telegram_id, enabled):
-    """/start and /stop in the bot: every kind on or off at once."""
-
-    # Every account of the person who wrote (a client who is a coach too).
-    users = list(TelegramAccount.objects.filter(
-        telegram_id=telegram_id).values_list('user_id', flat=True))
-    if not users:
-        return False
-    for user_id in users:
-        NotificationSettings.objects.update_or_create(
-            user_id=user_id,
-            defaults={flag: enabled for flag in NotificationSettings.FLAGS},
-        )
-    if not enabled:  # /stop and blocking switch the supplements off too
-        from supplements.models import SupplementSettings
-
-        SupplementSettings.objects.filter(user_id__in=users).update(
-            reminders=False)
-    return True
-
-
 class TelegramTestMessageView(APIView):
     """POST /api/users/me/telegram/test/ {"kind": …} — send yourself an
     example right now (daily_report, weekly_report, checkin, or a coach's
@@ -167,6 +146,11 @@ class TelegramTestMessageView(APIView):
         if kind not in self.KINDS:
             return Response({'detail': 'Неизвестный вид сообщения.'},
                             status=status.HTTP_400_BAD_REQUEST)
+        role = (User.Roles.COACH if kind == 'coach_week'
+                else User.Roles.USER)
+        if request.user.role != role:
+            return Response({'detail': 'Пример недоступен для этой роли.'},
+                            status=status.HTTP_403_FORBIDDEN)
         account = TelegramAccount.objects.filter(user=request.user).first()
         if account is None or not account.can_write:
             return Response({'detail': not_linked_message},
@@ -340,15 +324,20 @@ class TelegramWebhookView(APIView):
                 path='/settings', button='Настройки',
             )
         if command == '/start':
-            if not account.can_write:
-                TelegramAccount.objects.filter(
-                    telegram_id=telegram_id).update(can_write=True)
-            # A client: reports back on, with or without a plan.
-            if user.role == User.Roles.USER:
-                onboarding.set_reports(user, True)
-                return reply_with(chat['id'], onboarding.reports_enabled())
-            return reply_with(chat['id'], onboarding.linked(user))
+            return self.resume(account, chat['id'])
         return reply_with(chat['id'], onboarding.help_text(user))
+
+    def resume(self, account, chat_id):
+        user = account.user
+        TelegramAccount.objects.filter(
+            telegram_id=account.telegram_id).update(can_write=True)
+        if user.role == User.Roles.USER:
+            onboarding.set_reports(user, True)
+            return reply_with(chat_id, onboarding.reports_enabled())
+        if user.role == User.Roles.COACH:
+            NotificationSettings.objects.update_or_create(
+                user=user, defaults={'weekly_report': True})
+        return reply_with(chat_id, onboarding.linked(user))
 
     def start_with(self, chat_id, sender, account, argument):
         """`/start <argument>`: a coach's join link or a link code."""
@@ -455,7 +444,11 @@ class DayTipsView(APIView):
     def get(self, request):
         if request.user.role != User.Roles.USER:
             return Response([])
-        return Response(day_tips(request.user, dj_timezone.localdate()))
+        prefs = (NotificationSettings.objects.filter(user=request.user).first()
+                 or NotificationSettings(user=request.user))
+        local = local_now_for(prefs, dj_timezone.now())
+        return Response(day_tips(request.user, dj_timezone.localdate(
+            timezone=local.tzinfo)))
 
 
 def button_handler(data):

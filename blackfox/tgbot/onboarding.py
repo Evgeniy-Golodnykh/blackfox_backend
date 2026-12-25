@@ -210,6 +210,7 @@ def send_later(user, build):
 
     def send():
         account = TelegramAccount.objects.filter(user=user,
+                                                 user__is_active=True,
                                                  can_write=True).first()
         if account is None:
             return

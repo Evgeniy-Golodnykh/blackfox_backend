@@ -295,9 +295,11 @@ def day(value):
     return value.strftime('%d.%m')
 
 
-def memory_lines(user):
-    facts = list(user.ai_memory.exclude(kind='agreement').values_list(
-        'kind', 'text'))
+def memory_lines(user, prefs):
+    rows = user.ai_memory.exclude(kind='agreement')
+    if not prefs.use_questionnaire:
+        rows = rows.exclude(source='questionnaire')
+    facts = list(rows.values_list('kind', 'text'))
     if not facts:
         return []
     lines = ['Что ты помнишь о клиенте:']
@@ -414,7 +416,7 @@ def build(user, today):
         lines += comment_lines(user, today)
     if prefs.use_programs and training():
         lines += workout_lines(user, today)
-    lines += memory_lines(user) + agreement_lines(user, today)
+    lines += memory_lines(user, prefs) + agreement_lines(user, today)
     lines += day_plan_lines(user, today) + handoff_lines(user, today)
     lines += summary_lines(user)
     return {'text': '\n'.join(lines), 'coach': coach, 'name': name,

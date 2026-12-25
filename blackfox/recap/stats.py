@@ -34,8 +34,9 @@ def near_norm(entry):
                    or entry.calories_actual
                    <= entry.calories_target * NEAR_CALORIES)
     protein_ok = (not entry.protein_target
-                  or entry.protein_actual
-                  >= entry.protein_target * NEAR_PROTEIN)
+                  or (entry.protein_actual is not None
+                      and entry.protein_actual
+                      >= entry.protein_target * NEAR_PROTEIN))
     return calories_ok and protein_ok
 
 
@@ -142,16 +143,14 @@ def top_share(mine, peers):
 
 
 def workouts_part(user, start, end):
-    from programs.models import WorkoutLog
+    from tgbot.cards import workouts_between
 
-    logs = list(WorkoutLog.objects.filter(
-        user=user, done_on__gte=start, done_on__lte=end,
-    ).select_related('day__program'))
+    logs = workouts_between(user, start, end)
     if not logs:
         return None
     programs = defaultdict(int)
     for log in logs:
-        programs[log.day.program.title] += 1
+        programs[log['program']] += 1
     favourite = max(programs.items(), key=lambda item: item[1])[0]
     return {'count': len(logs), 'program': favourite}
 
@@ -172,7 +171,8 @@ def recap(user, kind, start, today):
     norm = sum(1 for e in entries if in_norm(e))
     near = sum(1 for e in entries if not in_norm(e) and near_norm(e))
     streak, streak_from, streak_to = best_streak(entries)
-    protein_days = [e for e in entries if e.protein_target]
+    protein_days = [e for e in entries if e.protein_target
+                    and e.protein_actual is not None]
     protein_ok = sum(1 for e in protein_days
                      if e.protein_actual >= e.protein_target)
     goal = goal_of(user)

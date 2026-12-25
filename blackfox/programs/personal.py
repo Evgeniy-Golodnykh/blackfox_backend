@@ -83,7 +83,7 @@ def coach_path(program):
     return f'/clients/training/{program.slug}'
 
 
-def send_in_background(user, text, button):
+def send_in_background(user, text, button, *, wait=False):
     """A bot message to one person, without making the request wait."""
 
     from tgbot.models import TelegramAccount
@@ -94,6 +94,11 @@ def send_in_background(user, text, button):
             .values_list('telegram_id', flat=True).first())
     if not chat:
         return False
+
+    if wait:
+        # Cron may mark a day as notified only after Telegram accepts it.
+        from tgbot.telegram_api import SENT
+        return send_message(chat, text, button=button) == SENT
 
     def send():
         try:
@@ -755,7 +760,7 @@ def alert_personal_gaps(today=None):
         text += ' Допишите следующий блок, чтобы клиенту было что открыть.'
         if not send_in_background(personal.coach, text,
                                   ('Открыть программу',
-                                   coach_path(personal.program))):
+                                   coach_path(personal.program)), wait=True):
             continue
         schedule.gap_alerted_on = today
         schedule.save(update_fields=['gap_alerted_on'])

@@ -269,10 +269,12 @@ class MemoryView(APIView):
 
     def patch(self, request):
         prefs = context.prefs_of(request.user)
-        for field in ('use_diary', 'use_programs', 'use_questionnaire'):
-            if isinstance(request.data.get(field), bool):
-                setattr(prefs, field, request.data[field])
-        prefs.save()
+        fields = [f for f in ('use_diary', 'use_programs', 'use_questionnaire')
+                  if isinstance(request.data.get(f), bool)]
+        for field in fields:
+            setattr(prefs, field, request.data[field])
+        if fields:
+            prefs.save(update_fields=fields)
         return Response(memory_data(request.user))
 
 

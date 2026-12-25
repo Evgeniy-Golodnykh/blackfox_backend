@@ -126,6 +126,7 @@ def tell_client(item):
     from tgbot.telegram_api import send_message
 
     account = TelegramAccount.objects.filter(user=item.user,
+                                             user__is_active=True,
                                              can_write=True).first()
     if account is None:
         return

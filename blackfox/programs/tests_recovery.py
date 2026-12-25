@@ -76,7 +76,8 @@ class RecoveryTests(APITestCase):
         with self.settings(AI_READINESS=False):
             self.assertEqual(self.client.post(self.url).status_code, 403)
         raw = '{"condition":"Если устали","action":"3×6","reason":"Сон"}'
-        with self.settings(AI_TRAINING=False, AI_READINESS=True,
+        with self.settings(AI_PROVIDER='fake', AI_TRAINING=False,
+                           AI_READINESS=True,
                            AI_BETA_USERS=''), patch(
                 'programs.readiness.coach.complete', return_value=raw) as ai:
             self.assertTrue(self.client.get(self.url).json()['fox'])

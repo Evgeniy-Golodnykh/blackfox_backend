@@ -149,8 +149,11 @@ class DigestTests(TestCase):
         # Five days within ±10% beat the workouts.
         self.assertEqual(cards.week_win({**data, 'workouts': 4}),
                          ('norm', '5 из 7 дней в норме'))
-        # Weight down beats everything.
+        # Weight loss takes priority only for an explicit loss goal.
         weight = {'avg': 81.5, 'prevAvg': 82.0}
+        self.assertEqual(cards.week_win({**data, 'weight': weight})[0],
+                         'norm')
+        data['goal'] = 'lose'
         self.assertEqual(cards.week_win({**data, 'weight': weight}),
                          ('weight', '−0,5 кг'))
         # Fewer days in the norm: the workouts.
