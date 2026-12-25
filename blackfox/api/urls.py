@@ -3,6 +3,7 @@
 from django.urls import include, path
 
 from activity.cycles import CycleSync
+from activity.providers import Sources, webhook
 from checkins.whoop_nights import NightsView
 from programs.import_whoop import ImportView
 from programs.whoop import callback
@@ -47,6 +48,8 @@ router.register(
 )
 
 urlpatterns = [
+    path('integrations/sources/', Sources.as_view()),
+    path('integrations/whoop/webhook/', webhook),
     path('integrations/whoop/cycles/', CycleSync.as_view()),
     path('integrations/whoop/nights/', NightsView.as_view()),
     path('integrations/whoop/workouts/', ImportView.as_view()),

@@ -44,3 +44,17 @@ class WhoopCycle(models.Model):
 
     class Meta:
         unique_together = [('user', 'member', 'cycle')]
+
+
+class DevicePolicy(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL,
+                                on_delete=models.CASCADE)
+    choices = models.JSONField(default=dict)
+    synced = models.JSONField(default=dict)
+    pending = models.JSONField(default=dict)
+
+
+class CycleSteps(models.Model):
+    cycle = models.OneToOneField(WhoopCycle, on_delete=models.CASCADE,
+                                 related_name='walking')
+    count = models.PositiveIntegerField()

@@ -45,7 +45,8 @@ def sync_activity(user, today=None):
     """This month and the last one into ActivityDay. Returns how many days
     were saved; 0 if FatSecret isn't linked or doesn't answer."""
 
-    if not has_fatsecret(user):
+    from activity.providers import allow_fatsecret
+    if not has_fatsecret(user) or not allow_fatsecret(user):
         return 0
     from fatsecret.tools import BASE_URL, fatsecret
 

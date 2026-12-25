@@ -9,6 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from activity import providers
 from checkins.models import WhoopNight
 from coaching.access import target_user
 from course.progress import zone_of
@@ -68,11 +69,23 @@ def records(link, endpoint, end, deadline, window):
                 yield row
 
 
-def readings(link, window):
+EXTRA = {'spo2': 'spo2_percentage', 'temperature': 'skin_temp_celsius',
+         'breathing': 'respiratory_rate'}
+
+
+def extra_fields(score, sleep, keys):
+    result = sleep_details(sleep) if 'sleep' in keys else {}
+    for key, field in EXTRA.items():
+        value = (sleep if key == 'breathing' else score).get(field)
+        if key in keys and value is not None:
+            result[key] = round(number(value), 2)
+    return result
+
+
+def readings(link, window, keys):
     end = now()
     deadline = monotonic() + 22
-    scores = {r['sleep_id']: r['score'] for r in
-              records(link, 'recovery', end, deadline, window)}
+    scores = recoveries(link, end, deadline, window, keys)
     for row in records(link, 'activity/sleep', end, deadline, window):
         if row['nap']:
             continue
@@ -85,17 +98,26 @@ def readings(link, window):
         if not isinstance(key, str) or not 1 <= len(key) <= 128:
             raise ValueError
         score = scores.get(key) or {}
-        recovery = measurement(score.get('recovery_score'))
-        if recovery is not None and recovery > 100:
-            raise ValueError
-        fields = {'wake': wake, 'minutes': duration(row['score'])}
-        fields['details'] = sleep_details(row['score'])
-        if score:
-            fields.update(
-                recovery=None if score.get('user_calibrating') else recovery,
-                hrv=measurement(score.get('hrv_rmssd_milli')),
-                resting=measurement(score.get('resting_heart_rate')))
-        yield key, fields
+        yield key, night_fields(score, row, wake, keys)
+
+
+def night_fields(score, row, wake, keys):
+    recovery = measurement(score.get('recovery_score'))
+    if recovery is not None and recovery > 100:
+        raise ValueError
+    fields = {'wake': wake}
+    if 'sleep' in keys:
+        fields['minutes'] = duration(row['score'])
+    fields['details'] = extra_fields(score, row['score'], keys)
+    if score:
+        fields.update(
+            recovery=None if score.get('user_calibrating') else recovery,
+            hrv=measurement(score.get('hrv_rmssd_milli')),
+            resting=measurement(score.get('resting_heart_rate')))
+    for field in ('recovery', 'hrv', 'resting'):
+        if field not in keys:
+            fields.pop(field, None)
+    return fields
 
 
 def report(user, owner):
@@ -103,14 +125,18 @@ def report(user, owner):
     today = now().astimezone(zone).date()
     nights = WhoopNight.objects.filter(
         user=user, wake__gte=now() - timedelta(days=182)).order_by('-wake')
+    keys = providers.selected(providers.choices(user), 'nights')
     days = {}
     for n in nights:
         date = n.wake.astimezone(zone).date()
         if date >= today - timedelta(days=179):
-            days.setdefault(date, dict(date=date, minutes=n.minutes,
-                                       recovery=n.recovery, hrv=n.hrv,
-                                       details=n.details,
-                                       resting=n.resting))
+            details = {k: v for k, v in n.details.items()
+                       if (k if k in EXTRA else 'sleep') in keys}
+            values = {k: getattr(n, k) if k in keys else None
+                      for k in ('recovery', 'resting', 'hrv')}
+            days.setdefault(date, dict(
+                date=date, details=details, **values,
+                minutes=n.minutes if 'sleep' in keys else None))
     connected = owner and whoop.enabled() and WhoopLink.objects.filter(
         user=user, member__isnull=False).exists()
     return Response(dict(connected=connected, today=today,
@@ -133,13 +159,16 @@ class NightsView(APIView):
             user=user, member__isnull=False).first()
         if not link:
             return Response(status=403)
+        keys = providers.selected(providers.choices(user), 'nights')
+        if not keys:
+            return report(user, True)
         try:
             recent = WhoopNight.objects.filter(
                 user=user, wake__gte=now() - timedelta(days=3))
             window = 7 if recent.exists() else 60
             if request.query_params.get('history') == '1':
                 window = 182
-            rows = list(readings(link, window))
+            rows = list(readings(link, window, keys))
         except whoop.WhoopError as exc:
             if str(exc) == 'expired':
                 link.outcome = 'expired'
@@ -148,7 +177,19 @@ class NightsView(APIView):
         except (KeyError, AttributeError, ValueError, TypeError,
                 OverflowError):
             return Response(status=502)
+        old = dict(WhoopNight.objects.filter(
+            user=user, sleep_id__in=[key for key, _ in rows]
+        ).values_list('sleep_id', 'details'))
         for key, fields in rows:
+            fields['details'] = {**old.get(key, {}), **fields['details']}
             WhoopNight.objects.update_or_create(
                 user=user, sleep_id=key, defaults=fields)
+        providers.mark(user, 'nights')
         return report(user, True)
+
+
+def recoveries(link, end, deadline, window, keys):
+    if not set(keys) - {'sleep', 'breathing'}:
+        return {}
+    rows = records(link, 'recovery', end, deadline, window)
+    return {r['sleep_id']: r['score'] for r in rows}

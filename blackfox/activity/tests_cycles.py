@@ -68,3 +68,40 @@ class CycleTests(APITestCase):
         ActivityDay.objects.create(user=self.user, date=date,
                                    calories_burned=1920)
         self.assertEqual(burned(self.user), {date: 2000, self.today: 1700})
+
+    def test_selective_sources(self):
+        path = '/api/integrations/sources/'
+        self.assertEqual(self.client.post(
+            path, {'steps': 'garmin'}, format='json').status_code, 400)
+        self.client.post(path, {'energy': 'off', 'strain': 'off'},
+                         format='json')
+        self.row['step_count'] = 2680
+        self.sync()
+        data = self.client.get('/api/activity/').json()['days'][0]
+        self.assertEqual(data['steps'], 2680)
+        self.assertIsNone(data['strain'])
+        self.assertIsNone(WhoopCycle.objects.get().kcal)
+        self.assertFalse(burned(self.user))
+        self.client.post(path, {'steps': 'off'}, format='json')
+        with patch('activity.cycles.pages') as pages:
+            self.client.post(URL)
+            pages.assert_not_called()
+
+    def test_webhook(self):
+        import base64
+        import hmac
+        import time
+
+        path = '/api/integrations/whoop/webhook/'
+        raw = b'{"user_id":42,"type":"sleep.updated"}'
+        stamp = str(int(time.time() * 1000))
+        digest = hmac.digest(b'demo', stamp.encode() + raw, 'sha256')
+        self.assertEqual(self.client.post(path).status_code, 401)
+        for _ in range(2):
+            response = self.client.post(
+                path, raw, content_type='application/json',
+                HTTP_X_WHOOP_SIGNATURE_TIMESTAMP=stamp,
+                HTTP_X_WHOOP_SIGNATURE=base64.b64encode(digest).decode())
+            self.assertEqual(response.status_code, 204)
+        data = self.client.get('/api/integrations/sources/').json()
+        self.assertEqual(data['pending'], {'nights': True})

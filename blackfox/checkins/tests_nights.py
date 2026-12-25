@@ -141,3 +141,24 @@ class NightTests(APITestCase):
         self.assertEqual(self.sync().json()['days'][0]['recovery'], 95)
         self.assertEqual(DailyCheckin.objects.values(*payload).get(),
                          dict(payload, date=DailyCheckin.objects.get().date))
+
+    def test_selective_health(self):
+        self.sleep['score']['respiratory_rate'] = 15.8
+        self.recovery['score'].update(spo2_percentage=98.1,
+                                      skin_temp_celsius=33.2)
+        details = self.sync().json()['days'][0]['details']
+        self.assertEqual(details['temperature'], 33.2)
+        self.assertEqual(details['spo2'], 98.1)
+        self.assertEqual(details['breathing'], 15.8)
+        disabled = dict.fromkeys(['spo2', 'temperature', 'hrv',
+                                  'resting', 'recovery', 'sleep'], 'off')
+        self.client.post('/api/integrations/sources/', disabled,
+                         format='json')
+        self.remote.reset_mock()
+        self.remote.side_effect = [dict(records=[self.sleep])]
+        day = self.client.post(URL).json()['days'][0]
+        self.assertEqual(self.remote.call_count, 1)
+        self.assertIsNone(day['minutes'])
+        self.assertIsNone(day['hrv'])
+        self.assertEqual(day['details'], {'breathing': 15.8})
+        self.assertEqual(WhoopNight.objects.get().details, details)

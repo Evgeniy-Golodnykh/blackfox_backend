@@ -15,6 +15,7 @@ from course.progress import local_today, zone_of
 from programs import whoop
 from programs.devices import candidates, client, confirm, ingest, summary
 from programs.load import sessions_of
+from activity import providers
 from programs.models import DeviceSession, WhoopLink, WorkoutLog
 
 
@@ -166,9 +167,12 @@ def sync(user):
         user=user, member__isnull=False).first()
     if not link or not whoop.enabled():
         return Response(status=403)
+    if not providers.selected(providers.choices(user), 'workouts'):
+        return feed(user, True)
     try:
         rows = fetch(link)
         store(user, rows)
+        providers.mark(user, 'workouts')
     except whoop.WhoopError as exc:
         if str(exc) == 'expired':
             link.outcome = 'expired'
