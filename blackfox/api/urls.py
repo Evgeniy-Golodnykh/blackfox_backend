@@ -52,6 +52,7 @@ urlpatterns = [
     path('integrations/whoop/webhook/', webhook),
     path('integrations/whoop/cycles/', CycleSync.as_view()),
     path('integrations/whoop/nights/', NightsView.as_view()),
+    path('integrations/workouts/', ImportView.as_view(lazy=True)),
     path('integrations/whoop/workouts/', ImportView.as_view()),
     path('integrations/whoop/callback/', callback),
     path("users/me/devices/", Connections.as_view()),

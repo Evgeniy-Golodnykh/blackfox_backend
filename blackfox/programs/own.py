@@ -82,7 +82,13 @@ class OwnWorkoutsView(APIView):
             return Response({'detail': bad_range_message},
                             status=status.HTTP_400_BAD_REQUEST)
         rows = own_of(user).filter(done_on__range=(start, end))
-        return Response(OwnWorkoutSerializer(rows, many=True).data)
+        from programs.import_whoop import linked_readings
+        linked = linked_readings(user, 'own', rows)
+        result = OwnWorkoutSerializer(rows, many=True).data
+        for row in result:
+            if row['id'] in linked:
+                row['sensors'] = linked[row['id']]
+        return Response(result)
 
     def post(self, request):
         serializer = OwnWorkoutSerializer(data=request.data,

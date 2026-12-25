@@ -1,5 +1,4 @@
 """Client-initiated WHOOP v2 import, with conservative diary matching."""
-from collections import Counter
 from datetime import timedelta
 from time import monotonic
 from urllib.parse import urlencode
@@ -94,6 +93,8 @@ def options(s, plans):
         choices.append(('own', own.pk, 'В дневнике · ' + own.label))
     ids = {k: sorted(q.values_list('pk', flat=True))
            for k, q in matches.items()}
+    ids['plans'] = sorted(d.pk for d in plans.get(date, []))
+    ids['done'] = sorted(i for k, i, _ in choices if k == 'own')
     return choices, ids
 
 
@@ -107,70 +108,71 @@ def attach(s, kind, pk, ids):
         return confirm(s.user, s.pk, own_id=pk)
     if kind == 'log':
         return confirm(s.user, s.pk, log_id=pk)
-    return confirm(s.user, s.pk, separate=True, reviewed_ids=ids)
-
-
-def exact(day, s):
-    names = {s.get_kind_display().lower(), s.kind}
-    if s.kind == 'run':
-        names.update(('running', 'пробежка'))
-    return (s.kind != 'other' and day.title.strip().lower() in names
-            and day.minutes and abs(day.minutes - minutes(s)) <= 5)
+    return confirm(s.user, s.pk, separate=True, reviewed_ids={
+        k: ids[k] for k in ('own', 'logs', 'devices')})
 
 
 @transaction.atomic
 def store(user, rows):
+    # A provider observation is never proof of a completed plan.
     client(user)
-    sessions = [ingest(user, 'whoop', row)[0] for row in rows]
-    counts = Counter(day_of(s) for s in sessions)
-    plans = plans_for(user)
-    for s in sessions:
-        if s.reviewed_at or counts[day_of(s)] > 1:
-            continue
-        choices, ids = options(s, plans)
-        if any(ids.values()):
-            continue
-        days = plans.get(day_of(s), [])
-        if not choices:
-            attach(s, 'separate', None, ids)
-        elif len(days) == 1 and exact(days[0], s):
-            attach(s, 'plan', days[0].pk, ids)
+    for row in rows:
+        ingest(user, 'whoop', row)
 
 
 def reading(s):
-    return dict(id=s.pk, date=day_of(s), start=s.started, minutes=minutes(s),
+    date = day_of(s)
+    return dict(id=s.pk, date=date, start=s.started, minutes=minutes(s),
+                time=s.started.astimezone(s.user._device_zone).strftime(
+                    '%H:%M'), source=s.source, revision=s.reviewed_at,
                 title=s.get_kind_display(), metrics=s.metrics)
 
 
-def feed(user, owner, limit=30):
+def review_data(s, plans):
+    choices, ids = options(s, plans)
+    return dict(reading(s), choices=choices, matches=ids)
+
+
+def feed(user, owner, limit=30, lazy=True):
     link = owner and WhoopLink.objects.filter(
-        user=user, member__isnull=False).first()
-    qs = DeviceSession.objects.filter(
-        user=user, source='whoop').select_related(
-            'log__day', 'own').order_by('-started')
+        user=user, member__isnull=False).exists()
+    qs = DeviceSession.objects.filter(user=user).select_related(
+        'log__day', 'own').order_by('-started', '-pk')
     pending = []
-    if link:
-        plans = plans_for(user)
-        for s in qs.filter(reviewed_at=None)[:30]:
-            choices, ids = options(s, plans)
-            pending.append(dict(reading(s), choices=choices, matches=ids))
+    if owner:
+        plans = None if lazy else plans_for(user)
+        for s in qs.filter(reviewed_at=None):
+            s.user = user
+            pending.append(reading(s) if lazy else review_data(s, plans))
     entries = []
     matched = qs.exclude(log=None, own=None).exclude(reviewed_at=None)
     for s in matched[:limit]:
+        s.user = user
         title = s.log.day.title if s.log else s.own.label
         entries.append(dict(reading(s), target=title))
     return Response(dict(connected=bool(link), pending=pending,
                          entries=entries, total=matched.count()))
 
 
+def linked_readings(user, field, ids):
+    result = {}
+    rows = DeviceSession.objects.filter(
+        user=user, reviewed_at__isnull=False,
+        **{field + '__in': ids}).order_by('source', 'pk')
+    for s in rows:
+        s.user = user
+        result.setdefault(getattr(s, field + '_id'), []).append(reading(s))
+    return result
+
+
 @transaction.atomic
-def sync(user):
+def sync(user, lazy=False):
     link = WhoopLink.objects.select_for_update().filter(
         user=user, member__isnull=False).first()
     if not link or not whoop.enabled():
         return Response(status=403)
     if not providers.selected(providers.choices(user), 'workouts'):
-        return feed(user, True)
+        return feed(user, True, lazy=lazy)
     try:
         rows = fetch(link)
         store(user, rows)
@@ -182,15 +184,27 @@ def sync(user):
         return Response({'reason': str(exc)}, status=502)
     except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
         return Response(status=502)
-    return feed(user, True)
+    return feed(user, True, lazy=lazy)
 
 
 @transaction.atomic
-def resolve(user, data):
+def resolve(user, data, lazy=False):
     client(user)
     s = DeviceSession.objects.select_for_update().filter(
-        pk=data['id'], user=user, source='whoop', reviewed_at=None).first()
+        pk=data['id'], user=user).first()
     if not s:
+        return Response(status=409)
+    if data.get('kind') == 'unlink':
+        if not (s.log_id or s.own_id) or not s.reviewed_at:
+            return Response(status=409)
+        from rest_framework.fields import DateTimeField
+        revision = DateTimeField().run_validation(data.get('revision'))
+        if revision != s.reviewed_at:
+            return Response(status=409)
+        s.log = s.own = s.reviewed_at = None
+        s.save(update_fields=['log', 'own', 'reviewed_at'])
+        return feed(user, True, lazy=lazy)
+    if s.reviewed_at:
         return Response(status=409)
     choices, ids = options(s, plans_for(user))
     if ids != data.get('matches'):
@@ -199,21 +213,38 @@ def resolve(user, data):
     if kind == 'ignore':
         s.reviewed_at = now()
         s.save(update_fields=['reviewed_at'])
-    elif kind == 'separate' or (kind, pk) in [(k, i) for k, i, _ in choices]:
+    elif allowed(kind, pk, choices):
         attach(s, kind, pk, ids)
     else:
         return Response(status=400)
-    return feed(user, True)
+    return feed(user, True, lazy=lazy)
+
+
+def allowed(kind, pk, choices):
+    if kind == 'separate':
+        return True
+    return type(pk) is int and (kind, pk) in [
+        (k, i) for k, i, _ in choices]
 
 
 class ImportView(APIView):
+    lazy = False
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         user = target_user(request)
         limit = None if request.query_params.get('all') == '1' else 30
         owner = user == request.user and user.role == 'user'
-        return feed(user, owner, limit)
+        session = request.query_params.get('session')
+        if session is not None:
+            if not owner or not session.isdecimal() or len(session) > 18:
+                return Response(status=403)
+            row = DeviceSession.objects.filter(
+                user=user, pk=int(session), reviewed_at=None).first()
+            if not row:
+                return Response(status=409)
+            return Response(review_data(row, plans_for(user)))
+        return feed(user, owner, limit, self.lazy)
 
     def post(self, request):
         user, data = request.user, request.data
@@ -221,9 +252,9 @@ class ImportView(APIView):
             return Response(status=403)
         try:
             if data.get('action') == 'sync':
-                return sync(user)
+                return sync(user, self.lazy)
             if type(data.get('id')) is int:
-                return resolve(user, data)
+                return resolve(user, data, self.lazy)
         except (IntegrityError, ValueError):
             return Response(status=409)
         return Response(status=400)

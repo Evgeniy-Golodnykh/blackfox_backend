@@ -53,7 +53,12 @@ class ImportTests(APITestCase):
         day = self.plan()
         self.sync()
         data = self.sync().json()
-        self.assertEqual(len(data['entries']), 1)
+        self.assertFalse(data['entries'])
+        self.assertFalse(WorkoutLog.objects.exists())
+        row = data['pending'][0]
+        data = self.client.post(URL, dict(id=row['id'], kind='plan',
+                                          pk=day.pk, matches=row['matches']),
+                                format='json').json()
         self.assertEqual(WorkoutLog.objects.get().day, day)
         self.assertFalse(OwnWorkout.objects.exists())
         self.assertEqual(data['entries'][0]['metrics']['z1'], 61.5)
@@ -89,7 +94,7 @@ class ImportTests(APITestCase):
         self.assertTrue(self.remote.call_args.args[1].startswith(
             '/developer/v2/activity/workout?'))
         self.assertIn('nextToken=next', self.remote.call_args.args[1])
-        self.assertEqual(OwnWorkout.objects.count(), 1)
+        self.assertFalse(OwnWorkout.objects.exists())
         self.assertEqual(DeviceSession.objects.count(), 1)
 
     def test_failure(self):
@@ -105,7 +110,9 @@ class ImportTests(APITestCase):
         self.assertFalse(DeviceSession.objects.exists())
 
     def test_coach(self):
-        self.sync()
+        row = self.sync().json()['pending'][0]
+        self.client.post(URL, dict(id=row['id'], kind='separate',
+                                   matches=row['matches']), format='json')
         trainer = coach('trainer')
         self.client.force_authenticate(trainer)
         url = URL + '?user=runner'
@@ -159,3 +166,69 @@ class ImportTests(APITestCase):
         rows = self.client.get(URL + '?all=1').json()['entries']
         self.assertEqual(len(rows), 32)
         self.assertEqual(rows[:30], page['entries'])
+
+    def test_device_then_manual_instead_of_exact_plan(self):
+        path = '/api/integrations/workouts/'
+        self.plan()
+        self.sync()
+        row = self.client.get(path).json()['pending'][0]
+        detail = path + '?session=' + str(row['id'])
+        old = self.client.get(detail).json()
+        own = OwnWorkout.objects.create(user=self.user, done=True,
+                                        done_on=self.date, effort=9,
+                                        result='5x5', note='Keep')
+        stale = dict(id=row['id'], matches=old['matches'],
+                     kind='plan', pk=old['choices'][0][1])
+        self.assertEqual(self.client.post(path, stale, format='json')
+                         .status_code, 409)
+        fresh = self.client.get(detail).json()
+        self.assertEqual({k for k, _, _ in fresh['choices']},
+                         {'plan', 'own'})
+        body = dict(id=row['id'], kind='own', pk=own.pk,
+                    matches=fresh['matches'])
+        linked = self.client.post(path, body, format='json').json()
+        self.assertFalse(linked['pending'])
+        self.assertFalse(WorkoutLog.objects.exists())
+        self.sync()
+        self.assertEqual(OwnWorkout.objects.count(), 1)
+        diary = self.client.get('/api/training/own/').json()[0]
+        self.assertEqual(diary['sensors'][0]['source'], 'whoop')
+        self.assertEqual(diary['result'], '5x5')
+        self.assertEqual(diary['note'], 'Keep')
+        self.assertEqual(diary['effort'], 9)
+        detach = dict(kind='unlink', id=row['id'],
+                      revision=linked['entries'][0]['revision'])
+        result = self.client.post(path, detach, format='json').json()
+        self.assertEqual(len(result['pending']), 1)
+        self.assertFalse(result['entries'])
+        self.assertTrue(OwnWorkout.objects.get().done)
+        self.client.post(path, body, format='json')
+        self.assertEqual(self.client.post(path, detach, format='json')
+                         .status_code, 409)
+
+    def test_two_sources_one_diary_entry(self):
+        from programs.devices import ingest
+
+        path = '/api/integrations/workouts/'
+        self.sync()
+        start = DeviceSession.objects.get().started
+        ingest(self.user, 'garmin', dict(
+            activityId=410, startTimeInSeconds=start.timestamp(),
+            durationInSeconds=2700, activityType='RUNNING',
+            activeKilocalories=460))
+        pending = self.client.get(path).json()['pending']
+        self.assertEqual(len(pending), 2)
+        self.assertFalse(OwnWorkout.objects.exists())
+        for i, row in enumerate(pending):
+            fresh = self.client.get(
+                path + '?session=' + str(row['id'])).json()
+            body = dict(id=row['id'], matches=fresh['matches'],
+                        kind='separate')
+            if i:
+                body.update(kind='own', pk=OwnWorkout.objects.get().pk)
+            self.assertEqual(self.client.post(path, body, format='json')
+                             .status_code, 200)
+        diary = self.client.get('/api/training/own/').json()
+        self.assertEqual(len(diary), 1)
+        self.assertEqual({s['source'] for s in diary[0]['sensors']},
+                         {'whoop', 'garmin'})
