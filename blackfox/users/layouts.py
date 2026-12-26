@@ -7,8 +7,14 @@ from users.models import CardLayout
 
 
 CARDS = {
-    'today': 'nutrition workout whoop targets energy checkin supplements cycle fats',
-    'trends': 'whoop weight indicators project forecast measures energy awards labs supplements',
+    'today': (
+        'nutrition workout whoop targets energy checkin '
+        'supplements cycle fats'
+    ),
+    'trends': (
+        'whoop weight indicators project forecast measures '
+        'energy awards labs supplements'
+    ),
     'training': 'calendar session week tools devices results',
 }
 REQUIRED = {'today': 'nutrition', 'trends': 'weight', 'training': 'session'}
