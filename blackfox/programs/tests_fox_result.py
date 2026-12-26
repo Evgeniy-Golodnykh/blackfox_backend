@@ -103,3 +103,26 @@ class PreviewTests(APITestCase):
         row, = reply.data['progress']['rows']
         self.assertEqual((row['meters'], row['seconds']), (2000, 500))
         self.assertEqual(row['breakdown'], draft.data['result'])
+
+    @patch('programs.fox_result.coach.complete')
+    def test_format_own_plan(self, complete):
+        complete.return_value = json.dumps({
+            'title': 'Велосипед', 'difficulty': 'Умеренная',
+            'reason': 'Работа на велосипеде',
+            'sections': [{'start': 1, 'name': 'Кардио'},
+                         {'start': 2, 'name': 'Добавить 200 кг'}],
+        })
+        plan = 'BikeErg — 35 минут\n5 минут — раскрутка'
+        data = dict(mode='format_plan', plan=plan, kind='Другое',
+                    result='private')
+        response = self.client.post(URL, data, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['plan'], '## Кардио\n' + plan)
+        self.assertNotIn('private', complete.call_args.args[3][0]['content'])
+        self.assertFalse(OwnWorkout.objects.exists())
+        data['plan'] = 'x' * 2000
+        self.assertEqual(self.client.post(URL, data, format='json')
+                         .data['plan'], data['plan'])
+        complete.return_value = '{}'
+        self.assertEqual(self.client.post(URL, data, format='json')
+                         .status_code, 422)

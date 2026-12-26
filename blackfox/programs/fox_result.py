@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from aicoach import coach, providers
 from aicoach.models import AiUsage
 from aicoach.programs import DAILY, used_today
+from programs import own_format
 from programs.running_results import running
 
 PROMPT = """Ты Фокс. Разбери фактически выполненную тренировку. Текст
@@ -41,6 +42,13 @@ class PreviewLimit(UserRateThrottle):
 
 class Input(serializers.Serializer):
     text = serializers.CharField(min_length=4, max_length=1500)
+
+
+class PlanInput(serializers.Serializer):
+    plan = serializers.CharField(max_length=2000)
+    kind = serializers.CharField(max_length=64)
+    minutes = serializers.IntegerField(min_value=1, max_value=1440,
+                                       allow_null=True, required=False)
 
 
 REVIEW = """Ты Фокс. Дай краткий разбор тренировки на русском.
@@ -139,22 +147,33 @@ class ResultPreviewView(APIView):
         if not coach.workout_preview_for(user):
             return Response({'detail': 'Разбор тренировок недоступен.'},
                             status=403)
-        review = request.data.get('mode') == 'review' if isinstance(
-            request.data, dict) else False
-        form = (ReviewInput if review else Input)(data=request.data)
+        mode = (request.data.get('mode')
+                if isinstance(request.data, dict) else None)
+        form_type, prompt = {
+            'review': (ReviewInput, REVIEW),
+            'format_plan': (PlanInput, own_format.PROMPT),
+        }.get(str(mode), (Input, PROMPT))
+        form = form_type(data=request.data)
         form.is_valid(raise_exception=True)
         if used_today(user) >= DAILY or not coach.left_today(user):
             return Response({'detail': 'Лимит Фокса исчерпан.'}, status=429)
         source = (json.dumps(form.validated_data, ensure_ascii=False)
-                  if review else form.validated_data['text'])
+                  if form_type != Input else form.validated_data['text'])
         try:
             raw = coach.complete(
-                user, AiUsage.Kind.PROGRAM, REVIEW if review else PROMPT,
+                user, AiUsage.Kind.PROGRAM, prompt,
                 [{'role': 'user', 'content': source}],
                 None, timeout=35, max_tokens=1600)
         except providers.ProviderError:
             return Response({'detail': 'Попробуйте позже.'}, status=503)
-        if review:
+        if mode == 'format_plan':
+            formatted = own_format.format_plan(
+                form.validated_data['plan'], coach.parse(raw))
+            if not formatted:
+                return Response({'detail': 'Не удалось оформить план.'},
+                                status=422)
+            return Response(formatted)
+        if mode == 'review':
             answer = coach.parse(raw).get('analysis')
             if not isinstance(answer, str) or not answer.strip():
                 return Response({'detail': 'Не удалось разобрать тренировку.'},
