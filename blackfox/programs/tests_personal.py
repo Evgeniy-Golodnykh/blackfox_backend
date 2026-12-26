@@ -337,7 +337,12 @@ class PersonalProgramTests(PersonalCase):
         self.as_(self.fox)
         self.assertEqual(self.client.get(f'{URL}{slug}/').json()['unread'],
                          1)
+        def awaiting():
+            return next(p['awaiting_reply'] for p in self.client.get(URL).json()
+                        if p['slug'] == slug)
+
         talk = self.client.get(path).json()
+        self.assertTrue(awaiting())
         self.assertEqual([(c['text'], c['role']) for c in talk],
                          [('Тяжело на 5-м', 'client')])
         self.assertEqual(self.client.get(f'{URL}{slug}/').json()['unread'],
@@ -347,6 +352,7 @@ class PersonalProgramTests(PersonalCase):
                              format='json')
         self.assertEqual(self.send.call_args.args[0], self.anna)
         self.assertIn('/days/3', self.send.call_args.args[2][1])
+        self.assertFalse(awaiting())
         self.as_(self.anna)
         mine = self.client.get('/api/programs/').json()[0]
         self.assertEqual(mine['personal']['unread'], 1)

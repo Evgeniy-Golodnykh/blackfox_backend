@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Count, F, Max, Q
+from django.db.models import Count, F, Max, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -304,7 +304,17 @@ class PersonalProgramsView(APIView):
         today = local_today(request.user)
         rows = list(led_by(request.user).filter(coach=request.user))
         unread = unread_for(request.user, [p.program for p in rows])
-        return Response([summary(p, request, today, unread) for p in rows])
+        # Reading the thread clears unread, but does not answer the client.
+        latest = WorkoutComment.objects.filter(
+            day_id=OuterRef('pk')).order_by('-id').values('author_id')[:1]
+        awaiting = set(ProgramDay.objects.filter(
+            program_id__in=[p.program_id for p in rows]
+        ).annotate(last_author=Subquery(latest)).exclude(
+            last_author=None
+        ).exclude(last_author=request.user.pk).values_list('program_id', flat=True))
+        return Response([dict(summary(p, request, today, unread),
+                              awaiting_reply=p.program_id in awaiting)
+                         for p in rows])
 
     def post(self, request):
         client, error = find_client(request)
