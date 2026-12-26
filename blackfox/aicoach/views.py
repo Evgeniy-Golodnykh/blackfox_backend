@@ -134,6 +134,9 @@ class FoodHintView(APIView):
 
         if not coach.enabled_for(request.user):
             return unavailable()
+        if request.data == {'mode': 'protein'}:
+            from aicoach import protein
+            return Response(protein.review(request.user))
         data = portions.Request(data=request.data)
         data.is_valid(raise_exception=True)
         return Response(portions.review(

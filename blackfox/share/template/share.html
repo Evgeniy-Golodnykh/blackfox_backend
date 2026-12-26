@@ -286,7 +286,7 @@
     47: ['clear','text',d=>cap('Дни в норме',d.range)+big(d.inNorm,'из '+d.logged,mint)+tiles(d.inNorm,d.logged,mint)+'<div class="sub">Среди дней с записями питания</div>'],
     48: ['dark','logoSmall',d=>cap('Изменение веса',d.period)+big(signed(d.change,dec),'кг')+spark(d.points,342,58,true)+cells([[dec(d.start),'Старт · кг'],[dec(d.end),'Сейчас · кг']])],
     49: ['dark','logoText',d=>cap('Серия в норме',d.range,O)+big(num(d.streak),esc(d.streakWord),O)+tiles(d.streak%7||7,7,O)+'<div class="sub">Дни текущей семидневки</div>'],
-    50: ['dark','logoSmall',d=>cap('✓ Тренировка',d.date,mint)+`<div class="t" style="font-size:22px">${esc(d.title)}</div><div class="sub">${esc(d.program)}</div><div style="border-top:2px dashed #ffffff44;margin-top:18px"></div>`+cells([[d.day+' / '+d.total,'День'],d.feel&&[esc(d.feel),'Самочувствие']])+ (d.hero==='✓'?'':big(esc(d.hero)))],
+    50: ['dark','logoSmall',d=>cap('✓ Тренировка',d.date,mint)+`<div class="t" style="font-size:22px">${esc(d.title)}</div><div class="sub">${esc(d.program)}</div><div style="border-top:2px dashed #ffffff44;margin-top:18px"></div>`+cells([[d.day+' / '+d.total,d.own?'За неделю':'День'],d.feel&&[esc(d.feel),'Самочувствие']])+ (d.hero==='✓'?'':big(esc(d.hero)))],
 
 
     // Питание за день — калории и БЖУ.
@@ -385,7 +385,7 @@
 
     // Тренировка дня.
     8: ['clear', 'text', (d) => `
-      <div class="t">${esc(d.program)} · день ${d.day}</div>
+      <div class="t">${esc(d.program)} · ${d.own?'№ '+d.day+' за неделю':'день '+d.day}</div>
       ${d.title ? `<div class="sub">${esc(d.title)}</div>` : ''}
       <div class="hero" style="${d.hero.length > 6 ? 'font-size:60px' : ''}">${esc(d.hero)}</div>
       <div class="k" style="margin-top:8px">${esc(d.heroLabel)}</div>
@@ -393,7 +393,7 @@
       ${cells([
         d.date && [`<span style="font-size:22px">${esc(d.date)}</span>`, 'дата'],
         d.feel && [esc(d.feel), 'самочувствие'],
-        [`${d.day}<small>/${d.total}</small>`, 'день'],
+        [`${d.day}<small>/${d.total}</small>`, d.own?'за неделю':'день'],
       ])}
       ${line}`],
 
@@ -402,16 +402,16 @@
       <div class="k" style="color:${G}">${d.hero==='✓'?'':'✓ '}Тренировка сделана</div>
       ${d.hero==='✓'?'<div class="stamp">✓</div>':`<div class="hero" style="font-size:${d.hero.length > 6 ? 44 : 64}px;margin-top:10px">${esc(d.hero)}</div>`}
       ${d.title ? `<div class="sub" style="font-weight:600">${esc(d.title)}</div>` : ''}
-      <div class="sub">${esc(d.program)} · день ${d.day}/${d.total}</div>
+      <div class="sub">${esc(d.program)} · ${d.own?esc(d.date):'день '+d.day+'/'+d.total}</div>
       ${d.feel ? cells([[`<span style="font-size:22px">${esc(d.feel)}</span>`, 'самочувствие']]) : ''}`, true],
 
     30: ['dark', 'logoSmall', d => `
       <div style="display:flex;justify-content:space-between;color:#92c9ff"><div class="k" style="color:inherit">✓ Выполнено</div><div class="k">${esc(d.date)}</div></div>
       <div class="hero" style="font-size:62px">${d.day}<small style="opacity:.58">/ ${d.total}</small></div>
       <div style="margin:18px 0;height:7px;border-radius:6px;overflow:hidden;background:#ffffff20"><div style="background:#92c9ff;height:100%;width:${100*d.day/Math.max(1,d.total)}%"></div></div>
-      <div class="t">${esc(d.title)}</div><div class="sub">${esc(d.program)} · день программы</div>`],
+      <div class="t">${esc(d.title)}</div><div class="sub">${esc(d.program)} · ${d.own?'за неделю':'день программы'}</div>`],
     31: ['clear', 'text', d => `
-      <div class="k">${esc(d.date)} · день ${d.day}</div>
+      <div class="k">${esc(d.date)} · ${d.own?'№ '+d.day+' за неделю':'день '+d.day}</div>
       <div class="hero" style="font-size:58px">${d.hero==='✓'?'ГОТОВО':esc(d.hero)}</div>
       <div class="sub" style="font-size:19px">${esc(d.title)}</div>
       <div class="pill">✓ ${esc(d.program)}</div>`],
@@ -419,9 +419,9 @@
     // Программа.
     10: ['dark', 'insta', (d) => `
       <div class="t">${esc(d.title)}</div>
-      <div class="pill" style="margin-top:10px">${d.finished ? '✓ Программа пройдена' : `День ${d.day} из ${d.total}`}</div>
+      <div class="pill" style="margin-top:10px">${d.own ? esc(d.span) : d.finished ? '✓ Программа пройдена' : `День ${d.day} из ${d.total}`}</div>
       <div class="hero">${d.finished ? d.total : d.workouts}<small>${esc(d.finished ? d.totalWord : d.workoutsWord)}</small></div>
-      ${d.finished ? '' : '<div class="sub">тренировок сделано</div>'}
+      ${d.finished || d.own ? '' : '<div class="sub">тренировок сделано</div>'}
       ${cells([
         d.finished && [d.workouts, 'тренировок'],
         d.percent != null && [`${d.percent}<small>%</small>`, 'выполнено'],
@@ -507,23 +507,23 @@
       <div class="t">${esc(d.program)}</div>
       <div class="pill" style="margin-top:10px">Неделя ${d.week}${d.weeks ? ` из ${d.weeks}` : ''} · ${d.done}/${d.rows.length}</div>
       <div class="plan">${d.rows.map((r) => `<div class="r${r.current ? ' cur' : ''}">
-        <div class="d">ДЕНЬ ${r.day}</div><span>${esc(r.title)}</span>
+        <div class="d">${d.own?esc(r.day):'ДЕНЬ '+r.day}</div><span>${esc(r.title)}</span>
         <b style="color:${r.done ? G : 'rgba(255,255,255,.35)'}">${r.done ? (r.result ? esc(r.result) : '✓') : '—'}</b></div>`).join('')}</div>`],
 
     // Прогресс по программе с тренировкой дня.
     17: ['clear', 'logo', (d) => `
       <div class="t">${esc(d.program)}</div>
       <div style="margin-top:18px">${ring(d.percent / 100, 180, 14, G,
-        `<div class="hero" style="margin:0;font-size:52px">${d.percent}<small style="font-size:22px">%</small></div><div class="k">программы</div>`)}</div>
+        `<div class="hero" style="margin:0;font-size:52px">${d.percent}<small style="font-size:22px">%</small></div><div class="k">${d.own?'недели':'программы'}</div>`)}</div>
       <div class="sub" style="margin-top:14px">${d.done} ${esc(d.doneWord)} из ${d.planned}</div>
       <div class="line"></div>
-      <div class="k" style="margin-top:16px">${esc(d.date)} · день ${d.day}</div>
+      <div class="k" style="margin-top:16px">${esc(d.date)} · ${d.own?'№ '+d.day+' за неделю':'день '+d.day}</div>
       <div class="t" style="margin-top:8px;font-size:18px;letter-spacing:.04em;text-transform:none">${esc(d.title)}</div>
       ${d.result ? `<div class="hero" style="font-size:44px;margin-top:8px">${esc(d.result)}</div>` : ''}`],
 
     // Состав тренировки: что было в этот день, коротко.
     18: ['dark', 'logoText', (d) => `
-      <div class="k">${esc(d.program)} · день ${d.day}${d.date ? ` · ${esc(d.date)}` : ''}</div>
+      <div class="k">${esc(d.program)} · ${d.own?'№ '+d.day+' за неделю':'день '+d.day}${d.date ? ` · ${esc(d.date)}` : ''}</div>
       <div class="t" style="margin-top:10px;font-size:22px;letter-spacing:.02em;text-transform:none">${esc(d.title)}</div>
       ${d.level ? `<div class="pill" style="margin-top:10px">${esc(d.level)} уровень</div>` : ''}
       ${d.sections.map((sec) => `<div class="wsec">
@@ -681,7 +681,7 @@
       7:()=>['Динамика веса',signed(d.change,dec),'кг',dec(d.start)+' → '+dec(d.end)+' кг'],
       8:()=>[d.title||d.program,d.hero,d.heroLabel,d.program],
       9:()=>['Тренировка','✓','Готово',d.title||d.program],
-      10:()=>[d.title,d.workouts,'трен.',d.finished?'Программа завершена':'День '+d.day+' из '+d.total,d.percent==null?null:d.percent/100],
+      10:()=>[d.title,d.workouts,'трен.',d.own?d.span:d.finished?'Программа завершена':'День '+d.day+' из '+d.total,d.percent==null?null:d.percent/100],
       11:()=>['Углеводы',num(d.carbs),'г',num(d.calories)+' ккал',ratio(d.carbs,d.targets?.carbs)],
       12:()=>['Мой день',num(d.calories),'ккал',d.target?'Цель '+num(d.target)+' ккал':''],
       13:()=>['Дни в норме',d.inNorm,'из 7','Дней за неделю',d.inNorm/7],
@@ -689,7 +689,7 @@
       15:()=>['Моя неделя',d.inNorm,'в норме','Пн   Вт   Ср   Чт   Пт   Сб   Вс',null,'<div class="ticks">'+d.days.map(x=>'<i style="opacity:'+(x.norm==null?.12:x.norm?1:.4)+'"></i>').join('')+'</div>'],
       16:()=>[d.program,d.done,'/ '+d.rows.length,'Неделя '+d.week,ratio(d.done,d.rows.length)],
       17:()=>[d.program,d.percent,'%',d.done+' из '+d.planned+' тренировок',d.percent/100],
-      18:()=>[d.title||d.program,d.day,'/ '+d.total,d.sections.map(x=>x.title).join(' · ')],
+      18:()=>[d.title||d.program,d.day,'/ '+d.total,d.sections.map(x=>x.title||(d.own?x.lines[0]?.[1]:'')).join(' · ')],
       19:()=>['В норме',d.streak,d.streakWord,'Без перерыва'],
       20:()=>['Моя серия','×'+d.streak,'','Дней подряд в норме'],
       21:()=>['До и после',d.period,'',d.weight==null?'':signed(d.weight,dec)+' кг',null,photoPair(d,false)],
@@ -701,7 +701,7 @@
       27:()=>['Нагрузка',d.load,'ед.',d.minutes+' мин · учтено '+d.measured+' из '+d.count],
       28:()=>['Объём',num(d.volume),'кг',d.sets+' подх. · '+d.reps+' повт.'],
       29:()=>[d.hidden||!d.name?'Максимум':d.name,d.kg,'кг','× '+d.reps+' повт.'],
-      30:()=>['Этап',d.day,'из '+d.total,d.program,ratio(d.day,d.total)],
+      30:()=>[d.own?'За неделю':'Этап',d.day,'из '+d.total,d.program,ratio(d.day,d.total)],
       31:()=>[d.program,d.hero==='✓'?'Готово':d.hero,'',d.title],
       32:()=>['Восстановление',d.recovery,'%','WHOOP',d.recovery/100],
       33:()=>['Ночной сон',clock(d.minutes),'ч',''],

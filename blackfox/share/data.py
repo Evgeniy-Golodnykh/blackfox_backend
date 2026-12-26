@@ -510,7 +510,94 @@ def find_log(user, params):
     return logs.order_by('-done_on', '-pk').first()
 
 
+# Reserved selector outside the slug alphabet. For this collection the
+# day key is the owner's workout id, never a date or a program log id.
+OWN = ':own'
+
+
+def own_options(user, today):
+    items = user.own_workouts.only(
+        'done_on', 'title', 'kind', 'done').order_by('-done_on', '-pk')
+    days = [dict(day=w.pk, date=w.done_on.isoformat(), done=w.done,
+                 label=f'{date_label(w.done_on, today)} · {w.label}')
+            for w in items]
+    return [dict(program=OWN, label='Свои тренировки',
+                 days=days)] if days else []
+
+
+def own_sections(item):
+    lines = []
+    for line in item.note.splitlines():
+        line = line.strip()
+        if classify(line)[0] is None and not SKIPPED.match(line):
+            line = '- ' + line
+        lines.append(line)
+    for row in item.exercises or []:
+        if not isinstance(row, dict) or not row.get('name'):
+            continue
+        sets = []
+        for rep in row.get('sets') or []:
+            if isinstance(rep, dict) and rep.get('value') is not None:
+                part = f"{rep['value']} {row.get('unit', '')}"
+                if rep.get('kg') is not None:
+                    part += f" × {rep['kg']} кг"
+                sets.append(part)
+        lines.append('- ' + row['name'] + ' ' + ', '.join(sets))
+    return summary_lines('\n'.join(lines) or '- ' + item.label)
+
+
+def own_build(user, variant, params):
+    key = str(params.get('day', ''))
+    if not key.isdecimal() or len(key) > 18:
+        return None
+    item = user.own_workouts.filter(pk=int(key)).first()
+    if not item or (not item.done and variant not in (16, 18)):
+        return None
+    start = item.done_on - timedelta(days=item.done_on.weekday())
+    week = list(user.own_workouts.filter(
+        done_on__range=(start, start + timedelta(days=6))
+    ).order_by('done_on', 'pk'))
+    if item not in week:
+        return None
+    done = sum(w.done for w in week)
+    total = len(week)
+    result = item.result.strip() if item.done else ''
+    data = dict(own=True, program='Своя тренировка', title=item.label,
+                date=day_month(item.done_on), day=week.index(item) + 1,
+                total=total, percent=round(100 * done / total),
+                result=result if len(result) <= 12 else '',
+                span=week_range(start))
+    if variant in (10, 16, 17):
+        return own_week(data, item, week, done, variant)
+    if variant == 18:
+        data.update(done=item.done, sections=own_sections(item))
+        return data
+    short = result and len(result) <= 10 and not re.search(r'[;\n]', result)
+    hero = result if short else (
+        f'{item.minutes} мин' if item.minutes else '✓')
+    data.update(hero=hero, heroLabel='результат' if short else (
+        'длительность' if item.minutes else 'тренировка сделана'),
+        rows=[] if short else result_rows(result),
+        feel=f'{item.feel}/5' if item.feel else None)
+    return data
+
+
+def own_week(data, item, week, done, variant):
+    word = plural(done, 'тренировка', 'тренировки', 'тренировок')
+    data.update(program='Моя неделя', planned=len(week),
+                done=done, doneWord=word)
+    if variant == 10:
+        data.update(title='Итог недели', workouts=done, workoutsWord=word)
+    if variant == 16:
+        data.update(week=item.done_on.isocalendar()[1], rows=[
+            dict(day=w.done_on.strftime('%d.%m'), title=w.label,
+                 done=w.done, current=w == item, result='') for w in week])
+    return data
+
+
 def program_build(user, variant, params, today):
+    if params.get('program') == OWN:
+        return own_build(user, variant, params)
     enrollments = ProgramEnrollment.objects.select_related(
         'program', 'user').filter(user=user)
     enrollment = (enrollments.filter(program__slug=params['program'])
@@ -793,7 +880,7 @@ def options(user, today):
               for d, cards in wearable.readings(user, today).items()]
     return {'days': days, 'weeks': weeks, 'weight': weight,
             'wearable': device,
-            'programs': programs,
+            'programs': programs + own_options(user, today),
             'training': weekly.choices(user, today, week_range),
             'streak': ({'days': streak, 'date': last.isoformat(),
                         'label': f'{streak} {days_word(streak)}'}

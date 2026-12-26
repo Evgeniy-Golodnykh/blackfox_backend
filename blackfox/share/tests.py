@@ -464,3 +464,54 @@ class ViewTests(APITestCase):
     def test_options(self):
         response = self.client.get('/api/share/options/')
         self.assertEqual(response.json()['days'][0]['label'], 'Сегодня')
+
+
+class PersonalStickerTests(TestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.run = OwnWorkout.objects.create(
+            user=self.user, done_on=TODAY, done=True, minutes=36,
+            title='Бег', note='Разминка\nБег 5 км', result='5 км')
+        self.plan = OwnWorkout.objects.create(
+            user=self.user, done_on=TODAY, title='Силовая')
+        self.params = {'program': ':own', 'day': str(self.run.pk)}
+
+    def test_formats(self):
+        for base in (8, 9, 10, 16, 17, 18, 30, 31, 50):
+            for variant in (base, base + 50):
+                card = build(self.user, variant, self.params, TODAY)
+                self.assertEqual(card['variant'], variant)
+                self.assertTrue(card['own'])
+        self.assertEqual(build(self.user, 8, self.params, TODAY)['hero'],
+                         '5 км')
+        self.assertEqual(build(self.user, 17, self.params, TODAY)['percent'],
+                         50)
+        self.assertTrue(build(self.user, 18, self.params, TODAY)['sections'])
+
+    def test_identity(self):
+        other = make_user('other')
+        self.assertIsNone(build(other, 8, self.params, TODAY))
+        self.params['day'] = str(self.plan.pk)
+        self.assertIsNone(build(self.user, 58, self.params, TODAY))
+        self.assertIsNone(build(self.user, 10, self.params, TODAY))
+        self.assertEqual(build(self.user, 18, self.params, TODAY)['title'],
+                         'Силовая')
+        self.plan.delete()
+        self.assertIsNone(build(self.user, 18, self.params, TODAY))
+
+    def test_edit_and_remove(self):
+        def choices():
+            return options(self.user, TODAY)['programs'][-1]['days']
+
+        self.assertEqual(len(choices()), 2)
+        self.run.title = 'Присед'
+        self.run.note = ''
+        self.run.exercises = [{'name': 'Присед', 'unit': 'повт',
+                               'sets': [{'kg': 50, 'value': 8}]}]
+        self.run.save()
+        self.assertIn('Присед', choices()[1]['label'])
+        card = build(self.user, 18, self.params, TODAY)
+        self.assertIn('8 повт × 50 кг', str(card['sections']))
+        self.run.delete()
+        self.assertEqual(len(choices()), 1)
+        self.assertIsNone(build(self.user, 8, self.params, TODAY))
