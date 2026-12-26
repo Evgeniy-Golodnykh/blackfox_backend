@@ -772,3 +772,19 @@ class WhoopLink(models.Model):
     nonce = models.CharField(max_length=64, null=True, unique=True)
     deadline = models.DateTimeField(null=True)
     outcome = models.CharField(max_length=24, blank=True)
+
+
+class CoachBatch(models.Model):
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    token = models.CharField(max_length=80)
+    workout = models.JSONField()
+    targets = models.JSONField()
+    created = models.DateTimeField(auto_now_add=True)
+    cancelled = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['owner', 'token'],
+                                    name='coach_batch_request')
+        ]

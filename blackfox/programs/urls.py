@@ -1,5 +1,6 @@
 from django.urls import path
 
+from programs.batch import BatchView, CancelBatchView
 from programs.groups import GroupView, RosterView
 
 from programs.admin_api import (
@@ -103,6 +104,8 @@ urlpatterns = [
     path('admin/programs/<slug:slug>/insights/',
          ProgramInsightsView.as_view(), name='admin-program-insights'),
     path('coach/exercises/recognize/', RecognizeView.as_view()),
+    path('coach/batches/', BatchView.as_view()),
+    path('coach/batches/<int:pk>/cancel/', CancelBatchView.as_view()),
     path('coach/templates/', TemplatesView.as_view()),
     path('coach/templates/<int:pk>/', RemoveTemplateView.as_view()),
     path('coach/exercises/catalog/<slug:key>/', CatalogVideoView.as_view()),
