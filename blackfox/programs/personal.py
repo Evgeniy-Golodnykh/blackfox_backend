@@ -311,7 +311,8 @@ class PersonalProgramsView(APIView):
             program_id__in=[p.program_id for p in rows]
         ).annotate(last_author=Subquery(latest)).exclude(
             last_author=None
-        ).exclude(last_author=request.user.pk).values_list('program_id', flat=True))
+        ).exclude(last_author=request.user.pk).values_list(
+            'program_id', flat=True))
         return Response([dict(summary(p, request, today, unread),
                               awaiting_reply=p.program_id in awaiting)
                          for p in rows])

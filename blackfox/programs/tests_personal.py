@@ -337,8 +337,10 @@ class PersonalProgramTests(PersonalCase):
         self.as_(self.fox)
         self.assertEqual(self.client.get(f'{URL}{slug}/').json()['unread'],
                          1)
+
         def awaiting():
-            return next(p['awaiting_reply'] for p in self.client.get(URL).json()
+            rows = self.client.get(URL).json()
+            return next(p['awaiting_reply'] for p in rows
                         if p['slug'] == slug)
 
         talk = self.client.get(path).json()
