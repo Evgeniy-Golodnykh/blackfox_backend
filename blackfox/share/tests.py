@@ -515,3 +515,22 @@ class PersonalStickerTests(TestCase):
         self.run.delete()
         self.assertEqual(len(choices()), 1)
         self.assertIsNone(build(self.user, 8, self.params, TODAY))
+
+    def test_device_stickers(self):
+        from django.utils import timezone
+        from programs.models import DeviceSession
+
+        now = timezone.now()
+        sensor = DeviceSession.objects.create(
+            user=self.user, source='whoop', external_id='test',
+            started=now - timedelta(minutes=28), ended=now, own=self.run,
+            reviewed_at=now, metrics={'strain': 7.4, 'z1': 1311, 'raw': 9})
+        params = dict(self.params, sensor=str(sensor.pk))
+        for v in (8, 18, 58, 68):
+            card = build(self.user, v, params, TODAY)
+            self.assertEqual(card['sensor'], dict(
+                name='WHOOP', minutes=28, strain=7.4, z1=1311))
+        self.assertNotIn('sensor', build(self.user, 8, self.params, TODAY))
+        sensor.own = None
+        sensor.save()
+        self.assertIsNone(build(self.user, 8, params, TODAY))

@@ -779,6 +779,24 @@
     if (id>50 || [9,20,27,28,33,49].includes(id))
       all('.hero, .stamp, :scope > .n',node=>node.style.color=main);
   }
+  function sensorCard(d, mini, plan) {
+    const m=d.sensor, fmt=x=>String(x).replace('.',',');
+    const zones=Array.from({length:6},(_,i)=>Math.max(0,Math.round(m['z'+i]||0)));
+    const colors=['#a5bacd','#80caff','#50dac1','#ffd170','#ff955c','#ff7488'];
+    const metrics=[[m.avg_hr,'Пульс'],[m.max_hr,'Макс.'],[m.kcal==null?null:Math.round(m.kcal),'ккал'],
+      [m.distance_m>0?+(m.distance_m/1000).toFixed(2):null,'км']].filter(([v])=>v!=null);
+    const time=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+    return `<div class="signature">${LOGO} BFN <em>${esc(d.date)}　/　${esc(m.name)}</em></div>
+      <div style="font:600 ${mini?24:31}px/1.1 Tektur;text-align:left">${esc(d.title)}</div>
+      <div style="display:flex;align-items:baseline;gap:8px;margin:12px 0;font:600 ${mini?32:52}px Tektur">
+        ${m.minutes}<span style="font-size:16px">мин</span>
+        ${m.strain!=null?`<span style="margin-left:auto;font-size:15px">STRAIN</span>${fmt(m.strain.toFixed(1))}`:''}</div>
+      <div style="display:flex;justify-content:space-between;text-align:left">${metrics.map(([v,k])=>`<div style="font:600 ${mini?17:24}px Tektur">${fmt(v)} <span style="font:500 12px Montserrat">${k}</span></div>`).join('')}</div>
+      ${zones.some(Boolean)?`<div style="display:flex;gap:3px;margin:16px 0 8px">${zones.map((t,i)=>t?`<div style="background:${colors[i]};flex:${t};min-width:3px;height:9px;border-radius:6px"></div>`:'').join('')}</div>
+      ${mini?'':`<div style="display:flex;flex-wrap:wrap;gap:8px 17px;font:600 14px Tektur">${zones.map((t,i)=>t?`<span style="color:${colors[i]}">Z${i} · ${time(t)}</span>`:'').join('')}</div>`}`:''}
+      ${plan?d.sections.map(s=>`<div class="wsec">${s.title?`<div class="st">${esc(s.title)}</div>`:''}${s.lines.slice(0,mini?1:12).map(([,t])=>`<div class="i">${esc(t)}</div>`).join('')}</div>`).join(''):''}
+      ${d.result?`<div class="sub">${esc(d.result)}</div>`:''}`;
+  }
   window.renderShare = function (data) {
     const mini = data.variant > 50;
     const id = mini ? data.variant - 50 : data.variant;
@@ -790,7 +808,10 @@
     el.style.cssText = '';
     el.style.setProperty('--surface', backgrounds[surface] || backgrounds.smoke);
     el.classList.add('mono',surface);
-    el.innerHTML = body(data) + footers[footer]();
+    if (data.sensor) {
+      if (!mini && surface !== 'ink') el.style.filter='none';
+      el.innerHTML=sensorCard(data, mini, id===18);
+    } else el.innerHTML = body(data) + footers[footer]();
     drawSymbols(el);
     paintMetrics(el,data,surface);
     return Promise.all([document.fonts.ready,...Array.from(el.querySelectorAll('img'),img=>img.decode())]).then(() => {

@@ -516,9 +516,18 @@ OWN = ':own'
 
 
 def own_options(user, today):
+    from programs.models import DeviceSession
+
+    sensors = {}
+    for row in DeviceSession.objects.filter(
+            user=user, reviewed_at__isnull=False, own__done=True,
+            own__user=user).only('own_id', 'source').order_by('-started'):
+        sensors.setdefault(row.own_id, []).append(
+            dict(id=row.pk, name=row.get_source_display()))
     items = user.own_workouts.only(
         'done_on', 'title', 'kind', 'done').order_by('-done_on', '-pk')
-    days = [dict(day=w.pk, date=w.done_on.isoformat(), done=w.done,
+    days = [dict(day=w.pk, sensors=sensors.get(w.pk, []),
+                 date=w.done_on.isoformat(), done=w.done,
                  label=f'{date_label(w.done_on, today)} · {w.label}')
             for w in items]
     return [dict(program=OWN, label='Свои тренировки',
@@ -567,6 +576,24 @@ def own_build(user, variant, params):
                 total=total, percent=round(100 * done / total),
                 result=result if len(result) <= 12 else '',
                 span=week_range(start))
+    if params.get('sensor') and variant in (8, 18):
+        from programs.import_whoop import minutes
+        from programs.models import DeviceSession
+
+        key = str(params['sensor'])
+        if not item.done or not key.isdecimal() or len(key) > 18:
+            return None
+        row = DeviceSession.objects.filter(
+            user=user, own=item, reviewed_at__isnull=False, pk=int(key)
+        ).first()
+        if not row:
+            return None
+        keys = ('avg_hr', 'max_hr', 'strain', 'kcal', 'distance_m',
+                'z0', 'z1', 'z2', 'z3', 'z4', 'z5')
+        data['sensor'] = dict(
+            name=row.get_source_display(), minutes=minutes(row),
+            **{k: row.metrics[k] for k in keys
+               if isinstance(row.metrics.get(k), (int, float))})
     if variant in (10, 16, 17):
         return own_week(data, item, week, done, variant)
     if variant == 18:
