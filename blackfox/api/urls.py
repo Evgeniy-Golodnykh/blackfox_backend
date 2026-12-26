@@ -8,6 +8,7 @@ from checkins.whoop_nights import NightsView
 from programs.import_whoop import ImportView
 from programs.whoop import callback
 from programs.connections import Connections
+from users.layouts import MyLayouts
 from users.admin_api import AdminUserView
 from users.analytics import AnalyticsView
 from users.milestones import EventView, FactsView
@@ -48,6 +49,7 @@ router.register(
 )
 
 urlpatterns = [
+    path("users/me/layouts/", MyLayouts.as_view()),
     path('integrations/sources/', Sources.as_view()),
     path('integrations/whoop/webhook/', webhook),
     path('integrations/whoop/cycles/', CycleSync.as_view()),

@@ -137,3 +137,12 @@ class MilestoneEvent(models.Model):
         verbose_name_plural = 'события для достижений'
         constraints = [models.UniqueConstraint(
             fields=('user', 'kind', 'key'), name='milestone_event_once')]
+
+
+class CardLayout(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    screen = models.CharField(max_length=16)
+    cards = models.JSONField(default=list)
+
+    class Meta:
+        unique_together = ('user', 'screen')
