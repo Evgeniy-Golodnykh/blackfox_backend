@@ -12,7 +12,7 @@ CARDS = {
         'supplements cycle fats'
     ),
     'trends': (
-        'whoop weight indicators project forecast measures '
+        'whoop links weight indicators project forecast measures '
         'energy awards labs supplements'
     ),
     'training': 'calendar session week tools devices results',
@@ -33,6 +33,8 @@ class Layout(serializers.Serializer):
         screen, cards = attrs['screen'], attrs['cards']
         ids = [card['id'] for card in cards]
         expected = set(CARDS[screen].split())
+        if screen == 'trends' and 'links' not in ids:
+            expected.remove('links')
         if screen == 'today' and 'morning' not in ids:
             expected.remove('morning')
         if len(set(ids)) != len(ids) or set(ids) != expected:

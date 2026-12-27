@@ -576,6 +576,29 @@ def week_brief(user, today, review):
             'sources': sources}
 
 
+def chat_system(user, today, brief, intent, scope, period, start, text):
+    system = system_for(brief)
+    if intent == 'links':
+        from aicoach.links import discussion
+        if not brief['careful']:
+            system += discussion(user, today, scope, period)
+    elif intent == 'morning':
+        from aicoach.morning import discussion
+        system += discussion(user, today)
+    elif intent == 'day':
+        system += (f'\nРазбери питание только за {start}. '
+                   'Если нет доступа или записи, скажи об этом. '
+                   'Не переноси данные других дней.')
+    elif ((intent == 'dynamics'
+           or text.lower().startswith(DYNAMICS_ASK.lower()))
+            and brief['diary'] and not brief['careful']):
+        system += '\n\n' + DYNAMICS
+        system += '\n' + nutrition_review.prompt(user, today, brief)
+    elif nutrition_review.ASK.fullmatch(text):
+        system += '\n' + nutrition_review.prompt(user, today, brief)
+    return system
+
+
 def reply(user, text, intent=None, start=None, scope='Все', period=None):
     if left_today(user) <= 0:
         raise LimitError
@@ -593,23 +616,11 @@ def reply(user, text, intent=None, start=None, scope='Все', period=None):
                            [{'role': 'user', 'content': text}], brief,
                            max_tokens=1200)
         else:
-            brief = context.build(user, today, period=period, focus=start)
+            window = period if intent == 'dynamics' else None
+            brief = context.build(user, today, period=window, focus=start)
             brief['scenario'] = intent or 'chat'
-            system = system_for(brief)
-            if intent == 'morning':
-                from aicoach.morning import discussion
-                system += discussion(user, today)
-            elif intent == 'day':
-                system += (f'\nРазбери питание только за {start}. '
-                           'Если нет доступа или записи, скажи об этом. '
-                           'Не переноси данные других дней.')
-            elif ((intent == 'dynamics'
-                   or text.lower().startswith(DYNAMICS_ASK.lower()))
-                    and brief['diary'] and not brief['careful']):
-                system += '\n\n' + DYNAMICS
-                system += '\n' + nutrition_review.prompt(user, today, brief)
-            elif nutrition_review.ASK.fullmatch(text):
-                system += '\n' + nutrition_review.prompt(user, today, brief)
+            system = chat_system(user, today, brief, intent, scope, period,
+                                 start, text)
             raw = complete(user, AiUsage.Kind.REPLY, system, history(user),
                            brief)
     except providers.ProviderError:

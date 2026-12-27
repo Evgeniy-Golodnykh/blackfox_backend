@@ -72,7 +72,13 @@ def snapshot(user, today, brief):
         label = line.split(' · ')[0]
         if label not in sources and 'нет записей' not in line:
             sources.append(label)
-    return dict(name=brief['name'] or '', date=today.isoformat(),
+    from aicoach.links import highlight
+    insight = '' if brief.get('careful') else highlight(user, today)
+    if insight:
+        brief['text'] += ('\nОтдельная карточка, не повторяй вывод '
+                          'и не делай причинных выводов. ' + insight)
+    return dict(insight=insight, name=brief['name'] or '',
+                date=today.isoformat(),
                 metrics=metrics[:3], sources=sources)
 
 

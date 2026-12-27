@@ -67,7 +67,7 @@ class BlackView(APIView):
 
 def action(request, user):
     intent = request.data.get('intent')
-    if intent not in (None, 'week', 'day', 'dynamics', 'morning'):
+    if intent not in (None, 'week', 'day', 'dynamics', 'morning', 'links'):
         raise ValueError
     params = {}
     if intent in ('day', 'week'):
@@ -83,7 +83,33 @@ def action(request, user):
         if type(period) is not int or period not in (7, 30, 90, 180):
             raise ValueError
         params = dict(period=period)
+    if intent == 'links':
+        params = link_params(request.data)
     return intent, params
+
+
+def link_params(data):
+    from aicoach.links import SPECS
+    period = data.get('period')
+    scope = data.get('scope')
+    if (type(period) is not int or period not in (28, 90)
+            or scope not in [s[0] for s in SPECS]):
+        raise ValueError
+    return dict(period=period, scope=scope)
+
+
+class LinksView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        from aicoach.links import report
+        user = request.user
+        if not coach.enabled_for(user):
+            return unavailable()
+        period = request.query_params.get('period', '28')
+        if period not in ('28', '90'):
+            return Response(status=400)
+        return Response(report(user, coach.today_of(user), int(period))[0])
 
 
 class MessagesView(APIView):

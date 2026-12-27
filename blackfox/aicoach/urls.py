@@ -2,7 +2,7 @@ from django.urls import path
 
 from aicoach.views import (
     AssistView, BlackView, DayEffortView, FeedbackView, FoodHintView,
-    HandoffView, MemoryFactView, MemoryView, MessagesView, PlanView,
+    HandoffView, LinksView, MemoryFactView, MemoryView, MessagesView, PlanView,
     FirstWeekLoadView, FirstWeekFormatView, ProgramFormatView, SummaryView,
 )
 
@@ -21,6 +21,7 @@ urlpatterns = [
          name='ai-feedback'),
     path('ai/messages/<int:pk>/handoff/', HandoffView.as_view(),
          name='ai-handoff'),
+    path('ai/links/', LinksView.as_view(), name='ai-links'),
     path('ai/plan/', PlanView.as_view(), name='ai-plan'),
     path('ai/food-hint/', FoodHintView.as_view(), name='ai-food-hint'),
     path('ai/memory/', MemoryView.as_view(), name='ai-memory'),
