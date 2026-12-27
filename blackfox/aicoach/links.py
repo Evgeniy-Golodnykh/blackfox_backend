@@ -137,16 +137,92 @@ def sample(rows, days, x, y, lag):
     return groups, mid, min(map(len, groups))
 
 
+def personal(key, x, unit, diff, display):
+    sleep = ('После ночей короче 7 часов' if x == 'sleep' else
+             'В дни с оценкой сна от 1 до 3 из 5')
+    load = 'После дней с нагрузкой выше твоей медианы'
+    if key in ('training', 'carbs', 'balance'):
+        first, second = {
+            'training': ('после дней с тренировкой',
+                         'после дней без записи о тренировке'),
+            'carbs': ('при количестве углеводов выше твоей медианы',
+                      'в остальные дни'),
+            'balance': ('при дефиците калорий',
+                        'при балансе или избытке'),
+        }[key]
+        return ('Среднее изменение твоего веса за сутки. '
+                f'{first.capitalize()} — {display[0]}, '
+                f'{second} — {display[1]}.')
+    intro = {
+        'food': f'{sleep} ты в среднем записываешь в дневник',
+        'stress': 'В дни со стрессом 4–5 из 5 ты в среднем записываешь',
+        'hunger': f'{sleep} ты в среднем оцениваешь голод',
+        'protein': ('Когда ты набираешь норму белка, на следующий день '
+                    'ты в среднем оцениваешь голод'),
+        'duration': load,
+        'time': 'Когда тренировка заканчивается в 18:00 или позже,',
+        'recovery': f'{load} твоё восстановление утром в среднем',
+    }[key]
+    if key in ('time', 'duration'):
+        intro += (' ты в среднем спишь' if unit == 'мин' else
+                  ' ты в среднем оцениваешь сон следующей ночью')
+    sleep_ref = ('после сна от 7 часов' if x == 'sleep' else
+                 'в дни с оценкой сна 4–5 из 5')
+    reference = {
+        'food': sleep_ref,
+        'hunger': sleep_ref,
+        'stress': 'в дни со стрессом 1–3 из 5',
+        'protein': 'после дней с белком ниже цели',
+        'duration': 'после тренировочных дней с меньшей нагрузкой',
+        'recovery': 'после тренировочных дней с меньшей нагрузкой',
+        'time': 'после занятий, завершённых до 18:00',
+    }[key]
+    if diff in ('0', '0,0'):
+        metric = next(s[6] for s in SPECS if s[0] == key)
+        if key in ('duration', 'time') and unit == 'из 5':
+            metric = 'оценка следующей ночи'
+        return (f'{metric.capitalize()} · в твоих записях средние '
+                f'почти совпадают ({display[0]} и {display[1]}).')
+    up, down = {'мин': ('дольше', 'меньше'),
+                'ккал': ('больше', 'меньше')}.get(unit, ('выше', 'ниже'))
+    direction = down if diff.startswith('-') else up
+    amount = diff.lstrip('+-')
+    if unit == 'из 5':
+        unit = 'балл' if amount == '1' else 'балла'
+    return f'{intro} на {amount} {unit} {direction}, чем {reference}.'
+
+
+def available(rows, diary, workouts):
+    keys = set()
+    has = {k for row in rows.values() for k, v in row.items()
+           if v is not None}
+    sleep = diary or 'sleep' in has
+    if diary:
+        keys.update(('food', 'stress', 'hunger', 'protein', 'carbs'))
+        if 'balance' in has:
+            keys.add('balance')
+        if workouts:
+            keys.add('training')
+    if workouts and sleep:
+        keys.add('duration')
+        if 'late' in has:
+            keys.add('time')
+    if workouts and 'recovery' in has:
+        keys.add('recovery')
+    return keys
+
+
 def compare(rows, days, spec):
-    key, group, title, x, y, lag, label, unit = spec
+    key, group, title, x, y, lag, _, unit = spec
     groups, mid, size = sample(rows, days, x, y, lag)
     if size < MIN and 'sleep' in (x, y):
         a, b = ('score' if f == 'sleep' else f for f in (x, y))
         alt, pivot, count = sample(rows, days, a, b, lag)
-        if count > size:
+        if count > size or (not size and not any(
+                row.get('sleep') is not None for row in rows.values())):
             x, y, groups, mid, size = a, b, alt, pivot, count
     if y == 'score':
-        label, unit = 'оценка следующей ночи', 'из 5'
+        unit = 'из 5'
     result = dict(key=key, title=title, group=group, ready=size >= MIN,
                   counts=list(map(len, groups)), unit=unit,
                   labels=LABELS[x])
@@ -163,7 +239,7 @@ def compare(rows, days, spec):
     score = abs(delta) / scale * min(size / 12, 1)
     suffix = '%' if unit == 'п. п.' else ' ' + unit
     display = [number(v, unit, unit == 'кг') + suffix for v in values]
-    body = f'Сравниваем {label}. Разница между первой и второй группами.'
+    body = personal(key, x, unit, diff, display)
     result.update(values=values, display=display, body=body, why=why,
                   delta=diff)
     return result, score
@@ -207,6 +283,9 @@ def report(user, today, period):
     if prefs.use_devices:
         monitors(rows, user, start, today, workouts)
     results = [compare(rows, days, spec) for spec in SPECS]
+    visible = available(rows, prefs.use_diary, workouts)
+    for item, _ in results:
+        item['available'] = item['key'] in visible
     return dict(range=f'{start:%d.%m} – {today-DAY:%d.%m}',
                 items=[r for r, _ in results]), results
 
@@ -218,25 +297,22 @@ def meaningful(item):
 
 def highlight(user, today):
     _, results = report(user, today, 28)
-    candidates = [(s, r) for r, s in results if s >= .5
+    candidates = [(s, r) for r, s in results if r['available']
+                  and s >= .5
                   and min(r['counts']) >= 7 and meaningful(r)]
     if not candidates:
         return ''
     item = max(candidates, key=lambda pair: pair[0])[1]
-    parts = [f'{label} — {value} ({count} дн.)'
-             for label, value, count in zip(
-                 item['labels'], item['display'], item['counts'])]
-    outcome = next(s[6] for s in SPECS if s[0] == item['key'])
-    if item['unit'] == 'из 5' and 'сон' in outcome:
-        outcome = 'оценка следующей ночи'
-    return (f"{item['title']} за 28 дней · {outcome}. "
-            + ', '.join(parts) + '. Связь не доказывает причину.')
+    return (f"За 28 дней · {item['title']}. {item['body']} "
+            "Связь не доказывает причину.")
 
 
 def discussion(user, today, scope, period):
     import json
     data, _ = report(user, today, period)
     item = next(i for i in data['items'] if i['key'] == scope)
+    if not item['available']:
+        return '\nСравнение недоступно. Не додумывай показатели.'
     return ('\nОбсуди только это сравнение за ' + data['range']
             + '. При ready=false поясни нехватку наблюдений. '
             'Не делай выводов о причинах и не назначай изменений. '

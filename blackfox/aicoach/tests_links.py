@@ -30,6 +30,11 @@ class LinksTests(APITestCase):
         self.assertEqual(data[1]['counts'], [10, 10])
         self.assertEqual(data[1]['labels'][0], 'Сон 1–3 из 5')
         self.assertFalse(data[5]['ready'])
+        for index in (5, 6, 9):
+            self.assertFalse(data[index]['available'])
+        self.assertTrue(data[4]['available'])
+        self.assertIn('оценкой сна', data[1]['body'])
+        self.assertNotIn('часов', data[1]['body'])
         card = morning.snapshot(self.user, self.today,
                                 context.build(self.user, self.today))
         self.assertIn('Сон и голод', card['insight'])
@@ -78,3 +83,20 @@ class LinksTests(APITestCase):
         del rows[self.today]['recovery']
         item, _ = links.compare(rows, days[1:], links.SPECS[5])
         self.assertEqual(sum(item['counts']), 27)
+
+    def test_copy(self):
+        for spec in links.SPECS:
+            key, _, _, field, _, _, _, unit = spec
+            for delta in ('-1', '+1', '0'):
+                text = links.personal(key, field, unit, delta, ['+1', '-1'])
+                self.assertNotIn('группами', text)
+                if unit == 'кг':
+                    self.assertIn('за сутки', text)
+                elif delta == '0':
+                    self.assertIn('совпадают', text)
+                else:
+                    self.assertIn('чем', text)
+        self.assertIn('меньше', links.personal(
+            'food', 'sleep', 'ккал', '-200', []))
+        self.assertIn('дольше', links.personal(
+            'time', 'late', 'мин', '+20', []))
