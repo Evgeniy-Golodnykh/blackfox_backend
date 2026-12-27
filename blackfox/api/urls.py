@@ -20,6 +20,7 @@ from rest_framework_simplejwt.views import (
 from activity.views import ActivityView
 from api.client_errors import ClientErrorView
 from checkins.views import (
+    WeightsView,
     CheckinsView, ProgressPhotoImageView, ProgressPhotosView,
     ProgressPhotoView,
 )
@@ -65,6 +66,7 @@ urlpatterns = [
     path('login/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('fatsecret/', include('fatsecret.urls')),
     path('cycle/', include('cycles.urls')),
+    path('checkins/weights/', WeightsView.as_view(), name='checkin-weights'),
     path('checkins/', CheckinsView.as_view(), name='checkins'),
     path('progress-photos/', ProgressPhotosView.as_view(),
          name='progress-photos'),

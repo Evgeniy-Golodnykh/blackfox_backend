@@ -111,3 +111,49 @@ class CheckinTests(APITestCase):
 
     def test_needs_a_login(self):
         self.assertEqual(self.client.get(URL).status_code, 401)
+
+
+class WeightTests(APITestCase):
+    url = URL + 'weights/'
+
+    def setUp(self):
+        self.user = make_user('newclient')
+        self.client.force_authenticate(self.user)
+        self.data = {'date': str(timezone.localdate()), 'weight': '78.1'}
+
+    def test_weight_then_full_then_edit(self):
+        for weight in ('76.1', '78.1'):
+            self.assertEqual(
+                self.client.post(
+                    self.url, dict(self.data, weight=weight)).status_code,
+                200)
+        self.assertEqual(self.client.get(self.url).json(), [self.data])
+        self.assertFalse(DailyCheckin.objects.exists())
+        from tgbot.digest import weights_by_date
+        today = timezone.localdate()
+        self.assertEqual(
+            weights_by_date(self.user, today, today), {today: 78.1})
+        self.assertEqual(self.client.post(URL, scores()).status_code, 201)
+        self.assertEqual(self.client.get(self.url).json(), [])
+        self.assertEqual(self.client.get(URL).json()[0]['weight'], 78.1)
+        self.client.post(self.url, dict(self.data, weight=79))
+        row = DailyCheckin.objects.get()
+        self.assertEqual((row.weight, row.sleep, row.stress), (79, 4, 2))
+
+    def test_limits_and_scope(self):
+        for weight in ('0', '301', 'NaN', '78.33'):
+            self.assertEqual(
+                self.client.post(
+                    self.url, dict(self.data, weight=weight)).status_code,
+                400)
+        self.client.post(self.url, self.data)
+        self.client.force_authenticate(make_user('other'))
+        self.assertEqual(self.client.get(self.url).json(), [])
+        self.assertEqual(
+            self.client.get(
+                self.url, {'user': self.user.username}).status_code,
+            403)
+        self.client.force_authenticate(make_user('trainer', User.Roles.COACH))
+        self.assertEqual(
+            self.client.post(self.url, self.data).status_code,
+            403)

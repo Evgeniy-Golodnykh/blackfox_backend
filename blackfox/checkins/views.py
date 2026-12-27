@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -8,8 +9,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from checkins.models import DailyCheckin
-from checkins.serializers import CheckinSerializer
+from checkins.models import DailyCheckin, WeighIn
+from checkins.serializers import CheckinSerializer, WeightSerializer
 from coaching.access import can_view
 
 User = get_user_model()
@@ -43,6 +44,7 @@ class CheckinsView(APIView):
         ).select_related('user')
         return Response(CheckinSerializer(checkins, many=True).data)
 
+    @transaction.atomic
     def post(self, request):
         if request.user.role != User.Roles.USER:
             return Response({'detail': only_clients_message},
@@ -51,6 +53,13 @@ class CheckinsView(APIView):
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
         date = data.pop('date')
+        User.objects.select_for_update().get(pk=request.user.pk)
+        previous = WeighIn.objects.filter(user=request.user, date=date)
+        if data.get('weight') is None:
+            measured = previous.first()
+            if measured:
+                data['weight'] = measured.weight
+        previous.delete()
         checkin, created = DailyCheckin.objects.update_or_create(
             user=request.user, date=date, defaults=data,
         )
@@ -143,3 +152,36 @@ class ProgressPhotoImageView(APIView):
             raise Http404
         response['Cache-Control'] = 'private, max-age=3600'
         return response
+
+
+class WeightsView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        username = request.query_params.get('user') or request.user.username
+        if not can_read(request.user, username):
+            return Response({'detail': not_your_client_message}, status=403)
+        rows = WeighIn.objects.filter(user__username=username)
+        # Include older measurements outside the 60-day check-in window.
+        older = DailyCheckin.objects.filter(
+            user__username=username, weight__isnull=False,
+            date__lt=timezone.localdate() - timedelta(days=HISTORY_DAYS))
+        return Response(WeightSerializer([*rows, *older], many=True).data)
+
+    @transaction.atomic
+    def post(self, request):
+        if request.user.role != User.Roles.USER:
+            return Response({'detail': only_clients_message}, status=403)
+        serializer = WeightSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        User.objects.select_for_update().get(pk=request.user.pk)
+        key = dict(user=request.user, date=data['date'])
+        checkin = DailyCheckin.objects.filter(**key).first()
+        if checkin:
+            checkin.weight = data['weight']
+            checkin.save(update_fields=['weight', 'updated_at'])
+        else:
+            WeighIn.objects.update_or_create(
+                **key, defaults={'weight': data['weight']})
+        return Response(serializer.data)

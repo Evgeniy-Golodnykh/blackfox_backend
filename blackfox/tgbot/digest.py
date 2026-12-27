@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from typing import Optional, Tuple
 
 from activity.cycles import burned as energy_by_date
-from checkins.models import DailyCheckin
+from checkins.models import DailyCheckin, WeighIn
 from training.models import BodyStatsDiary, FoodDiary
 
 MONTHS = ('января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля',
@@ -222,6 +222,8 @@ def weights_by_date(user, since, until):
             user=user, date__gte=since, date__lte=until, weight__isnull=False,
         )
     }
+    for row in WeighIn.objects.filter(user=user, date__range=(since, until)):
+        weights.setdefault(row.date, float(row.weight))
     for entry in FoodDiary.objects.filter(
         user=user, date__gte=since, date__lte=until, weight_actual__gt=0,
     ):

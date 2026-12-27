@@ -40,3 +40,10 @@ class CheckinSerializer(serializers.ModelSerializer):
 
     def validate_weight(self, value):
         return None if value is None else round(value, 1)
+
+
+class WeightSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    weight = serializers.DecimalField(max_digits=5, decimal_places=1,
+                                      min_value=30, max_value=300)
+    validate_date = CheckinSerializer.validate_date
