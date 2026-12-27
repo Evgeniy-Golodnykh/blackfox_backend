@@ -11,6 +11,8 @@ from django.db import models
 class AiMessage(models.Model):
     """One line of the conversation."""
 
+    sources = models.JSONField(default=list, blank=True)
+
     class Role(models.TextChoices):
         USER = 'user', 'клиент'
         COACH = 'coach', 'Фокс'
@@ -109,6 +111,8 @@ class AiPrefs(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL,
                                 on_delete=models.CASCADE,
                                 related_name='ai_prefs')
+    revision = models.PositiveIntegerField(default=0)
+    use_devices = models.BooleanField(default=False)
     use_diary = models.BooleanField(default=True,
                                     verbose_name='дневник и вес')
     use_programs = models.BooleanField(default=True,
@@ -166,6 +170,8 @@ class AiHandoff(models.Model):
 class AiUsage(models.Model):
     """One call to the AI service: tokens in and out, to keep the month's
     spend under AI_MONTHLY_BUDGET_USD."""
+
+    scenario = models.CharField(max_length=32, blank=True, default='')
 
     class Kind(models.TextChoices):
         REPLY = 'reply', 'Ответ'

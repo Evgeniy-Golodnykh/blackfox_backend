@@ -48,9 +48,10 @@ def training_data(user, day, prefs):
     if not prefs.use_programs or not context.training():
         return {}
     from activity.cycles import sources
-    _, cycles = sources(user, date=day)
+    cycles = sources(user, date=day)[1] if prefs.use_devices else {}
     cycle = cycles.get(day)
-    data = {'sessions': context.workout_lines(user, day)}
+    from aicoach.facts import sessions
+    data = {'sessions': sessions(user, day, prefs)}
     if cycle and cycle.strain is not None:
         data.update(whoop_strain=cycle.strain, partial=cycle.partial)
     return data
@@ -78,17 +79,29 @@ def review(user):
     facts = user.ai_memory.filter(kind__in=['food', 'limit', 'routine'])
     if not prefs.use_questionnaire:
         facts = facts.exclude(source='questionnaire')
+    from aicoach.facts import devices
     load = training_data(user, day, prefs)
+    readings = devices(user, day, day, prefs)
+    if readings:
+        load['devices'] = readings
     period = ('ночь' if now.hour < 5 else 'утро' if now.hour < 12 else
               'день' if now.hour < 17 else 'вечер' if now.hour < 23
               else 'ночь')
     payload = json.dumps(dict(
-        period=period, diary=rows, preferences=list(
+        revision=prefs.revision, period=period, diary=rows, preferences=list(
             facts.order_by('pk').values('kind', 'text')),
         training=load, options=options, gap=gap, room=room),
         ensure_ascii=False, default=str)
     result = choose(user, day, payload, options)
-    return dict(result, gap=gap, room=room) if result else {}
+    if not result or context.prefs_of(user).revision != prefs.revision:
+        return {}
+    from aicoach.facts import nutrition
+    sources = [nutrition(user, day), f'Время · {period}']
+    if facts.exists():
+        sources.append('Память · предпочтения и ограничения')
+    if load.get('sessions'):
+        sources.append('Тренировки · журнал за 7 дней')
+    return dict(result, gap=gap, room=room, sources=sources + readings[:1])
 
 
 def choose(user, day, payload, options):
@@ -101,8 +114,8 @@ def choose(user, day, payload, options):
         return {}
     try:
         raw = coach.complete(user, AiUsage.Kind.PLAN, SYSTEM, [
-            {'role': 'user', 'content': payload}], {}, max_tokens=450,
-            timeout=10)
+            {'role': 'user', 'content': payload}], {'scenario': 'protein'},
+            max_tokens=450, timeout=10)
     except providers.ProviderError:
         cache.set(key, {}, 120)
         return {}

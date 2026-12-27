@@ -93,6 +93,11 @@ class RecoveryView(APIView):
         trainer = user != request.user
         if trainer and not editable(request.user, user):
             raise PermissionDenied()
+        from aicoach.context import prefs_of
+        from aicoach.facts import devices
+        prefs = prefs_of(user)
+        if not prefs.use_diary or not prefs.use_programs:
+            raise PermissionDenied()
         today = local_today(user)
         phase = TrainingPhase.objects.filter(
             user=user, start=monday(today)).values_list(
@@ -106,6 +111,10 @@ class RecoveryView(APIView):
         facts['food_today_partial'] = {
             k: v for k, v in days[-1].items()
             if k.startswith(('calories_', 'protein_'))}
+        if not trainer:
+            readings = devices(user, today, today, prefs)
+            if readings:
+                facts['devices'] = readings
         slot = facts['plan'].pop('slot') if facts['plan'] else 0
         return Response(advice(user, facts, trainer, today, slot))
 

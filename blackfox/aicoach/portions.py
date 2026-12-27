@@ -45,8 +45,9 @@ class Request(serializers.Serializer):
 
 def review(user, options):
     today = coach.today_of(user)
+    prefs = context.prefs_of(user)
     goal = goal_of(Project.objects.filter(user=user).first())
-    if (goal == GAIN or not context.prefs_of(user).use_diary
+    if (goal == GAIN or not prefs.use_diary
             or context.careful(context.latest_answers(user))):
         return {}
     rows = FoodDiary.objects.filter(
@@ -64,7 +65,7 @@ def review(user, options):
         return {}
     payload = json.dumps(dict(goal=goal, days=days, options=options),
                          ensure_ascii=False, default=float)
-    base = f'fox-portion:v1:{user.pk}:{today}'
+    base = f'fox-portion:v2:{prefs.revision}:{user.pk}:{today}'
     key = base + ':' + hashlib.sha256(payload.encode()).hexdigest()
     cached = cache.get(key)
     if cached is not None:
@@ -73,10 +74,12 @@ def review(user, options):
         return {}
     try:
         raw = coach.complete(user, AiUsage.Kind.PLAN, SYSTEM, [
-            {'role': 'user', 'content': payload}], {}, max_tokens=650,
-            timeout=15)
+            {'role': 'user', 'content': payload}], {'scenario': 'portion'},
+            max_tokens=650, timeout=15)
     except providers.ProviderError:
         cache.set(base, True, 600)
+        return {}
+    if context.prefs_of(user).revision != prefs.revision:
         return {}
     result = checked(coach.parse(raw), len(options))
     cache.set(key, result, 86400)

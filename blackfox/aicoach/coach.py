@@ -4,7 +4,9 @@ remembers and the questions he hands to the live coach.
 The AI service answers in JSON (see SYSTEM); anything else is taken as
 plain text, so a sloppy answer still reads well."""
 
+import hashlib
 import json
+from django.core.cache import cache
 import logging
 import re
 from datetime import timedelta
@@ -270,10 +272,11 @@ def complete(user, kind, system, messages, brief, **options):
     try:
         return provider.complete(system, messages, brief, **options)
     finally:
-        record(user, kind, getattr(provider, 'usage', None))
+        record(user, kind, getattr(provider, 'usage', None),
+               (brief or {}).get('scenario', kind))
 
 
-def record(user, kind, usage):
+def record(user, kind, usage, scenario=''):
     from django.conf import settings
 
     if usage:
@@ -281,7 +284,8 @@ def record(user, kind, usage):
         cost = (tokens_in * settings.AI_PRICE_IN
                 + tokens_out * settings.AI_PRICE_OUT) / 1_000_000
         AiUsage.objects.create(
-            user=user, kind=kind, model=getattr(settings, 'AI_MODEL', ''),
+            user=user, kind=kind, scenario=scenario,
+            model=getattr(settings, 'AI_MODEL', ''),
             tokens_in=tokens_in, tokens_out=tokens_out,
             cost_usd=round(cost, 6))
 
@@ -327,7 +331,7 @@ def clean_chips(chips):
 
 
 def system_for(brief, template=SYSTEM):
-    on = context.training()
+    on = brief.get('programs', context.training())
     return template.format(
         brief=brief['text'],
         careful=CAREFUL if brief['careful'] else '',
@@ -498,6 +502,7 @@ def coach_message(user, data, brief, opener=False):
     handoff = data.get('handoff') if brief['coach'] else None
     return AiMessage.objects.create(
         user=user, role=AiMessage.Role.COACH,
+        sources=brief.get('sources', []),
         text=str(data.get('text') or '').strip()[:4000] or 'Секунду, '
         'не расслышал. Повторите, пожалуйста?',
         chips=clean_chips(data.get('chips')),
@@ -505,7 +510,25 @@ def coach_message(user, data, brief, opener=False):
         opener=opener)
 
 
+def guard(user, brief):
+    from aicoach.models import AiPrefs
+
+    prefs = AiPrefs.objects.select_for_update().get(user=user)
+    if prefs.revision != brief['revision']:
+        raise providers.ProviderError('Настройки изменились')
+
+
 def ensure_opener(user):
+    key = f'fox-open:{user.pk}:{today_of(user)}'
+    if not cache.add(key, True, 60):
+        return None
+    try:
+        return _open(user)
+    finally:
+        cache.delete(key)
+
+
+def _open(user):
     """Фокс writes first once a day, when the client opens him."""
 
     if AiMessage.objects.filter(user=user, opener=True,
@@ -521,29 +544,55 @@ def ensure_opener(user):
     raw = complete(user, AiUsage.Kind.OPENER,
                    system_for(brief) + '\n\n' + prompt,
                    history(user)[-6:], brief)
-    return coach_message(user, parse(raw), brief, opener=True)
+    with transaction.atomic():
+        guard(user, brief)
+        return coach_message(user, parse(raw), brief, opener=True)
 
 
-def reply(user, text):
+def week_brief(user, today, review):
+    from aicoach.facts import devices, linked
+    prefs = context.prefs_of(user)
+    facts = week_review.facts(user, today, *review)
+    readings = devices(user, review[0], min(
+        today, review[0] + timedelta(days=6)), prefs)
+    sources = [f for f in facts if f.startswith('Период ')]
+    if sources:
+        readings += linked(user, review[0], min(
+            today, review[0] + timedelta(days=6)), prefs, review[1])
+    if readings and sources:
+        facts += readings
+        sources += readings[:1]
+    return {'text': '\n'.join(facts), 'coach': None,
+            'scenario': 'week', 'revision': prefs.revision,
+            'sources': sources}
+
+
+def reply(user, text, intent=None, start=None, scope='Все', period=None):
     if left_today(user) <= 0:
         raise LimitError
     text = str(text).strip()[:1000]
     line = AiMessage.objects.create(user=user, role=AiMessage.Role.USER,
                                     text=text)
     today = today_of(user)
-    review = week_review.requested(text)
+    review = ((start, scope) if intent == 'week' else
+              week_review.requested(text) if intent is None else None)
     try:
         if review:
-            facts = week_review.facts(user, today, *review)
-            brief = {'text': '\n'.join(facts), 'coach': None}
+            brief = week_brief(user, today, review)
             raw = complete(user, AiUsage.Kind.REPLY,
                            week_review.SYSTEM + brief['text'],
                            [{'role': 'user', 'content': text}], brief,
                            max_tokens=1200)
         else:
-            brief = context.build(user, today)
+            brief = context.build(user, today, period=period, focus=start)
+            brief['scenario'] = intent or 'chat'
             system = system_for(brief)
-            if (text.lower().startswith(DYNAMICS_ASK.lower())
+            if intent == 'day':
+                system += (f'\nРазбери питание только за {start}. '
+                           'Если нет доступа или записи, скажи об этом. '
+                           'Не переноси данные других дней.')
+            elif ((intent == 'dynamics'
+                   or text.lower().startswith(DYNAMICS_ASK.lower()))
                     and brief['diary'] and not brief['careful']):
                 system += '\n\n' + DYNAMICS
                 system += '\n' + nutrition_review.prompt(user, today, brief)
@@ -556,6 +605,7 @@ def reply(user, text):
         raise
     data = parse(raw)
     with transaction.atomic():
+        guard(user, brief)
         if not review:
             remember(user, data.get('remember'))
             agree(user, data.get('agree'), today)
@@ -566,14 +616,27 @@ def reply(user, text):
 
 def plan(user):
     today = today_of(user)
-    kept = AiPlan.objects.filter(user=user, date=today).first()
-    if kept:
-        return kept.data
-    brief = context.build(user, today)
+    key = f'fox-plan:{user.pk}:{today}'
+    if not cache.add(key, True, 60):
+        raise providers.ProviderError('План формируется')
+    try:
+        return make_plan(user, today)
+    finally:
+        cache.delete(key)
+
+
+def make_plan(user, today):
+    brief = context.build(user, today, planning=True)
     if brief['diary']:
         brief = {**brief, 'text': '\n'.join(
             [brief['text'], *context.yesterday_lines(user, today)])}
-    raw = complete(user, AiUsage.Kind.PLAN, system_for(brief, PLAN), [],
+    system = system_for(brief, PLAN)
+    digest = hashlib.sha256(
+        f"{brief['revision']}:{system}".encode()).hexdigest()
+    kept = AiPlan.objects.filter(user=user, date=today).first()
+    if kept and kept.data.get('_key') == digest:
+        return {k: v for k, v in kept.data.items() if k != '_key'}
+    raw = complete(user, AiUsage.Kind.PLAN, system, [],
                    brief)
     data = parse(raw)
     data = {
@@ -583,15 +646,18 @@ def plan(user):
         'fixes': clean_fixes(data.get('fixes')),
         'good': str(data.get('good') or '')[:160],
         'stats': context.yesterday_stats(user, today),
+        'sources': brief['sources'],
         'workout': str(data['workout'])[:300]
-        if data.get('workout') and context.training() else None,
+        if data.get('workout') and brief['programs'] else None,
         'todo': [str(t)[:200] for t in data.get('todo') or []][:3]
         if isinstance(data.get('todo'), list) else [],
         'question': str(data.get('question') or '')[:120],
         'chips': clean_chips(data.get('chips')),
     }
-    AiPlan.objects.get_or_create(user=user, date=today,
-                                 defaults={'data': data})
+    with transaction.atomic():
+        guard(user, brief)
+        AiPlan.objects.update_or_create(
+            user=user, date=today, defaults={'data': dict(data, _key=digest)})
     return data
 
 
@@ -600,6 +666,8 @@ def insight(user):
 
     from tgbot.situations import situations
 
+    if not context.prefs_of(user).use_diary:
+        return None
     found = situations(user, today_of(user))
     if not found:
         return None
@@ -659,6 +727,6 @@ def send_to_coach(user, message, text):
 
 def message_data(m):
     return {'id': m.id, 'role': m.role, 'text': m.text, 'chips': m.chips,
-            'handoff': m.handoff or None,
+            'sources': m.sources, 'handoff': m.handoff or None,
             'handed': m.handoffs.exists() if m.handoff else False,
             'feedback': m.feedback, 'created_at': m.created_at}

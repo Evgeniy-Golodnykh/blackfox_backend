@@ -1,6 +1,9 @@
 """Фокс in the app: /api/ai/…, for clients only."""
 
-from datetime import timedelta
+from datetime import date, timedelta
+
+from django.db import transaction
+from aicoach.facts import invalidate
 
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -44,7 +47,8 @@ class BlackView(APIView):
         if not coach.enabled_for(user):
             return unavailable()
         try:
-            coach.ensure_opener(user)
+            if request.query_params.get('preview') != '1':
+                coach.ensure_opener(user)
         except ProviderError:
             pass
         rows = list(AiMessage.objects.filter(user=user).order_by(
@@ -61,6 +65,27 @@ class BlackView(APIView):
         })
 
 
+def action(request, user):
+    intent = request.data.get('intent')
+    if intent not in (None, 'week', 'day', 'dynamics'):
+        raise ValueError
+    params = {}
+    if intent in ('day', 'week'):
+        start = date.fromisoformat(str(request.data.get('start')))
+        scope = request.data.get('scope', 'Все')
+        if (start > coach.today_of(user) or start.year < 2000
+                or not isinstance(scope, str) or len(scope) > 250
+                or (intent == 'week' and start.weekday())):
+            raise ValueError
+        params = dict(start=start, scope=scope)
+    if intent == 'dynamics':
+        period = request.data.get('period', 30)
+        if type(period) is not int or period not in (7, 30, 90, 180):
+            raise ValueError
+        params = dict(period=period)
+    return intent, params
+
+
 class MessagesView(APIView):
     permission_classes = (IsAuthenticated,)
 
@@ -73,7 +98,11 @@ class MessagesView(APIView):
             return Response({'detail': empty_message},
                             status=status.HTTP_400_BAD_REQUEST)
         try:
-            message = coach.reply(user, text)
+            intent, params = action(request, user)
+        except ValueError:
+            return Response(status=400)
+        try:
+            message = coach.reply(user, text, intent=intent, **params)
         except coach.LimitError:
             return Response({'detail': limit_message, 'left': 0},
                             status=status.HTTP_429_TOO_MANY_REQUESTS)
@@ -125,7 +154,8 @@ class FoodHintView(APIView):
     def get(self, request):
         from aicoach.food_hint import hint_for
 
-        if request.user.role != 'user':
+        if (request.user.role != 'user'
+                or not context.prefs_of(request.user).use_diary):
             return Response(None)
         return Response(hint_for(request.user, coach.today_of(request.user)))
 
@@ -180,6 +210,11 @@ class AssistView(APIView):
                             status=status.HTTP_400_BAD_REQUEST)
         if not providers.name():
             return unavailable()
+        from coaching.access import can_view
+        client = program.personal.client
+        if (not can_view(request.user, client)
+                or not context.prefs_of(client).use_programs):
+            return Response(status=403)
         kind = 'week' if request.data.get('kind') == 'week' else 'day'
         text = str(request.data.get('text') or '').strip()
         if request.data.get('kind') == 'load':
@@ -256,7 +291,8 @@ def memory_data(user):
                         'running': a.until >= today}
                        for a in agreements],
         'summary': summary.text or None,
-        'prefs': {'use_diary': prefs.use_diary,
+        'prefs': {'use_devices': prefs.use_devices,
+                  'use_diary': prefs.use_diary,
                   'use_programs': prefs.use_programs,
                   'use_questionnaire': prefs.use_questionnaire},
     }
@@ -270,14 +306,18 @@ class MemoryView(APIView):
     def get(self, request):
         return Response(memory_data(request.user))
 
+    @transaction.atomic
     def patch(self, request):
         prefs = context.prefs_of(request.user)
-        fields = [f for f in ('use_diary', 'use_programs', 'use_questionnaire')
-                  if isinstance(request.data.get(f), bool)]
+        fields = [f for f in ('use_diary', 'use_programs',
+                              'use_questionnaire', 'use_devices')
+                  if isinstance(request.data.get(f), bool)
+                  and getattr(prefs, f) != request.data[f]]
         for field in fields:
             setattr(prefs, field, request.data[field])
         if fields:
             prefs.save(update_fields=fields)
+            invalidate(request.user)
         return Response(memory_data(request.user))
 
 
@@ -298,7 +338,10 @@ class MemoryFactView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def delete(self, request, pk):
-        get_object_or_404(AiMemory, pk=pk, user=request.user).delete()
+        with transaction.atomic():
+            get_object_or_404(AiMemory, pk=pk, user=request.user).delete()
+            context.prefs_of(request.user)
+            invalidate(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -351,7 +394,8 @@ class FirstWeekLoadView(APIView):
                 {'detail': 'Проверьте дату и клиента.'}, status=400
             )
         client = get_object_or_404(get_user_model(), pk=client_id)
-        if not can_view(request.user, client):
+        if (not can_view(request.user, client)
+                or not context.prefs_of(client).use_programs):
             return Response(
                 {'detail': 'Недоступна история клиента.'}, status=403
             )

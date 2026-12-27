@@ -216,7 +216,8 @@ def verdict(result, losing):
 # ----- data -----------------------------------------------------------------
 
 def gather(user, today):
-    from activity.cycles import burned as energy_by_date
+    from aicoach.context import prefs_of
+    from activity.cycles import sources
     from tgbot.digest import weights_by_date
     from training.models import FoodDiary, Project
 
@@ -226,7 +227,18 @@ def gather(user, today):
         user=user, date__gte=since, date__lte=today)}
     eaten = {d: e.calories_actual for d, e in diary.items()
              if (e.calories_actual or 0) > 0}
-    burned = energy_by_date(user, date__gte=since, date__lte=today)
+    burned = {}
+    if prefs_of(user).use_devices:
+        days, cycles = sources(user, date__range=(since, today))
+        burned = {d: v for d, v in days.items() if v and v > 0
+                  and not (d in cycles and cycles[d].partial)}
+    else:
+        from activity.models import ActivityDay
+        from activity.providers import choices
+        if choices(user).get('energy') not in ('off', 'whoop', 'garmin'):
+            burned = dict(ActivityDay.objects.filter(
+                user=user, date__range=(since, today),
+                calories_burned__gt=0).values_list('date', 'calories_burned'))
     weights = weights_by_date(user, date(2000, 1, 1), today)
     return project_row, diary, eaten, burned, weights
 

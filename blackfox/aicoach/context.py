@@ -27,7 +27,7 @@ NO_HEALTH = 'Нет'
 
 
 def num(value):
-    return f'{value:.0f}'
+    return '?' if value is None else f'{value:.0f}'
 
 
 def kg(value):
@@ -114,10 +114,10 @@ def diary_lines(user, today):
             d.date.strftime('%d.%m'))
         lines.append(
             f'- {label}: {d.calories_actual or 0}/{d.calories_target or "?"} '
-            f'ккал, белок {num(d.protein_actual or 0)}/'
-            f'{d.protein_target or "?"}, жиры {num(d.fat_actual or 0)}/'
+            f'ккал, белок {num(d.protein_actual)}/'
+            f'{d.protein_target or "?"}, жиры {num(d.fat_actual)}/'
             f'{d.fat_target or "?"}, углеводы '
-            f'{num(d.carbohydrate_actual or 0)}/'
+            f'{num(d.carbohydrate_actual)}/'
             f'{d.carbohydrate_target or "?"}')
     return lines
 
@@ -145,7 +145,7 @@ def yesterday_stats(user, today):
     stats = []
     for key, label, unit in YESTERDAY_FIELDS:
         target = getattr(day, f'{key}_target', None)
-        if not target:
+        if not target or getattr(day, f'{key}_actual') is None:
             continue
         stats.append({'key': key, 'label': label, 'unit': unit,
                       'actual': round(getattr(day, f'{key}_actual') or 0),
@@ -366,6 +366,7 @@ def handoff_lines(user, today):
     from aicoach.models import AiHandoff
 
     rows = list(AiHandoff.objects.filter(
+        coach=coach_line(user)[0],
         user=user, created_at__date__gte=today - timedelta(
             days=HANDOFF_DAYS)).order_by('created_at'))
     if not rows:
@@ -383,8 +384,12 @@ def comment_lines(user, today):
 
     from coaching.models import DayComment
 
+    coach = coach_line(user)[0]
+    if not coach:
+        return []
     rows = list(DayComment.objects.filter(
-        client=user, date__gte=today - timedelta(days=COMMENT_DAYS),
+        coach=coach, client=user,
+        date__gte=today - timedelta(days=COMMENT_DAYS),
         date__lte=today).order_by('date'))
     if not rows:
         return []
@@ -392,7 +397,27 @@ def comment_lines(user, today):
         f'- {day(c.date)}: «{c.text.strip()}»' for c in rows]
 
 
-def build(user, today):
+def diary_section(user, today, period, focus, sources):
+    from aicoach import facts
+    from aicoach.knowledge import rules_lines
+
+    lines = []
+    lines += plan_lines(user) + rules_lines(user)
+    sources.append(facts.nutrition(user, focus or today))
+    lines.append(sources[-1])
+    if period:
+        sources.append(facts.weight(user, today, period))
+        lines.append('Для выбранного графика используй только это: '
+                     + sources[-1])
+    lines += diary_lines(user, today) + weight_lines(user, today)
+    if not period:
+        lines += dynamics_lines(user, today)
+    lines += checkin_lines(user, today) + standout_lines(user, today)
+    lines += comment_lines(user, today)
+    return lines
+
+
+def build(user, today, *, planning=False, period=None, focus=None):
     """{'text': the brief, 'coach': the live coach or None,
     'careful': bool, 'name': first name or None, 'diary': whether Фокс
     may look at the diary and the dynamics} — `text` goes to the
@@ -406,19 +431,33 @@ def build(user, today):
              f'Клиента зовут {name}.' if name else 'Имя клиента неизвестно.',
              coach_text]
     lines += answers_lines(answers)
-    lines += plan_lines(user)
-    from aicoach.knowledge import rules_lines
-    lines += rules_lines(user)
+    from aicoach import facts
+    sources = []
+    if answers_lines(answers):
+        sources.append('Анкета · цели и предпочтения')
     if prefs.use_diary:
-        lines += diary_lines(user, today) + weight_lines(user, today)
-        lines += dynamics_lines(user, today)
-        lines += checkin_lines(user, today) + standout_lines(user, today)
-        lines += comment_lines(user, today)
+        lines += diary_section(user, today, period, focus, sources)
     if prefs.use_programs and training():
-        lines += workout_lines(user, today)
-    lines += memory_lines(user, prefs) + agreement_lines(user, today)
-    lines += day_plan_lines(user, today) + handoff_lines(user, today)
+        sessions = facts.sessions(user, today, prefs)
+        lines += sessions
+        if sessions:
+            sources.append('Тренировки · план и журнал за 7 дней')
+    readings = facts.devices(user, today - timedelta(days=6), today, prefs)
+    if readings:
+        lines += ['Цикл и тренировки не суммировать. Strain отдельно '
+                  'от нагрузки BFN. Пропуски не равны нулю.', *readings]
+        sources.append(readings[0])
+    memory = memory_lines(user, prefs)
+    if memory:
+        sources.append('Память · сохранённые факты')
+    lines += memory + agreement_lines(user, today)
+    if not planning:
+        lines += day_plan_lines(user, today)
+    if all((coach, prefs.use_diary, prefs.use_programs)):
+        lines += handoff_lines(user, today)
     lines += summary_lines(user)
     return {'text': '\n'.join(lines), 'coach': coach, 'name': name,
             'careful': careful(latest_answers(user)),
-            'diary': prefs.use_diary}
+            'diary': prefs.use_diary, 'sources': sources,
+            'programs': prefs.use_programs and training(),
+            'revision': prefs.revision}
