@@ -109,3 +109,20 @@ class WhoopNight(models.Model):
                                     name='unique_whoop_sleep'),
         ]
         indexes = [models.Index(fields=['user', 'wake'])]
+
+
+class WeighIn(models.Model):
+    """Standalone weight until a full check-in is saved for this date."""
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    date = models.DateField()
+    weight = models.DecimalField(max_digits=5, decimal_places=1,
+                                 validators=[MinValueValidator(30),
+                                             MaxValueValidator(300)])
+
+    class Meta:
+        ordering = ['-date']
+        constraints = [
+            models.UniqueConstraint(
+                fields=('user', 'date'), name='unique_weigh_in_day')
+        ]
