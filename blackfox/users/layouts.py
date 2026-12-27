@@ -8,7 +8,7 @@ from users.models import CardLayout
 
 CARDS = {
     'today': (
-        'nutrition workout whoop targets energy checkin '
+        'nutrition morning workout whoop targets energy checkin '
         'supplements cycle fats'
     ),
     'trends': (
@@ -32,7 +32,10 @@ class Layout(serializers.Serializer):
     def validate(self, attrs):
         screen, cards = attrs['screen'], attrs['cards']
         ids = [card['id'] for card in cards]
-        if len(set(ids)) != len(ids) or set(ids) != set(CARDS[screen].split()):
+        expected = set(CARDS[screen].split())
+        if screen == 'today' and 'morning' not in ids:
+            expected.remove('morning')
+        if len(set(ids)) != len(ids) or set(ids) != expected:
             raise serializers.ValidationError('Некорректный набор карточек.')
         if any(c['id'] == REQUIRED[screen] and c['mode'] == 'hidden'
                for c in cards):

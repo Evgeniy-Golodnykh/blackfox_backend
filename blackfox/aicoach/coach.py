@@ -152,9 +152,18 @@ PLAN = """PLAN. Составь «План на день». Строго JSON:
 главный вывод о вчерашнем дне", "fixes": [{{"title": "что не так, с
 цифрой", "fix": "конкретная замена на сегодня и что она даст, с
 цифрой"}}], "good": "одна строка — что вчера получилось",
+"morning": "1–2 коротких предложения о приоритете дня, без приветствия",
+"reason": "почему, с опорой на доступные факты, до 180 символов",
 "workout": {workout},
 "todo": ["2–3 конкретных пункта на сегодня"], "question":
 "короткий вопрос клиенту", "chips": ["до 3 ответов"]}}
+
+Для morning и todo учти сон, восстановление относительно личной нормы,
+вчерашнюю нагрузку, план тренера, самочувствие, питание, предпочтения
+и динамику веса, только когда они доступны. Начни с двух действий на утро.
+Не меняй назначения тренера. Не придумывай показатели, занятия и причины.
+Не складывай расход тренировки с суточным. Не приравнивай отсутствие
+дневника к пропуску еды. Если данных мало, предложи чек-ин.
 
 «fixes» — разбор вчерашнего дня по блоку «Вчера»: не больше 3 пунктов,
 самый важный первым. Только то, что реально выбилось из нормы: белок,
@@ -587,7 +596,10 @@ def reply(user, text, intent=None, start=None, scope='Все', period=None):
             brief = context.build(user, today, period=period, focus=start)
             brief['scenario'] = intent or 'chat'
             system = system_for(brief)
-            if intent == 'day':
+            if intent == 'morning':
+                from aicoach.morning import discussion
+                system += discussion(user, today)
+            elif intent == 'day':
                 system += (f'\nРазбери питание только за {start}. '
                            'Если нет доступа или записи, скажи об этом. '
                            'Не переноси данные других дней.')
@@ -626,19 +638,31 @@ def plan(user):
 
 
 def make_plan(user, today):
+    from aicoach import morning
     brief = context.build(user, today, planning=True)
+    now = morning.local_now(user)
+    snapshot = morning.snapshot(user, today, brief)
+    if 5 <= now.hour < 12:
+        brief['scenario'] = 'morning'
     if brief['diary']:
-        brief = {**brief, 'text': '\n'.join(
-            [brief['text'], *context.yesterday_lines(user, today)])}
+        yesterday = context.yesterday_lines(user, today)
+        brief['text'] = '\n'.join([brief['text'], *yesterday])
+        if (context.yesterday_stats(user, today)
+                and 'Питание' not in snapshot['sources']):
+            snapshot['sources'].append('Питание')
     system = system_for(brief, PLAN)
+    # Ignore live step and cycle counters, but preserve all night metrics.
+    stable = re.sub(rf'^WHOOP · {today:%d.%m} · .*$', '',
+                    system, flags=re.MULTILINE)
     digest = hashlib.sha256(
-        f"{brief['revision']}:{system}".encode()).hexdigest()
+        f"{brief['revision']}:{stable}:{snapshot}".encode()).hexdigest()
     kept = AiPlan.objects.filter(user=user, date=today).first()
     if kept and kept.data.get('_key') == digest:
         return {k: v for k, v in kept.data.items() if k != '_key'}
     raw = complete(user, AiUsage.Kind.PLAN, system, [],
                    brief)
     data = parse(raw)
+    original = data
     data = {
         'greeting': str(data.get('greeting') or 'Доброе утро 👋')[:120],
         'yesterday': str(data.get('yesterday') or data.get('text') or '')[
@@ -654,6 +678,7 @@ def make_plan(user, today):
         'question': str(data.get('question') or '')[:120],
         'chips': clean_chips(data.get('chips')),
     }
+    data['morning'] = morning.render(snapshot, original, data, now)
     with transaction.atomic():
         guard(user, brief)
         AiPlan.objects.update_or_create(

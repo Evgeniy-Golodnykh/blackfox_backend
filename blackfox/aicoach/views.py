@@ -67,7 +67,7 @@ class BlackView(APIView):
 
 def action(request, user):
     intent = request.data.get('intent')
-    if intent not in (None, 'week', 'day', 'dynamics'):
+    if intent not in (None, 'week', 'day', 'dynamics', 'morning'):
         raise ValueError
     params = {}
     if intent in ('day', 'week'):
@@ -267,6 +267,12 @@ class PlanView(APIView):
         if not coach.enabled_for(request.user):
             return unavailable()
         try:
+            if request.query_params.get('morning') == '1':
+                from aicoach.morning import local_now
+                now = local_now(request.user)
+                if not 5 <= now.hour < 12:
+                    return Response({})
+                return Response(coach.plan(request.user).get('morning') or {})
             return Response(coach.plan(request.user))
         except ProviderError:
             return Response({'detail': busy_message},
