@@ -397,6 +397,9 @@ class DayCommentsView(APIView):
         from coaching.comments import oldest_kept
         from coaching.models import DayComment
 
+        if request.query_params.get('written'):
+            return Response(DayComment.objects.filter(
+                coach=request.user, date__gte=oldest_kept()).exists())
         client = target_user(request)
         comments = DayComment.objects.filter(
             client=client, date__gte=oldest_kept()).select_related('coach')

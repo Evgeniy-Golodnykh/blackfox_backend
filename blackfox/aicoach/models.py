@@ -232,3 +232,11 @@ class CoachAdvice(models.Model):
     reply = models.TextField(blank=True)
     goal = models.OneToOneField('AiMemory', null=True,
                                 on_delete=models.SET_NULL)
+    delivery_id = models.CharField(max_length=80, null=True, blank=True)
+    answered = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('author', 'delivery_id'),
+                                    name='unique_coach_advice_delivery'),
+        ]
