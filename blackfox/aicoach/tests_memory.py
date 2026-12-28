@@ -86,11 +86,15 @@ class MemoryTests(APITestCase):
             self.user, ['Люблю   рис.', 'люблю рис'], DAY)
         self.assertEqual(len(offers), 1)
         self.assertFalse(self.user.ai_memory.exists())
-        coach.agree(self.user, dict(text='Утром гуляю', days=1), DAY)
-        duplicate = dict(text='утром  ГУЛЯЮ.')
-        self.assertIsNone(coach.agree(self.user, duplicate, DAY))
-        self.assertIsNotNone(coach.agree(self.user, duplicate,
-                                         DAY + timedelta(days=1)))
+        url = '/api/ai/agreements/'
+        data = dict(action='create', text='Утром гуляю', metric='manual',
+                    days=1)
+        with patch('aicoach.coach.today_of', return_value=DAY):
+            self.assertEqual(self.client.post(url, data).status_code, 200)
+            data['text'] = 'утром  ГУЛЯЮ.'
+            self.assertEqual(self.client.post(url, data).status_code, 400)
+        with patch('aicoach.coach.today_of', return_value=DAY + timedelta(1)):
+            self.assertEqual(self.client.post(url, data).status_code, 200)
 
     def test_late_summary(self):
         summary = coach.summary_of(self.user)

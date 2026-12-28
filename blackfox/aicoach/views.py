@@ -312,7 +312,8 @@ def memory_data(user):
     facts = user.ai_memory.exclude(kind=AiMemory.Kind.AGREEMENT)
     agreements = user.ai_memory.filter(
         kind=AiMemory.Kind.AGREEMENT,
-        until__gte=today - timedelta(days=coach.AGREEMENT_KEEP)).order_by(
+        until__gte=today - timedelta(days=coach.AGREEMENT_KEEP)
+    ).select_related('progress').order_by(
         '-until', '-created_at')
     return {
         'facts': [{'id': f.id, 'text': f.text, 'source': f.source,
@@ -322,7 +323,8 @@ def memory_data(user):
                   for f in facts],
         'agreements': [{'id': a.id, 'text': a.text,
                         'created_at': a.created_at, 'until': a.until,
-                        'running': a.until >= today}
+                        'running': a.until >= today and not getattr(
+                            getattr(a, 'progress', None), 'closed', False)}
                        for a in agreements],
         'summary': summary.text or None,
         'prefs': {'suggest_memory': prefs.suggest_memory,

@@ -1,5 +1,6 @@
 from django.urls import path
 
+from aicoach.agreements import AgreementsView
 from aicoach.views import (
     AssistView, BlackView, DayEffortView, FeedbackView, FoodHintView,
     HandoffView, LinksView, MemoryFactView, MemoryView, MessagesView, PlanView,
@@ -7,6 +8,7 @@ from aicoach.views import (
 )
 
 urlpatterns = [
+    path('ai/agreements/', AgreementsView.as_view()),
     path('coach/personal/first-week/load/', FirstWeekLoadView.as_view()),
     path('coach/personal/first-week/format/', FirstWeekFormatView.as_view()),
     path('ai/', BlackView.as_view(), name='ai'),

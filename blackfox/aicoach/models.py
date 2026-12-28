@@ -203,3 +203,15 @@ class AiUsage(models.Model):
     def __str__(self):
         return (f'{self.user} · {self.kind} · '
                 f'{self.tokens_in}/{self.tokens_out}')
+
+
+class AgreementProgress(models.Model):
+    """One bounded calendar per agreement. Device readings stay at source."""
+    agreement = models.OneToOneField(
+        AiMemory, related_name='progress', on_delete=models.CASCADE)
+    start = models.DateField()
+    metric = models.CharField(max_length=12, default='manual')
+    weekdays = models.BooleanField(default=False)
+    marks = models.JSONField(default=dict)
+    feedback = models.CharField(max_length=12, blank=True)
+    closed = models.BooleanField(default=False)

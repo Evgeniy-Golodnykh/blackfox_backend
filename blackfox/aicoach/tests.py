@@ -690,12 +690,17 @@ class ContinuityTests(APITestCase):
         AiMemory.objects.filter(pk=item.pk).update(
             created_at=datetime(2026, 12, 21, 22, 30, tzinfo=tz.utc))
         lines = context.agreement_lines(self.maria, date(2026, 12, 22))
-        self.assertIn('с 22.12 до 28.12', lines[-1])
+        self.assertIn('с 22.12 до 28.12', '\n'.join(lines))
 
     def test_agreement_and_memory_kinds(self):
         response = self.client.post(
             '/api/ai/messages/',
             {'text': 'Да, попробую творог'}, format='json')
+        proposal = response.data['message']['agreement']
+        self.assertFalse(self.maria.ai_memory.filter(
+            kind='agreement').exists())
+        self.client.post('/api/ai/agreements/',
+                         dict(proposal, action='create'), format='json')
         agreement = AiMemory.objects.get(user=self.maria, kind='agreement')
         self.assertEqual(agreement.until, self.today + timedelta(days=6))
         offer = response.data['message']['offers'][0]
@@ -729,19 +734,15 @@ class ContinuityTests(APITestCase):
             '/api/ai/memory/').json()['agreements']), 1)
 
     def test_agreements_are_capped(self):
-        for n in range(coach.AGREEMENTS):
-            coach.agree(self.maria, {'text': f'шаг {n}', 'days': 40},
-                        self.today)
-        coach.agree(self.maria, {'text': 'новый', 'days': 'x'}, self.today)
-        running = AiMemory.objects.filter(
-            user=self.maria, kind='agreement', until__gte=self.today)
-        self.assertEqual(running.count(), coach.AGREEMENTS)
-        self.assertFalse(running.filter(text='шаг 0').exists())
-        self.assertEqual(running.get(text='шаг 1').until,
+        for n in range(4):
+            res = self.client.post('/api/ai/agreements/', dict(
+                action='create', text=f'шаг {n}', metric='manual', days=28),
+                format='json')
+            self.assertEqual(res.status_code, 200 if n < 3 else 400)
+        running = self.maria.ai_memory.filter(kind='agreement')
+        self.assertEqual(running.count(), 3)
+        self.assertEqual(running.get(text='шаг 0').until,
                          self.today + timedelta(days=27))
-        self.assertEqual(running.get(text='новый').until,
-                         self.today + timedelta(days=6))
-        self.assertIsNone(coach.agree(self.maria, 'не словарь', self.today))
 
     def test_memory_full_of_questionnaire_facts(self):
         for n in range(coach.MEMORY_LIMIT):

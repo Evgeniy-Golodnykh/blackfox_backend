@@ -35,8 +35,6 @@ SUMMARY_LENGTH = 1500
 MEMORY_LIMIT = 30
 # Agreements: at most this many running, each 1–28 days (7 by default),
 # kept two weeks after the end.
-AGREEMENTS = 5
-AGREEMENT_DAYS = (1, 28, 7)
 AGREEMENT_KEEP = 14
 MEMORY_KINDS = ('about', 'food', 'routine', 'limit')
 CHIPS = 3
@@ -106,10 +104,15 @@ remember — только новое, чего нет в «Что ты помн�
 Если клиент явно исправил прежнюю привычку или цель из разговора,
 добавь в этот элемент remember поле replaces с точным старым текстом,
 сохрани категорию. Ограничения автоматически не заменяй.
-agree — только
-когда клиент прямо согласился на конкретное действие (например,
-«творог на завтрак каждый день»), days — на сколько дней договорились
-(1–28).
+agree — одно конкретное предложение на 1–28 дней, если клиент хочет
+попробовать действие. До подтверждения кнопкой оно не принято.
+Включи weekdays=true только для будней. Обычно metric=manual.
+Только для точных совпадений используй metric и соответствующий text:
+weight — Записать вес, protein — Набрать белок по плану,
+workout — Выполнить тренировку, steps — Пройти 10 000 шагов,
+sleep — Спать не менее 7 часов. Для других порогов оставь manual.
+Не меняй назначения тренера. Учитывай итоги, не считай дни без отметки
+пропусками. При «хочу проще» предложи более удобный вариант привычки.
 
 Данные клиента:
 {brief}"""
@@ -468,37 +471,6 @@ def suggestions(user, facts, today):
     return offers
 
 
-def agree(user, data, today):
-    """A new agreement: what the client said they would try, for how
-    many days. Old ones go two weeks after their end; past AGREEMENTS
-    running, the oldest running one ends today."""
-
-    if not isinstance(data, dict):
-        return None
-    text = clean_fact(data.get('text'))
-    if not identity(text):
-        return None
-    low, high, default = AGREEMENT_DAYS
-    try:
-        days = min(max(int(data.get('days') or default), low), high)
-    except (TypeError, ValueError, OverflowError):
-        days = default
-    agreements = user.ai_memory.filter(kind=AiMemory.Kind.AGREEMENT)
-    agreements.filter(
-        until__lt=today - timedelta(days=AGREEMENT_KEEP)).delete()
-    running = agreements.filter(until__gte=today)
-    if any(identity(t) == identity(text)
-           for t in running.values_list('text', flat=True)):
-        return None
-    if running.count() >= AGREEMENTS:
-        oldest = running.order_by('created_at', 'pk').first()
-        oldest.until = today - timedelta(days=1)
-        oldest.save(update_fields=['until'])
-    return AiMemory.objects.create(
-        user=user, text=text, kind=AiMemory.Kind.AGREEMENT,
-        until=today + timedelta(days=days - 1))
-
-
 def coach_message(user, data, brief, opener=False):
     handoff = data.get('handoff') if brief['coach'] else None
     return AiMessage.objects.create(
@@ -621,10 +593,10 @@ def reply(user, text, intent=None, start=None, scope='Все', period=None):
     data = parse(raw)
     with transaction.atomic():
         guard(user, brief)
-        if not review:
-            agree(user, data.get('agree'), today)
         message = coach_message(user, data, brief)
         if not review:
+            from aicoach.agreements import offer
+            message.agreement = offer(data.get('agree'))
             message.offers = suggestions(user, data.get('remember'), today)
     summarize(user)  # after the answer is saved, outside its transaction
     return message  # noqa: R504
@@ -755,7 +727,8 @@ def send_to_coach(user, message, text):
 
 
 def message_data(m):
-    return {'offers': getattr(m, 'offers', []),
+    return {'agreement': getattr(m, 'agreement', None),
+            'offers': getattr(m, 'offers', []),
             'id': m.id, 'role': m.role, 'text': m.text, 'chips': m.chips,
             'sources': m.sources, 'handoff': m.handoff or None,
             'handed': m.handoffs.exists() if m.handoff else False,
