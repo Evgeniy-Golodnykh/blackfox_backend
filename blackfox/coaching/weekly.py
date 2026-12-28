@@ -26,6 +26,7 @@ def window(survey):
         or (now.weekday() == 0 and now.hour < 22)
     ):
         return now.date() - timedelta(days=6 if now.weekday() == 6 else 7)
+    return None
 
 
 def summary(user, start):
