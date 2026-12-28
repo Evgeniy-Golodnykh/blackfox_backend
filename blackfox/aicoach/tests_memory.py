@@ -54,8 +54,12 @@ class MemoryTests(APITestCase):
             dict(text='Бегаю вечером', kind='routine',
                  replaces='Бегаю утром')]))
         url = '/api/ai/messages/'
-        self.assertEqual(self.client.post(url, {'text': 'Теперь бегаю вечером'}
-                                          ).status_code, 201)
+        reply = self.client.post(url, {'text': 'Теперь бегаю вечером'})
+        offer = reply.data['message']['offers'][0]
+        self.assertIn('Бегаю утром', self.brief())
+        self.assertEqual(self.client.patch(
+            f"{URL}{offer['id']}/", dict(offer, from_chat=True),
+            format='json').status_code, 200)
         call.return_value = '{"text":"OK"}'
         self.client.post(url, {'text': 'Когда тренироваться?'})
         system = call.call_args.args[2]
@@ -69,17 +73,19 @@ class MemoryTests(APITestCase):
     def test_bad_and_protected(self):
         self.user.ai_memory.create(text='Анкета', source='questionnaire')
         self.user.ai_memory.create(text='Ограничение', kind='limit')
-        coach.remember(self.user, [
+        coach.suggestions(self.user, [
             None, 42, {}, dict(text=['bad']), dict(text='...'),
             dict(text='X', replaces='Анкета'),
             dict(text='Y', replaces='Ограничение', kind='limit'),
-            dict(text='Z', replaces='Не существует')])
+            dict(text='Z', replaces='Не существует')], DAY)
         self.assertEqual(self.user.ai_memory.count(), 2)
         self.assertIn('Ограничение', self.brief())
 
     def test_duplicates_and_renewal(self):
-        coach.remember(self.user, ['Люблю   рис.', 'люблю рис'])
-        self.assertEqual(self.user.ai_memory.count(), 1)
+        offers = coach.suggestions(
+            self.user, ['Люблю   рис.', 'люблю рис'], DAY)
+        self.assertEqual(len(offers), 1)
+        self.assertFalse(self.user.ai_memory.exists())
         coach.agree(self.user, dict(text='Утром гуляю', days=1), DAY)
         duplicate = dict(text='утром  ГУЛЯЮ.')
         self.assertIsNone(coach.agree(self.user, duplicate, DAY))
@@ -107,3 +113,43 @@ class MemoryTests(APITestCase):
             with patch('aicoach.coach.complete', return_value='{"text":"X"}'):
                 self.assertFalse(coach.summarize(self.user))
         self.assertEqual(coach.summary_of(self.user).upto, 0)
+
+    def test_expiry_duplicate_and_private_edits(self):
+        today = coach.today_of(self.user)
+        payload = dict(text='Без рыбы', kind='food', until=str(today))
+        res = self.client.post(URL, payload, format='json')
+        self.assertEqual(res.status_code, 201)
+        row = self.user.ai_memory.get()
+        self.assertIn(row.text, context.build(self.user, today)['text'])
+        self.assertNotIn(row.text, context.build(
+            self.user, today + timedelta(days=1))['text'])
+        self.assertEqual(self.client.post(
+            URL, payload, format='json').status_code, 400)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.patch(
+            f'{URL}{row.pk}/', payload, format='json').status_code, 404)
+
+    def test_opt_out_and_conflict(self):
+        self.client.patch(URL, {'suggest_memory': False}, format='json')
+        self.assertFalse(coach.suggestions(self.user, ['Факт'], DAY))
+        row = self.user.ai_memory.create(text='Старое')
+        self.assertEqual(self.client.patch(
+            f'{URL}{row.pk}/', dict(previous='Другой текст',
+                                    text='Новое', kind='food'),
+            format='json').status_code, 409)
+
+    def test_edit_manual_preserves_summary_and_others(self):
+        summary = coach.summary_of(self.user)
+        summary.text = 'Совет на неделю'
+        summary.save()
+        self.user.ai_memory.create(text='Цель')
+        body = dict(text='По утрам', kind='routine')
+        self.client.post(URL, body, format='json')
+        row = self.user.ai_memory.get(source='manual')
+        url = f'{URL}{row.pk}/'
+        res = self.client.patch(
+            url, dict(body, text='По вечерам'), format='json')
+        self.assertEqual(res.data['summary'], summary.text)
+        self.client.delete(url)
+        self.assertEqual(self.user.ai_memory.get().text, 'Цель')
+        self.assertEqual(self.client.get(URL).data['summary'], summary.text)

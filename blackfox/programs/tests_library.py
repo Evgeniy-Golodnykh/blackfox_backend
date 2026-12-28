@@ -76,3 +76,29 @@ class LibraryTests(APITestCase):
                 if row.position >= len(old) - 1:
                     self.assertIn(seen.get(name), (None, row.pk), title)
                 seen[name] = row.pk
+
+
+class PublishingTests(APITestCase):
+    def test_only_explicit_admin_exercises_are_shared(self):
+        admin = make('author')
+        admin.role = 'admin'
+        admin.save()
+        trainer = coach('staff')
+        url = '/api/coach/exercises/'
+        payload = dict(name='Squat BFN', video='https://example.com/squat',
+                       published_bfn=True)
+        self.client.force_authenticate(trainer)
+        self.assertEqual(self.client.post(
+            url, payload, format='json').status_code, 400)
+        self.client.force_authenticate(admin)
+        admin.exercises.create(name='Draft', video='https://example.com/draft')
+        result = self.client.post(url, payload, format='json')
+        self.assertEqual(result.status_code, 201)
+        self.client.force_authenticate(trainer)
+        rows = self.client.get(url, dict(catalog='1')).json()
+        self.assertEqual(rows[0]['video'], payload['video'])
+        self.assertNotIn('Draft', [r['name'] for r in rows])
+        self.assertIn(rows[0]['key'], shortlist(['Squat BFN'], trainer))
+        self.assertEqual(self.client.patch(
+            f"{url}{result.data['id']}/", {'published_bfn': False},
+            format='json').status_code, 404)

@@ -44,6 +44,5 @@ def image(source):
 
 
 if __name__ == '__main__':
-    data = dict(backend=image(sys.argv[1]), frontend=image(
-        Path('infra/web-release.txt').read_text().split('image ')[1].strip()))
+    data = dict(backend=image(sys.argv[1]), frontend=image(sys.argv[2]))
     print(base64.b64encode(json.dumps(data).encode()).decode())

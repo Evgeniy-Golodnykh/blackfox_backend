@@ -76,9 +76,9 @@ def review(user):
     options = choices(gap, room)
     if gap < 10 or not options:
         return {}
-    facts = user.ai_memory.filter(kind__in=['food', 'limit', 'routine'])
-    if not prefs.use_questionnaire:
-        facts = facts.exclude(source='questionnaire')
+    from aicoach.context import active_memory
+    facts = active_memory(user, prefs, day).filter(
+        kind__in=['food', 'limit', 'routine'])
     from aicoach.facts import devices
     load = training_data(user, day, prefs)
     readings = devices(user, day, day, prefs)

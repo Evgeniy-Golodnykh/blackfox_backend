@@ -564,6 +564,7 @@ class CoachExercise(models.Model):
     name = models.CharField(max_length=120, verbose_name='название')
     video = models.URLField(max_length=500, blank=True, default='',
                             verbose_name='видео')
+    published_bfn = models.BooleanField(default=False)
     usual = models.CharField(max_length=80, blank=True, default='',
                              verbose_name='обычно',
                              help_text='Как его обычно пишут: «5 × 5 70%».')

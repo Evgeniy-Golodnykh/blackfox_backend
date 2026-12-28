@@ -119,8 +119,9 @@ class BlackTests(APITestCase):
             'message']
         self.assertTrue(message['handoff'])
         self.assertFalse(message['handed'])
-        self.assertEqual(list(self.maria.ai_memory.values_list(
-            'text', flat=True)), ['Вечером часто голоден(на)'])
+        self.assertFalse(self.maria.ai_memory.exists())
+        self.assertEqual(message['offers'][0]['text'],
+                         'Вечером часто голоден(на)')
         with mock.patch('tgbot.onboarding.send_later') as send:
             response = self.client.post(
                 f'/api/ai/messages/{message["id"]}/handoff/',
@@ -692,10 +693,14 @@ class ContinuityTests(APITestCase):
         self.assertIn('с 22.12 до 28.12', lines[-1])
 
     def test_agreement_and_memory_kinds(self):
-        self.client.post('/api/ai/messages/',
-                         {'text': 'Да, попробую творог'}, format='json')
+        response = self.client.post(
+            '/api/ai/messages/',
+            {'text': 'Да, попробую творог'}, format='json')
         agreement = AiMemory.objects.get(user=self.maria, kind='agreement')
         self.assertEqual(agreement.until, self.today + timedelta(days=6))
+        offer = response.data['message']['offers'][0]
+        self.client.post('/api/ai/memory/', dict(offer, from_chat=True),
+                         format='json')
         fact = AiMemory.objects.get(user=self.maria, kind='routine')
         self.assertEqual(fact.text, 'Завтракает в 8 утра')
         brief = self.brief()
@@ -742,7 +747,8 @@ class ContinuityTests(APITestCase):
         for n in range(coach.MEMORY_LIMIT):
             AiMemory.objects.create(user=self.maria, text=f'анкета {n}',
                                     source='questionnaire')
-        coach.remember(self.maria, ['новое', {'text': 'ещё', 'kind': 'x'}])
+        self.assertEqual(self.client.post('/api/ai/memory/', {
+            'text': 'новое', 'kind': 'food'}).status_code, 409)
         self.assertEqual(self.maria.ai_memory.count(), coach.MEMORY_LIMIT)
 
     def test_plans_handoffs_and_coach_words(self):

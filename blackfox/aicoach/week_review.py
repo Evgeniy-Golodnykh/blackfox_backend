@@ -108,7 +108,7 @@ def facts(user, today, start, scope):
     if phase:
         lines.append(f"Этап недели: {phase.get_kind_display()}.")
     lines.extend(details(current))
-    lines.extend(goals_for(user, prefs))
+    lines.extend(goals_for(user, prefs, today))
     if len(current) > 21:
         lines.append('Детализация только первых 21 занятий.')
     if prefs.use_diary:
@@ -195,14 +195,20 @@ def food(user, start, end):
             for d in days.order_by('date')]
 
 
-def goals_for(user, prefs):
+def goals_for(user, prefs, today):
     lines = []
     if prefs.use_questionnaire:
         goal = context.latest_answers(user).get('goal')
         if goal:
             lines.append(f'Цель из анкеты: {str(goal)[:120]}')
-    memories = user.ai_memory.filter(
-        source='chat', kind__in=['routine', 'about']
+    active = context.active_memory(user, prefs, today)
+    for fact in active.filter(kind__in=['limit', 'routine', 'food']):
+        if fact.kind == 'food' and not prefs.use_diary:
+            continue
+        if fact.source == 'manual' or fact.kind == 'limit':
+            lines.append(f'{fact.get_kind_display()}: {fact.text}')
+    memories = active.filter(
+        source__in=['chat', 'manual'], kind__in=['routine', 'about']
     ).order_by('-pk').values_list('text', flat=True)
     for text in memories:
         if re.search(r'\b(цель|хочу пробежать|готовлюсь к)\b', text, re.I):

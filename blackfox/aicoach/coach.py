@@ -100,7 +100,8 @@ Nutrition). Говоришь по-русски, на «вы», тепло и к�
 remember — только новое, чего нет в «Что ты помнишь»: about — о себе
 (работа, семья, цель своими словами), food — еда и вкусы, routine —
 режим, сон, тренировки, limit — что нельзя или не ест.
-Запоминай только устойчивые факты из последнего сообщения клиента.
+Предлагай к сохранению только устойчивые факты из последнего сообщения клиента.
+Не обещай, что запомнил факт. Клиент подтверждает запись сам.
 Не сохраняй догадки, разовые события, диагнозы, лекарства и контакты.
 Если клиент явно исправил прежнюю привычку или цель из разговора,
 добавь в этот элемент remember поле replaces с точным старым текстом,
@@ -351,11 +352,11 @@ def system_for(brief, template=SYSTEM):
 
 SUMMARIZE = """SUMMARY. Ты — Фокс, AI-коуч по питанию. Ниже прежняя
 сводка ваших разговоров с клиентом и следующие сообщения. Обнови
-сводку: что клиент рассказал о себе и своей ситуации, какие советы ты
+сводку: только какие советы ты
 давал и что из них сработало или нет, о чём договорились, какие вопросы
 остались открытыми. Коротко, по пунктам, самое важное, не больше 1200
 знаков; исправленные факты замени, не храни обе версии.
-Не записывай диагнозы, лекарства и
+Не включай личные факты, предпочтения, ограничения, диагнозы, лекарства и
 другие сведения о здоровье. Ответ — строго JSON: {"summary": "..."}
 
 Прежняя сводка:
@@ -438,42 +439,33 @@ def fact_of(item):
     return clean_fact(text), kind
 
 
-def remember(user, facts):
-    if not isinstance(facts, list):
-        return
-    kept = user.ai_memory.exclude(kind=AiMemory.Kind.AGREEMENT)
-    known = {identity(row.text): row for row in kept}
+def suggestions(user, facts, today):
+    """Transient offers on this reply only. No pending facts in storage."""
+    prefs = context.prefs_of(user)
+    if not prefs.suggest_memory or not isinstance(facts, list):
+        return []
+    known = {identity(f.text): f for f in
+             context.active_memory(user, prefs, today)}
+    offers = []
+    seen = set(known)
     for item in facts[:MEMORY_LIMIT]:
         fact, kind = fact_of(item)
         key = identity(fact)
-        if not key or key in known:
+        if not key or key in seen:
             continue
         old = item.get('replaces') if isinstance(item, dict) else None
-        if old:
-            previous = known.get(identity(old))
-            if replace_fact(previous, fact, kind):
-                del known[identity(old)]
-                known[key] = previous
+        previous = known.get(identity(old)) if old else None
+        if old and (not previous or previous.kind != kind):
             continue
-        if kept.count() >= MEMORY_LIMIT:
-            oldest = kept.filter(source=AiMemory.Source.CHAT).order_by(
-                'created_at', 'pk').first()
-            if oldest is None:
-                return
-            known.pop(identity(oldest.text), None)
-            oldest.delete()
-        known[key] = AiMemory.objects.create(user=user, text=fact, kind=kind)
-
-
-def replace_fact(previous, fact, kind):
-    if (not previous or previous.source != AiMemory.Source.CHAT
-            or previous.kind != kind or kind == AiMemory.Kind.LIMIT):
-        return False
-    changed = AiMemory.objects.filter(
-        pk=previous.pk, text=previous.text).update(text=fact)
-    if changed:
-        previous.text = fact
-    return bool(changed)
+        seen.add(key)
+        offer = dict(text=fact, kind=kind)
+        if previous:
+            offer.update(id=previous.pk, previous=previous.text,
+                         until=previous.until)
+        offers.append(offer)
+        if len(offers) == 3:
+            break
+    return offers
 
 
 def agree(user, data, today):
@@ -630,9 +622,10 @@ def reply(user, text, intent=None, start=None, scope='Все', period=None):
     with transaction.atomic():
         guard(user, brief)
         if not review:
-            remember(user, data.get('remember'))
             agree(user, data.get('agree'), today)
         message = coach_message(user, data, brief)
+        if not review:
+            message.offers = suggestions(user, data.get('remember'), today)
     summarize(user)  # after the answer is saved, outside its transaction
     return message  # noqa: R504
 
@@ -762,7 +755,8 @@ def send_to_coach(user, message, text):
 
 
 def message_data(m):
-    return {'id': m.id, 'role': m.role, 'text': m.text, 'chips': m.chips,
+    return {'offers': getattr(m, 'offers', []),
+            'id': m.id, 'role': m.role, 'text': m.text, 'chips': m.chips,
             'sources': m.sources, 'handoff': m.handoff or None,
             'handed': m.handoffs.exists() if m.handoff else False,
             'feedback': m.feedback, 'created_at': m.created_at}

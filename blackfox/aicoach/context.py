@@ -295,10 +295,17 @@ def day(value):
     return value.strftime('%d.%m')
 
 
-def memory_lines(user, prefs):
-    rows = user.ai_memory.exclude(kind='agreement')
+def active_memory(user, prefs, today):
+    from django.db.models import Q
+    rows = user.ai_memory.exclude(kind='agreement').filter(
+        Q(until__isnull=True) | Q(until__gte=today))
     if not prefs.use_questionnaire:
-        rows = rows.exclude(source='questionnaire')
+        return rows.exclude(source='questionnaire')
+    return rows
+
+
+def memory_lines(user, prefs, today):
+    rows = active_memory(user, prefs, today)
     facts = list(rows.values_list('kind', 'text'))
     if not facts:
         return []
@@ -447,7 +454,7 @@ def build(user, today, *, planning=False, period=None, focus=None):
         lines += ['Цикл и тренировки не суммировать. Strain отдельно '
                   'от нагрузки BFN. Пропуски не равны нулю.', *readings]
         sources.append(readings[0])
-    memory = memory_lines(user, prefs)
+    memory = memory_lines(user, prefs, today)
     if memory:
         sources.append('Память · сохранённые факты')
     lines += memory + agreement_lines(user, today)

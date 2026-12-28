@@ -51,6 +51,7 @@ class AiMemory(models.Model):
     can delete each."""
 
     class Source(models.TextChoices):
+        MANUAL = 'manual', 'вручную'
         QUESTIONNAIRE = 'questionnaire', 'из анкеты'
         CHAT = 'chat', 'из разговора'
 
@@ -112,6 +113,7 @@ class AiPrefs(models.Model):
                                 on_delete=models.CASCADE,
                                 related_name='ai_prefs')
     revision = models.PositiveIntegerField(default=0)
+    suggest_memory = models.BooleanField(default=True)
     use_devices = models.BooleanField(default=False)
     use_diary = models.BooleanField(default=True,
                                     verbose_name='дневник и вес')

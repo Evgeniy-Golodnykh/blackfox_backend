@@ -8,7 +8,7 @@ from aicoach.models import AiMessage, AiPlan, AiPrefs
 
 
 @transaction.atomic
-def invalidate(user):
+def invalidate(user, reset_chat=True):
     from aicoach.coach import summary_of
     from programs.models import SharedAdvice
 
@@ -16,11 +16,12 @@ def invalidate(user):
     prefs = AiPrefs.objects.select_for_update().get(user=user)
     prefs.revision += 1
     prefs.save(update_fields=['revision'])
-    summary = summary_of(user)
-    summary.upto = (AiMessage.objects.filter(user=user).order_by('-id')
-                    .values_list('id', flat=True).first() or 0)
-    summary.text = ''
-    summary.save()
+    if reset_chat:
+        summary = summary_of(user)
+        summary.upto = (AiMessage.objects.filter(user=user).order_by('-id')
+                        .values_list('id', flat=True).first() or 0)
+        summary.text = ''
+        summary.save()
     AiPlan.objects.filter(user=user).delete()
     SharedAdvice.objects.filter(user=user).delete()
 

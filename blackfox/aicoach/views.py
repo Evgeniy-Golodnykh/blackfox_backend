@@ -6,14 +6,14 @@ from django.db import transaction
 from aicoach.facts import invalidate
 
 from django.shortcuts import get_object_or_404
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.permissions import IsAdminOrCoach
 from aicoach import assist, coach, context, programs, providers
-from aicoach.models import AiMemory, AiMessage
+from aicoach.models import AiMemory, AiMessage, AiPrefs
 from aicoach.providers import ProviderError
 from programs.admin_api import CanManageProgram
 
@@ -316,18 +316,70 @@ def memory_data(user):
         '-until', '-created_at')
     return {
         'facts': [{'id': f.id, 'text': f.text, 'source': f.source,
-                   'kind': f.kind, 'created_at': f.created_at}
+                   'kind': f.kind, 'created_at': f.created_at,
+                   'until': f.until,
+                   'expired': bool(f.until and f.until < today)}
                   for f in facts],
         'agreements': [{'id': a.id, 'text': a.text,
                         'created_at': a.created_at, 'until': a.until,
                         'running': a.until >= today}
                        for a in agreements],
         'summary': summary.text or None,
-        'prefs': {'use_devices': prefs.use_devices,
+        'prefs': {'suggest_memory': prefs.suggest_memory,
+                  'use_devices': prefs.use_devices,
                   'use_diary': prefs.use_diary,
                   'use_programs': prefs.use_programs,
                   'use_questionnaire': prefs.use_questionnaire},
     }
+
+
+class FactInput(serializers.Serializer):
+    text = serializers.CharField(max_length=200)
+    kind = serializers.ChoiceField(choices=coach.MEMORY_KINDS)
+    until = serializers.DateField(required=False, allow_null=True)
+    previous = serializers.CharField(required=False, max_length=200)
+    from_chat = serializers.BooleanField(default=False)
+
+
+def lock_prefs(user):
+    context.prefs_of(user)
+    return AiPrefs.objects.select_for_update().get(user=user)
+
+
+@transaction.atomic
+def write_fact(request, pk=None):
+    user = request.user
+    prefs = lock_prefs(user)
+    form = FactInput(data=request.data)
+    form.is_valid(raise_exception=True)
+    data = form.validated_data
+    rows = user.ai_memory.exclude(kind='agreement')
+    today = coach.today_of(user)
+    if data.get('until') and data['until'] < today:
+        return Response({'detail': 'Срок уже истёк.'}, status=400)
+    row = get_object_or_404(rows, pk=pk) if pk else AiMemory(user=user)
+    if data.get('previous', row.text) != row.text:
+        return Response({'detail': 'Запись изменилась. Обновите память.'},
+                        status=409)
+    if data['from_chat'] and not prefs.suggest_memory:
+        return Response({'detail': 'Предложения отключены.'}, status=409)
+    active = rows.filter(until__isnull=True) | rows.filter(until__gte=today)
+    others = active.exclude(pk=pk)
+    if others.count() >= coach.MEMORY_LIMIT:
+        return Response({'detail': 'Лимит — 30 записей.'}, status=409)
+    text = coach.clean_fact(data['text'])
+    key = coach.identity(text)
+    if not key or any(coach.identity(f.text) == key for f in others):
+        return Response({'detail': 'Проверьте текст. Есть повтор.'},
+                        status=400)
+    reset = bool(pk and row.source != 'manual')
+    row.text = text
+    row.source = 'chat' if data['from_chat'] else 'manual'
+    row.kind = data['kind']
+    row.until = data.get('until')
+    row.save()
+    invalidate(user, reset_chat=reset)
+    return Response(memory_data(user), status=200 if pk else 201)
 
 
 class MemoryView(APIView):
@@ -338,10 +390,13 @@ class MemoryView(APIView):
     def get(self, request):
         return Response(memory_data(request.user))
 
+    def post(self, request):
+        return write_fact(request)
+
     @transaction.atomic
     def patch(self, request):
-        prefs = context.prefs_of(request.user)
-        fields = [f for f in ('use_diary', 'use_programs',
+        prefs = lock_prefs(request.user)
+        fields = [f for f in ('suggest_memory', 'use_diary', 'use_programs',
                               'use_questionnaire', 'use_devices')
                   if isinstance(request.data.get(f), bool)
                   and getattr(prefs, f) != request.data[f]]
@@ -349,7 +404,8 @@ class MemoryView(APIView):
             setattr(prefs, field, request.data[field])
         if fields:
             prefs.save(update_fields=fields)
-            invalidate(request.user)
+            if set(fields) - {'suggest_memory'}:
+                invalidate(request.user)
         return Response(memory_data(request.user))
 
 
@@ -369,11 +425,15 @@ class SummaryView(APIView):
 class MemoryFactView(APIView):
     permission_classes = (IsAuthenticated,)
 
+    def patch(self, request, pk):
+        return write_fact(request, pk)
+
     def delete(self, request, pk):
         with transaction.atomic():
-            get_object_or_404(AiMemory, pk=pk, user=request.user).delete()
-            context.prefs_of(request.user)
-            invalidate(request.user)
+            lock_prefs(request.user)
+            row = get_object_or_404(AiMemory, pk=pk, user=request.user)
+            row.delete()
+            invalidate(request.user, reset_chat=row.source != 'manual')
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
