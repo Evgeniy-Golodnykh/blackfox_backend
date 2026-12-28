@@ -215,3 +215,20 @@ class AgreementProgress(models.Model):
     marks = models.JSONField(default=dict)
     feedback = models.CharField(max_length=12, blank=True)
     closed = models.BooleanField(default=False)
+
+
+class CoachAdvice(models.Model):
+    author = models.ForeignKey(settings.AUTH_USER_MODEL,
+                               related_name='advice_sent',
+                               on_delete=models.CASCADE)
+    client = models.ForeignKey(settings.AUTH_USER_MODEL,
+                               related_name='advice_received',
+                               on_delete=models.CASCADE)
+    sent = models.DateTimeField(auto_now_add=True)
+    topic = models.CharField(max_length=20)
+    text = models.TextField()
+    proposal = models.JSONField(null=True)
+    status = models.CharField(max_length=16, default='sent')
+    reply = models.TextField(blank=True)
+    goal = models.OneToOneField('AiMemory', null=True,
+                                on_delete=models.SET_NULL)
