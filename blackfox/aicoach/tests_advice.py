@@ -129,6 +129,10 @@ class CoachAdviceTests(APITestCase):
         self.assertEqual(self.post(pk).status_code, 400)
         self.assertEqual(self.ivan.ai_memory.count(), 1)
 
+        from aicoach import agreements, coach
+        data = agreements.overview(self.ivan, coach.today_of(self.ivan))
+        self.assertTrue(data['items'][0]['from_coach'])
+
     def test_accept_before_answer(self):
         pk = self.send()
         self.post(pk, 'discuss', reply='Есть вопрос')

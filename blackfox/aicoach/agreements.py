@@ -40,7 +40,7 @@ def offer(data):
 def rows(user):
     return user.ai_memory.filter(
         kind='agreement', until__isnull=False).select_related(
-            'progress').order_by('-until', '-id')
+            'progress', 'coachadvice').order_by('-until', '-id')
 
 
 def calendar(item, zone):
@@ -118,6 +118,7 @@ def describe(item, progress, today, data):
         days.append(dict(date=on, status=status,
                          reading=None if manual else reading))
     return dict(id=item.pk, text=item.text, start=progress.start,
+                from_coach=hasattr(item, 'coachadvice'),
                 until=item.until, metric=progress.metric, days=days,
                 weekdays=progress.weekdays, feedback=progress.feedback,
                 running=not progress.closed and item.until >= today,
