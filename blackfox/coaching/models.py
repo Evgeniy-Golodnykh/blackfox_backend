@@ -147,3 +147,39 @@ class Referral(models.Model):
 
     def __str__(self):
         return f'{self.inviter} → {self.friend}'
+
+
+class WeeklySurvey(models.Model):
+    coach = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="weekly_surveys",
+    )
+    client = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="weekly_invitations",
+    )
+    enabled = models.BooleanField(default=False)
+    hour = models.PositiveSmallIntegerField(default=18)
+
+    class Meta:
+        unique_together = ('coach', 'client')
+
+
+class WeeklyAnswer(models.Model):
+    survey = models.ForeignKey(WeeklySurvey, on_delete=models.CASCADE,
+                               related_name='answers')
+    monday = models.DateField()
+    rating = models.PositiveSmallIntegerField()
+    feeling = models.PositiveSmallIntegerField()
+    changes = models.CharField(max_length=8)
+    note = models.TextField(blank=True)
+    stats = models.JSONField(default=dict)
+    created = models.DateTimeField(auto_now_add=True)
+    viewed = models.BooleanField(default=False)
+    reply = models.TextField(blank=True)
+
+    class Meta:
+        unique_together = ('survey', 'monday')
+        ordering = ['-monday', '-pk']

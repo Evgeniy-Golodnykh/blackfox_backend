@@ -96,6 +96,7 @@ urlpatterns = [
          name='admin-user'),
     path('', include('aicoach.urls')),
     path('', include('coaching.urls')),
+    path('', include('coaching.weekly_urls')),
     path('', include('course.urls')),
     path('', include('labs.urls')),
     path('', include('meals.urls')),
