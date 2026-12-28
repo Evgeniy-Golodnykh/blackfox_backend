@@ -32,6 +32,20 @@ class DayCommentTests(APITestCase):
         return self.client.put(f'/api/day-comments/{who}/{date}/',
                                {'text': text}, format='json')
 
+    def test_written_preview_is_per_coach_and_recent(self, _):
+        url = '/api/day-comments/?written=1'
+        self.client.force_authenticate(self.fox)
+        self.assertIs(self.client.get(url).json(), False)
+        record = DayComment.objects.create(
+            client=self.anna, coach=self.fox, date=day(0), text='Хорошо')
+        self.assertIs(self.client.get(url).json(), True)
+        self.client.force_authenticate(self.wolf)
+        self.assertIs(self.client.get(url).json(), False)
+        record.date = day(800)
+        record.save()
+        self.client.force_authenticate(self.fox)
+        self.assertIs(self.client.get(url).json(), False)
+
     def test_coach_writes_edits_and_clears(self, _):
         response = self.put(self.fox, day(0), 'Отличный день!')
         self.assertEqual(response.status_code, 200, response.content)
