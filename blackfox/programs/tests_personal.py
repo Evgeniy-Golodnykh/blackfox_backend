@@ -86,6 +86,16 @@ class PersonalProgramTests(PersonalCase):
         def move(n, to):
             return {'source': n, 'day': to, 'id': rows[n].pk}
 
+        change = dict(day=3, id=rows[3].pk, original='Присед 5×5',
+                      base='Присед 4×6')
+        self.assertEqual(post([dict(change, day=1, id=rows[1].pk)],
+                              'load').status_code, 409)
+        self.assertEqual(post([dict(change, base='Другая тренировка')],
+                              'load').status_code, 400)
+        self.assertEqual(post([change], 'load').status_code, 200)
+        rows[3].refresh_from_db()
+        self.assertEqual(rows[3].base, 'Присед 4×6')
+        self.assertEqual(post([change], 'load').status_code, 409)
         admin = f'/api/admin/programs/{slug}/'
         self.assertEqual(
             self.client.delete(admin + 'days/1/').status_code, 409

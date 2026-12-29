@@ -6,6 +6,7 @@ only this program of the client: its days, diary and comments — not the
 client's food or weight (unless they also lead the client's nutrition)."""
 
 import logging
+import re
 import secrets
 import threading
 from datetime import date, timedelta
@@ -515,8 +516,6 @@ class CalendarView(APIView):
 
     @transaction.atomic
     def post(self, request, slug):
-        from programs.exercises import MAX_DAY
-
         plan = get_object_or_404(led_by(request.user).select_for_update(),
                                  program__slug=slug)
         enrollment = enrollment_for(plan)
@@ -528,6 +527,37 @@ class CalendarView(APIView):
         rows = {d.day: d for d in plan.program.days.select_for_update()}
         action = request.data.get('action')
         days = request.data.get('days')
+        if action == 'load':
+            return self._load(request, plan, days, rows)
+        return self._schedule(request, plan, action, days, rows)
+
+    def _load(self, request, plan, days, rows):
+        if (not isinstance(days, list) or len(days) != 1
+                or not isinstance(days[0], dict)
+                or type(days[0].get('day')) is not int):
+            return Response({'detail': 'Выберите занятие.'}, status=400)
+        item = days[0]
+        row = rows.get(item['day'])
+        if (not row or row.pk != item.get('id')
+                or row.base != item.get('original')
+                or WorkoutLog.objects.filter(day=row).exists()):
+            return Response(
+                {'detail': 'Занятие изменено или выполнено. Обновите план.'},
+                status=409,
+            )
+        base = item.get('base')
+        numbers = r'[0-9]+(?:[.,][0-9]+)?'
+        if (not isinstance(base, str) or not base.strip()
+                or len(base) > len(row.base) + 32
+                or re.split(numbers, base) != re.split(numbers, row.base)):
+            return Response({'detail': 'Проверьте нагрузку.'}, status=400)
+        row.base = base
+        row.save(update_fields=['base'])
+        return Response(detail(plan, request, local_today(request.user)))
+
+    def _schedule(self, request, plan, action, days, rows):
+        from programs.exercises import MAX_DAY
+
         if (action not in ('publish', 'move') or not isinstance(days, list)
                 or not 1 <= len(days) <= MAX_DAY
                 or any(not isinstance(d, dict) or type(d.get('day')) is not int
