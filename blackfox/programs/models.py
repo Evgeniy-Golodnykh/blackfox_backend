@@ -538,8 +538,12 @@ class OwnWorkout(models.Model):
     updated_at = models.DateTimeField(auto_now=True,
                                       verbose_name='изменена')
 
+    operation = models.CharField(max_length=96, null=True, editable=False)
+
     class Meta:
         ordering = ['-done_on', '-id']
+        constraints = [models.UniqueConstraint(
+            fields=['user', 'operation'], name='own_operation_once')]
         verbose_name = 'Своя тренировка'
         verbose_name_plural = 'Свои тренировки'
         indexes = [models.Index(fields=['user', 'done_on'])]

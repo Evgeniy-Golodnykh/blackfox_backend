@@ -1,3 +1,5 @@
+import hashlib
+import json
 from datetime import date, timedelta
 
 from django.db import transaction
@@ -42,10 +44,16 @@ STATE_MESSAGES = {
 }
 
 
+def plan_version(row):
+    body = json.dumps([row.pk, row.easy, row.base, row.hard])
+    return hashlib.sha256(body.encode()).hexdigest()
+
+
 def log_data(log):
     if log is None:
         return None
     return {
+        'version': log.updated_at.isoformat(),
         'level': log.level,
         'done_on': log.done_on,
         'result': log.result,
@@ -349,8 +357,23 @@ class ProgramDayView(APIView):
         if isinstance(found, Response):
             return found
         enrollment, row, today = found
-        log = WorkoutLog.objects.filter(user=request.user, day=row).first()
         ProgramEnrollment.objects.select_for_update().get(pk=enrollment.pk)
+        log = WorkoutLog.objects.select_for_update().filter(
+            user=request.user, day=row).first()
+        row = ProgramDay.objects.select_for_update().get(pk=row.pk)
+        if ('plan_version' in request.data
+                and request.data['plan_version'] != plan_version(row)):
+            return Response({'detail': 'Тренер обновил план',
+                             'current': log_data(log)}, status=409)
+        version = log.updated_at.isoformat() if log else None
+        if request.data.get('version', version) != version:
+            current = self.data(row, log, request.user)
+            if log and all(k in ('version', 'plan_version') or (
+                    k in current['log'] and current['log'][k] == v)
+                    for k, v in request.data.items()):
+                return Response(current)
+            return Response({'detail': 'Дневник уже изменён',
+                             'current': current['log']}, status=409)
         skips = WorkoutSkip.objects.filter(user=request.user, day=row)
         if 'skip_reason' in request.data:
             reason = request.data['skip_reason']
@@ -392,6 +415,11 @@ class ProgramDayView(APIView):
         later = [d for d in days if d > row.day]
         earlier = [d for d in days if d < row.day]
         personal = personal_of(row.program)
+        entry = log_data(log)
+        if log:
+            from programs.import_whoop import linked_readings
+            entry['sensors'] = linked_readings(
+                user, 'log', [log.pk]).get(log.pk, [])
         return {
             'day': row.day,
             'title': row.title,
@@ -405,7 +433,8 @@ class ProgramDayView(APIView):
                 'base': row.base,
                 'hard': row.hard or row.base,
             },
-            'log': log_data(log),
+            'plan_version': plan_version(row),
+            'log': entry,
             'skip_reason': WorkoutSkip.objects.filter(
                 user=user, day=row).values_list('reason', flat=True).first(),
             'prev_day': earlier[-1] if earlier else None,

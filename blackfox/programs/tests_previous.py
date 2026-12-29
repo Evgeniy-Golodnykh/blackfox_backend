@@ -31,7 +31,9 @@ class PreviousTests(APITestCase):
                                       done_on=self.when + timedelta(offset),
                                       exercises=[self.row])
         url = '/api/training/previous/'
-        rows = self.client.get(url, self.query).json()['items']
+        body = self.client.get(url, self.query).json()
+        self.assertEqual(body['best'][0]['kg'], 75)
+        rows = body['items']
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]['source'], 'Squats')
         self.assertEqual(rows[0]['date'], '2024-03-09')

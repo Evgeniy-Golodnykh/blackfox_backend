@@ -4,6 +4,7 @@ workouts; future ones are planned."""
 
 from datetime import timedelta
 
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
@@ -22,13 +23,19 @@ early_done_message = 'Отметить можно в день тренировк
 
 
 class OwnWorkoutSerializer(serializers.ModelSerializer):
+    version = serializers.SerializerMethodField()
+
+    def get_version(self, obj):
+        return obj.updated_at.isoformat()
+
     label = serializers.CharField(read_only=True)
     exercises = serializers.ListField(child=ExerciseResult(), required=False,
                                       max_length=100)
 
     class Meta:
         model = OwnWorkout
-        fields = ('id', 'done_on', 'kind', 'title', 'label', 'minutes',
+        fields = ('version', 'id', 'done_on', 'kind', 'title', 'label',
+                  'minutes',
                   'result', 'feel', 'note', 'done', 'effort', 'exercises')
         extra_kwargs = {'done': {'required': False}}
 
@@ -94,6 +101,19 @@ class OwnWorkoutsView(APIView):
         serializer = OwnWorkoutSerializer(data=request.data,
                                           context={'request': request})
         serializer.is_valid(raise_exception=True)
+        op = request.data.get('operation')
+        if op is not None:
+            op = serializers.CharField(max_length=96).run_validation(op)
+            row, created = OwnWorkout.objects.get_or_create(
+                user=request.user, operation=op,
+                defaults=serializer.validated_data)
+            if not created and any(getattr(row, k) != v for k, v
+                                   in serializer.validated_data.items()):
+                return Response({'detail': 'Тренировка уже сохранена',
+                                 'current': OwnWorkoutSerializer(row).data},
+                                status=409)
+            return Response(OwnWorkoutSerializer(row).data,
+                            status=201 if created else 200)
         serializer.save(user=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
@@ -103,8 +123,15 @@ class OwnWorkoutView(APIView):
 
     permission_classes = (IsAuthenticated,)
 
+    @transaction.atomic
     def patch(self, request, pk):
-        row = get_object_or_404(own_of(request.user), pk=pk)
+        row = get_object_or_404(own_of(request.user).select_for_update(),
+                                pk=pk)
+        version = row.updated_at.isoformat()
+        if request.data.get('version', version) != version:
+            return Response({'detail': 'Тренировка уже изменена',
+                             'current': OwnWorkoutSerializer(row).data},
+                            status=409)
         serializer = OwnWorkoutSerializer(row, data=request.data,
                                           partial=True,
                                           context={'request': request})

@@ -26,6 +26,20 @@ class OwnWorkoutTests(APITestCase):
                 'done_on': '2026-12-13', 'kind': 'run', **data},
                 format='json')
 
+    def test_retry_and_stale(self):
+        a = self.add(operation='abc', minutes=40)
+        b = self.add(operation='abc', minutes=40)
+        self.assertEqual(a.data['id'], b.data['id'])
+        self.assertEqual(self.add(operation='abc', minutes=41).status_code,
+                         409)
+        self.assertEqual(OwnWorkout.objects.count(), 1)
+        path = URL + str(a.data['id']) + '/'
+        with today():
+            for n, code in [(44, 200), (45, 409)]:
+                res = self.client.patch(path, dict(
+                    minutes=n, version=a.data['version']), format='json')
+                self.assertEqual(res.status_code, code)
+
     def test_add_and_list(self):
         answer = self.add(minutes=40, result='8 км')
         self.assertEqual(answer.status_code, 201)

@@ -108,6 +108,26 @@ class ProgramApiTests(APITestCase):
                 self.client.get('/api/programs/hyrox/days/10/').status_code,
                 403)  # not yet
 
+    def test_stale_log(self):
+        self.program.is_published = True
+        self.program.save()
+        self.start()
+        with on(1):
+            def put(version, result):
+                return self.client.put('/api/programs/hyrox/days/1/', {
+                    'version': version, 'result': result}, format='json')
+            conflict = self.client.put(
+                '/api/programs/hyrox/days/1/',
+                {'plan_version': 'old', 'result': 'A'}, format='json')
+            self.assertEqual(conflict.status_code, 409)
+            self.assertFalse(WorkoutLog.objects.exists())
+            a = put(None, 'A')
+            self.assertEqual(put(None, 'A').status_code, 200)
+            self.assertEqual(put(a.data['log']['version'], 'B').status_code,
+                             200)
+            self.assertEqual(put(None, 'A').status_code, 409)
+            self.assertEqual(WorkoutLog.objects.get().result, 'B')
+
     def test_the_diary(self):
         self.program.is_published = True
         self.program.save()
