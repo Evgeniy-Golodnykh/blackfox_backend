@@ -135,3 +135,20 @@ class AttentionTests(APITestCase):
         training = {r['username']: r['training'] for r in rows}
         self.assertEqual(training['skips'], {
             'programs': [program.title], 'done': 1, 'planned': 4})
+
+    def test_high_effort_needs_three_consecutive_logs_without_plan(self):
+        from coaching.attention import training_reasons
+
+        program = TrainingProgram.objects.get(slug='hyrox')
+        sessions = []
+        for n in range(3):
+            block = ProgramDay(program=program, day=n + 1, title='x',
+                               base='x', minutes=60)
+            sessions.append((day(3 - n), block, WorkoutLog(
+                day=block, effort=9, done_on=day(3 - n))))
+        reasons = training_reasons(sessions, [], TODAY, self.fox)
+        self.assertEqual(reasons[0]['kind'], 'high_rpe')
+        self.assertEqual(len(reasons[0]['sessions']), 3)
+        for value in (8, None):
+            sessions[1][2].effort = value
+            self.assertFalse(training_reasons(sessions, [], TODAY, self.fox))

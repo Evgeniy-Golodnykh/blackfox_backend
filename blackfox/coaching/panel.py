@@ -102,13 +102,15 @@ def personal_of(personal, sessions, own, today):
     week = []
     for i in range(WEEK):
         on = start + timedelta(days=i)
-        logs = [log for d, _, log in mine if d == on]
+        logs = [(block, log) for d, block, log in mine if d == on]
         if not logs:
             week.append('rest')
-        elif any(logs):
+        elif any(log for _, log in logs):
             week.append('done')
+        elif all(block.reported_skip for block, _ in logs):
+            week.append('missed')
         else:
-            week.append('ahead' if on >= today else 'missed')
+            week.append('ahead' if on >= today else 'unreported')
     tolerance = signals(mine, [], today)['tolerance']
     return {
         'slug': program.slug,

@@ -134,14 +134,36 @@ def training_reasons(sessions, own, today, viewer=None):
     """Workouts harder than planned, skipped ones, a jump in the load —
     the same signals as on the client's «Тренировки» card."""
 
-    from programs.load import focus, signals
+    from programs.load import FRESH_DAYS, focus, signals
 
     now = signals(sessions, own, today)
-    plan = signals(focus(sessions, viewer), [], today)
+    focused = focus(sessions, viewer)
+    plan = signals(focused, [], today)
+    recent = [(on, block, log) for on, block, log in focused
+              if today - timedelta(days=FRESH_DAYS) <= on <= today]
+    completed = [item for item in recent if item[2]]
+    last = completed[-3:]
+    high = len(last) == 3 and all(
+        log.effort in (9, 10) for _, _, log in last)
+    harder = plan['tolerance'] and plan['tolerance']['state'] == 'harder'
     reasons = []
-    if plan['tolerance'] and plan['tolerance']['state'] == 'harder':
-        reasons.append(reason('harder', 'Тяжелее плана 2 раза подряд',
-                              URGENT))
+
+    def details(items):
+        return [dict(date=on.isoformat(), day=block.day,
+                     slug=block.program.slug, plan=block.effort,
+                     actual=log.effort if log else None)
+                for on, block, log in items]
+
+    if harder:
+        rated = [item for item in completed
+                 if item[1].effort and item[2].effort][-2:]
+        reasons.append(dict(
+            reason('harder', 'Тяжелее плана 2 раза подряд', URGENT),
+            sessions=details(rated)))
+    if high:
+        reasons.append(dict(
+            reason('high_rpe', 'RPE 9–10 три тренировки подряд', URGENT),
+            sessions=details(last)))
     alerts = [a for a in now['alerts'] if a['kind'] == 'spike']
     alerts += [a for a in plan['alerts'] if a['kind'] == 'missed']
     for alert in alerts:
@@ -150,9 +172,11 @@ def training_reasons(sessions, own, today, viewer=None):
                 'spike', f"Нагрузка +{alert['pct']}% за неделю", URGENT))
         else:
             count = alert['count']
-            reasons.append(reason(
-                'missed', f'Тренировок без отчёта подряд: {count}',
-                URGENT if count >= MISSED_URGENT else WATCH))
+            past = [item for item in recent if item[0] < today]
+            reasons.append(dict(
+                reason('missed', f'Нет отчётов · {count} подряд',
+                       URGENT if count >= MISSED_URGENT else WATCH),
+                sessions=details(past[-min(count, 3):])))
     return reasons
 
 

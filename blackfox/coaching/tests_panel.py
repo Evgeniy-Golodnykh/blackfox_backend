@@ -112,3 +112,19 @@ class PanelTests(APITestCase):
         self.assertIsNone(text(3))
         self.assertEqual(runway_reasons({'until': None}, TODAY)[0]['text'],
                          'Тренировки не расписаны')
+
+    def test_skip_and_unreported_are_different(self):
+        from coaching.panel import personal_of
+        from programs.models import PersonalProgram
+
+        user = make('alex')
+        slug = self.personal_for(user, days=3)
+        personal = PersonalProgram.objects.get(program__slug=slug)
+        days = list(personal.program.days.order_by('day'))
+        for i, block in enumerate(days):
+            block.reported_skip = i == 1
+        monday = TODAY - timedelta(days=TODAY.weekday())
+        rows = [(monday + timedelta(days=i), block, None)
+                for i, block in enumerate(days)]
+        week = personal_of(personal, rows, [], monday + timedelta(days=2))
+        self.assertEqual(week['week'][:3], ['unreported', 'missed', 'ahead'])
