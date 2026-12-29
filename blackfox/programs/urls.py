@@ -1,5 +1,6 @@
 from django.urls import path
 
+from programs.previous import PreviousView
 from programs.batch import BatchView, CancelBatchView
 from programs.groups import GroupView, RosterView
 
@@ -98,6 +99,7 @@ urlpatterns = [
          CopyDayView.as_view(), name='admin-program-day-copy'),
     path('training/result-preview/', ResultPreviewView.as_view()),
     path('training/recovery/', RecoveryView.as_view()),
+    path('training/previous/', PreviousView.as_view()),
     path('training/load/', LoadView.as_view(), name='training-load'),
     path('training/load/week/', LoadWeekView.as_view(),
          name='training-load-week'),

@@ -62,12 +62,18 @@ def progress(user, today, program, *, own_only=False):
     for log in logs:
         p = log.day.program
         sport = getattr(getattr(p, 'info', None), 'sport', '') or p.slug
-        rows.append(result(log, log.day.title, sport == 'running',
-                           log.actual_minutes, names))
+        item = result(log, log.day.title, sport == 'running',
+                      log.actual_minutes, names)
+        if item:
+            item['session_id'] = f'program-{log.pk}'
+            rows.append((log.done_on, log.updated_at, item))
     if not program:
         for own in OwnWorkout.objects.filter(
                 **filters, done=True).order_by('done_on', 'pk'):
-            rows.append(result(own, own.title or own.get_kind_display(),
-                               own.kind == 'run', own.minutes, names))
-    return {'start': start, 'today': today, 'rows': sorted(
-        filter(None, rows), key=lambda r: r['date'])}
+            item = result(own, own.title or own.get_kind_display(),
+                          own.kind == 'run', own.minutes, names)
+            if item:
+                item['session_id'] = f'own-{own.pk}'
+                rows.append((own.done_on, own.updated_at, item))
+    rows.sort(key=lambda r: r[:2])
+    return {'start': start, 'today': today, 'rows': [r[2] for r in rows]}
