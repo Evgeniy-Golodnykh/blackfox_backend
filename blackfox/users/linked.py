@@ -10,6 +10,8 @@ the bot writes to both in the same Telegram.
     POST /api/users/me/linked/<id>/switch/  — tokens for another of them
 """
 
+from uuid import uuid4
+
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
@@ -117,6 +119,41 @@ def tokens(user):
     return {'access': str(refresh.access_token), 'refresh': str(refresh)}
 
 
+def can_add_diary(user):
+    return (user.is_active and user.role == User.Roles.COACH
+            and not user.owner_id
+            and not user.linked_accounts.filter(role=User.Roles.USER).exists())
+
+
+class AddDiaryAccountView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @transaction.atomic
+    def post(self, request):
+        from tgbot.services import share_telegram
+
+        coach = User.objects.select_for_update().get(pk=request.user.pk)
+        if not can_add_diary(coach):
+            return Response(
+                {'detail': 'Дневник уже есть или недоступен для этой роли.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        base = coach.username[:130] + '_diary'
+        # Only the owner signs in. Never send mail to a guessed alias.
+        diary = User(
+            owner=coach, role=User.Roles.USER,
+            username=free_value('username', base, lambda n: f'{base}{n}'),
+            email=f'{uuid4().hex}@diary.invalid',
+            first_name=coach.first_name, last_name=coach.last_name,
+            gender=coach.gender, email_confirmed=coach.email_confirmed,
+            pd_consent_at=timezone.now(),
+        )
+        diary.set_unusable_password()
+        diary.save()
+        share_telegram(coach)
+        return Response({**describe(diary, request), **tokens(diary)},
+                        status=status.HTTP_201_CREATED)
+
+
 class LinkedAccountsView(APIView):
     permission_classes = (IsAuthenticated,)
 
@@ -125,6 +162,7 @@ class LinkedAccountsView(APIView):
         return Response({
             'accounts': [describe(u, request) for u in accounts_of(me)
                          if u.pk != me.pk],
+            'can_add_diary': can_add_diary(me),
             'can_add_coach': (me.role == User.Roles.USER and not me.owner_id
                               and not me.linked_accounts.filter(
                                   role=User.Roles.COACH).exists()),

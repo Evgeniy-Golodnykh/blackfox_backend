@@ -89,7 +89,8 @@ class LinkedAccountTests(APITestCase):
         olga = make_user('olga')
         self.client.force_authenticate(olga)
         self.assertEqual(self.client.get(LINKED).json(),
-                         {'accounts': [], 'can_add_coach': True})
+                         {'accounts': [], 'can_add_coach': True,
+                          'can_add_diary': False})
         self.assertEqual(
             self.client.post(switch_url(self.anna.pk)).status_code, 404)
 
@@ -163,3 +164,51 @@ class LinkedAccountTests(APITestCase):
         for user_id in (self.anna.pk, coach_id):
             row = NotificationSettings.objects.get(user_id=user_id)
             self.assertFalse(row.daily_report)
+
+
+@override_settings(TELEGRAM_BOT_TOKEN=BOT_TOKEN)
+class CoachDiaryTests(APITestCase):
+    url = LINKED + 'diary/'
+
+    def test_roundtrip(self):
+        coach = make_user('max', role=User.Roles.COACH)
+        TelegramAccount.objects.create(user=coach, telegram_id=TG_ID)
+        self.client.force_authenticate(coach)
+        self.assertTrue(self.client.get(LINKED).json()['can_add_diary'])
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 201)
+        diary = User.objects.get(pk=response.json()['id'])
+        self.assertEqual(diary.owner, coach)
+        self.assertEqual(diary.role, User.Roles.USER)
+        self.assertFalse(diary.has_usable_password())
+        self.assertTrue(TelegramAccount.objects.filter(
+            user=diary, telegram_id=TG_ID).exists())
+        self.assertFalse(self.client.get(LINKED).json()['can_add_diary'])
+        self.assertEqual(self.client.post(self.url).status_code, 400)
+        self.assertEqual(coach.linked_accounts.count(), 1)
+        self.client.force_authenticate(None)
+        self.client.credentials(
+            HTTP_AUTHORIZATION='Bearer ' + response.json()['access'])
+        self.assertEqual(self.client.get('/api/users/me/').json()[
+            'sign_in_email'], coach.email)
+        self.assertEqual(
+            self.client.post(switch_url(coach.pk)).status_code, 200)
+
+    def test_no_nested_roles(self):
+        user = make_user('anna')
+        self.client.force_authenticate(user)
+        self.assertEqual(self.client.post(self.url).status_code, 400)
+        linked = self.client.post(ADD_COACH).json()['id']
+        self.client.force_authenticate(User.objects.get(pk=linked))
+        self.assertEqual(self.client.post(self.url).status_code, 400)
+
+    def test_telegram_still_opens_coach(self):
+        coach = make_user('max', role=User.Roles.COACH)
+        TelegramAccount.objects.create(user=coach, telegram_id=TG_ID)
+        self.client.force_authenticate(coach)
+        self.assertEqual(self.client.post(self.url).status_code, 201)
+        self.client.force_authenticate(None)
+        login = self.client.post('/api/auth/telegram/',
+                                 {'init_data': make_init_data()},
+                                 format='json')
+        self.assertEqual(login.json()['username'], coach.username)

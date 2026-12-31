@@ -34,7 +34,8 @@ from training.views import (
     BodyStatsDiaryViewSet, FoodDiaryViewSet, ProjectViewSet,
 )
 from users.linked import (
-    AddCoachAccountView, LinkedAccountsView, SwitchAccountView,
+    AddCoachAccountView, AddDiaryAccountView, LinkedAccountsView,
+    SwitchAccountView,
 )
 from users.views import CustomUserViewSet
 
@@ -88,6 +89,8 @@ urlpatterns = [
     path('milestones/event/', EventView.as_view(), name='milestone-event'),
     path('users/me/linked/', LinkedAccountsView.as_view(),
          name='linked-accounts'),
+    path('users/me/linked/diary/', AddDiaryAccountView.as_view(),
+         name='add-diary-account'),
     path('users/me/linked/coach/', AddCoachAccountView.as_view(),
          name='linked-add-coach'),
     path('users/me/linked/<int:pk>/switch/', SwitchAccountView.as_view(),
