@@ -1,5 +1,7 @@
 from django.urls import path
 
+from programs.drafts import DraftsView, DraftView
+
 from programs.previous import PreviousView
 from programs.batch import BatchView, CancelBatchView
 from programs.groups import GroupView, RosterView
@@ -50,6 +52,8 @@ from programs.views import (
 )
 
 urlpatterns = [
+    path('coach/drafts/', DraftsView.as_view()),
+    path('coach/drafts/<slug:key>/', DraftView.as_view()),
     path('admin/programs/', AdminProgramsView.as_view(),
          name='admin-programs'),
     path('admin/programs/<slug:slug>/', AdminProgramView.as_view(),

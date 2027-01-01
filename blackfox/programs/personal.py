@@ -11,6 +11,7 @@ import secrets
 import threading
 from datetime import date, timedelta
 
+from programs.drafts import publishes_draft
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, F, Max, OuterRef, Q, Subquery
@@ -318,6 +319,7 @@ class PersonalProgramsView(APIView):
                               awaiting_reply=p.program_id in awaiting)
                          for p in rows])
 
+    @publishes_draft
     def post(self, request):
         client, error = find_client(request)
         if error:
@@ -515,6 +517,7 @@ class CalendarView(APIView):
     permission_classes = (IsAuthenticated, IsAdminOrCoach)
 
     @transaction.atomic
+    @publishes_draft
     def post(self, request, slug):
         plan = get_object_or_404(led_by(request.user).select_for_update(),
                                  program__slug=slug)

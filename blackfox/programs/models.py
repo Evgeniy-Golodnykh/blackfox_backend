@@ -793,3 +793,15 @@ class CoachBatch(models.Model):
             models.UniqueConstraint(fields=['owner', 'token'],
                                     name='coach_batch_request')
         ]
+
+
+class ProgramDraft(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL,
+                              on_delete=models.CASCADE)
+    key = models.SlugField(max_length=64)
+    revision = models.PositiveIntegerField(default=1)
+    data = models.JSONField()
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('owner', 'key')

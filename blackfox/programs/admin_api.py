@@ -5,6 +5,7 @@ clients who paid (there's no online payment yet)."""
 
 from datetime import date, timedelta
 
+from programs.drafts import publishes_draft
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -197,6 +198,7 @@ class AdminProgramsView(APIView):
         return Response([program_data(p)
                          for p in managed_programs(request.user)])
 
+    @publishes_draft
     def post(self, request):
         from programs.staff import duties_of
 
@@ -410,6 +412,7 @@ class AdminDaysView(APIView):
         deleted, _ = safe.delete()
         return Response({'deleted': deleted, 'kept': kept})
 
+    @publishes_draft
     def post(self, request, slug):
         program = get_object_or_404(TrainingProgram, slug=slug)
         serializer = DaySerializer(data=request.data,
@@ -519,12 +522,20 @@ class AdminDayView(APIView):
         return Response(DaySerializer(self.row(slug, day)).data)
 
     @transaction.atomic
+    @publishes_draft
     def put(self, request, slug, day):
         row = get_object_or_404(
             ProgramDay.objects.select_for_update(),
             program__slug=slug,
             day=day,
         )
+        draft = getattr(request, 'program_draft', {})
+        original = draft.get('original')
+        if original and original != DaySerializer(row).data:
+            return Response(
+                {'detail': 'День изменился. Сверьте его с черновиком.'},
+                status=409,
+            )
         if row.logs.exists():
             return Response(
                 {'detail': 'Есть результаты. Создайте новое занятие.'},
@@ -614,6 +625,7 @@ class AdminImportView(APIView):
             return 'Сначала задайте дату начала программы.'
         return None
 
+    @publishes_draft
     def post(self, request, slug):
         program = get_object_or_404(TrainingProgram, slug=slug)
         rows = request.data.get('days')

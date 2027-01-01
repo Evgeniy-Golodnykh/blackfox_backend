@@ -1,6 +1,7 @@
 from bisect import bisect_left
 import secrets
 
+from programs.drafts import publishes_draft
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -50,6 +51,7 @@ class GroupView(APIView):
     permission_classes = (IsAuthenticated, IsAdminOrCoach)
 
     @transaction.atomic
+    @publishes_draft
     def post(self, request):
         from programs.staff import duties_of
 
