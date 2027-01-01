@@ -70,3 +70,18 @@ class DraftTests(APITestCase):
         self.assertEqual(self.client.get(ROOT).json(), [])
         self.assertEqual(self.client.put(
             DAY + '1', {'title': 'Again'}).status_code, 409)
+
+    def test_retry_publication(self):
+        program = TrainingProgram.objects.create(
+            slug='draft-demo', title='Demo', is_published=True)
+        ProgramAuthor.objects.create(program=program, user=self.coach)
+        row = ProgramDay.objects.create(
+            program=program, day=1, title='Old', base='Run')
+        url = DAY + '1&replay=1'
+        for _ in range(2):
+            response = self.client.put(url, {'title': 'New'})
+            self.assertEqual(response.status_code, 200, response.content)
+        row.refresh_from_db()
+        self.assertEqual(row.title, 'New')
+        self.assertEqual(self.client.put(
+            URL, self.body, format='json').status_code, 409)

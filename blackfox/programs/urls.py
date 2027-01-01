@@ -1,3 +1,4 @@
+from programs.workout_drafts import WorkoutDraftView
 from django.urls import path
 
 from programs.drafts import DraftsView, DraftView
@@ -52,6 +53,8 @@ from programs.views import (
 )
 
 urlpatterns = [
+    path('programs/<slug:slug>/days/<int:day>/draft/',
+         WorkoutDraftView.as_view()),
     path('coach/drafts/', DraftsView.as_view()),
     path('coach/drafts/<slug:key>/', DraftView.as_view()),
     path('admin/programs/', AdminProgramsView.as_view(),

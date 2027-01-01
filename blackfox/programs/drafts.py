@@ -9,12 +9,14 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from programs.models import ProgramDraft
+from programs.models import DraftReceipt, ProgramDraft
+from programs.workout_drafts import check_owner
 
 CONFLICT = {'detail': 'Версия изменилась. Откройте свежий черновик.'}
 
 
 def owned(request):
+    check_owner(request)
     user = request.user
     if not (user.is_coach or user.is_admin):
         raise PermissionDenied()
@@ -24,7 +26,8 @@ def owned(request):
 def info(row):
     data = row.data
     return dict(key=row.key, revision=row.revision, updated=row.updated,
-                title=data['title'], count=data['count'], kind=data['kind'])
+                title=data['title'], count=data['count'], kind=data['kind'],
+                audience=data.get('audience'))
 
 
 def validate(data):
@@ -60,6 +63,8 @@ class DraftView(APIView):
         version = request.data.get('revision')
         if len(key) > 64 or type(version) is not int:
             raise ValidationError('Неверная версия.')
+        if DraftReceipt.objects.filter(owner=request.user, key=key).exists():
+            return Response(CONFLICT, status=409)
         if version == 0:
             row, created = rows.get_or_create(
                 owner=request.user, key=key, defaults={'data': data})
@@ -88,16 +93,37 @@ class DraftView(APIView):
 def publishes_draft(method):
     @wraps(method)
     def publish(view, request, *args, **kwargs):
+        check_owner(request)
         key = request.query_params.get('draft_key')
         if not key:
             return method(view, request, *args, **kwargs)
         with transaction.atomic():
             row = owned(request).select_for_update().filter(key=key).first()
+            if not row and request.query_params.get('replay') == '1':
+                return replay(request, key)
             if not row or str(row.revision) != request.query_params.get('rev'):
                 return Response(CONFLICT, status=409)
             request.program_draft = row.data
             result = method(view, request, *args, **kwargs)
             if 200 <= result.status_code < 300:
+                if request.query_params.get('replay') == '1':
+                    receipt(request, row, result)
                 row.delete()
             return result
     return publish
+
+
+def receipt(request, row, result):
+    data = result.data if isinstance(result.data, dict) else {}
+    DraftReceipt.objects.create(
+        owner=request.user, key=row.key, path=request.path,
+        revision=row.revision, status=result.status_code,
+        result={k: data[k] for k in ('slug', 'is_published') if k in data})
+
+
+def replay(request, key):
+    record = DraftReceipt.objects.filter(
+        owner=request.user, key=key, path=request.path).first()
+    if record and str(record.revision) == request.query_params.get('rev'):
+        return Response(record.result, status=record.status)
+    return Response(CONFLICT, status=409)

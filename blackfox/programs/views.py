@@ -1,3 +1,4 @@
+from programs import workout_drafts
 import hashlib
 import json
 from datetime import date, timedelta
@@ -353,6 +354,7 @@ class ProgramDayView(APIView):
 
     @transaction.atomic
     def put(self, request, slug, day):
+        workout_drafts.check_owner(request)
         found = open_day(request, slug, day, writing=True)
         if isinstance(found, Response):
             return found
@@ -374,6 +376,14 @@ class ProgramDayView(APIView):
                 return Response(current)
             return Response({'detail': 'Дневник уже изменён',
                              'current': current['log']}, status=409)
+        return self.write(request, row, log, enrollment, today)
+
+    def write(self, request, row, log, enrollment, today):
+        rev = request.query_params.get('draft_rev')
+        if rev is not None and rev != str(
+                workout_drafts.snapshot(request.user, row)['revision']):
+            return Response({'detail': 'Черновик уже изменён',
+                             'current': log_data(log)}, status=409)
         skips = WorkoutSkip.objects.filter(user=request.user, day=row)
         if 'skip_reason' in request.data:
             reason = request.data['skip_reason']
@@ -400,6 +410,7 @@ class ProgramDayView(APIView):
                 user=request.user, day=row, defaults={'done_on': today})
             serializer.instance = log
             log = serializer.save()
+        workout_drafts.close_draft(request.user, row)
         return Response(self.data(row, log, request.user))
 
     def delete(self, request, slug, day):
@@ -433,6 +444,7 @@ class ProgramDayView(APIView):
                 'base': row.base,
                 'hard': row.hard or row.base,
             },
+            'draft': workout_drafts.snapshot(user, row),
             'plan_version': plan_version(row),
             'log': entry,
             'skip_reason': WorkoutSkip.objects.filter(

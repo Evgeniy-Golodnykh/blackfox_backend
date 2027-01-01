@@ -805,3 +805,29 @@ class ProgramDraft(models.Model):
 
     class Meta:
         unique_together = ('owner', 'key')
+
+
+class WorkoutDraft(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL,
+                              on_delete=models.CASCADE)
+    day = models.ForeignKey(ProgramDay, on_delete=models.CASCADE)
+    revision = models.PositiveIntegerField(default=0)
+    data = models.JSONField(null=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('owner', 'day')
+
+
+class DraftReceipt(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL,
+                              on_delete=models.CASCADE)
+    key = models.SlugField(max_length=64)
+    revision = models.PositiveIntegerField()
+    path = models.TextField()
+    status = models.PositiveSmallIntegerField()
+    result = models.JSONField()
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('owner', 'key')
