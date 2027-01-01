@@ -3,9 +3,13 @@ import re
 
 
 NUMBER = re.compile(r'^([1-9]|[Зз])[.)]\s+(.+)')
-DAY = re.compile(r'^(?:#\s*)?((?:День\s+\d+|\d{2}\.\d{2}\.\d{4})(?:\s+·.*)?)$', re.I)
+DAY = re.compile(
+    r'^(?:#\s*)?((?:День\s+\d+|\d{2}\.\d{2}\.\d{4})(?:\s+·.*)?)$', re.I
+)
 TIME = re.compile(r'^(\d{1,2})\s*[-–—]\s*(\d{1,2})$')
-INTERVAL = re.compile(r'^(первые|вторые|последние)\s+(\d+)\s+минут[ыа]?\s+(.+)', re.I)
+INTERVAL = re.compile(
+    r'^(первые|вторые|последние)\s+(\d+)\s+минут[ыа]?\s+(.+)', re.I
+)
 
 
 def numbered(text):
@@ -32,7 +36,8 @@ def numbered(text):
         else:
             return None
     if len(groups) < 2 or not any(re.search(
-            r'AMRAP|EMOM|таймер|каждые|интервал', " ".join(g), re.I) for g in groups):
+            r'AMRAP|EMOM|таймер|каждые|интервал', " ".join(g), re.I)
+            for g in groups):
         return None
     return heading, groups
 
@@ -43,7 +48,7 @@ def facts(text):
     text = re.sub(r'(?<=\d):00\b', '', text)
     return (tuple(int(s) for s in re.findall(r'\d+', text)),
             tuple(w for w in re.findall(r'[а-яa-z]+', text)
-                    if w not in ('х', 'x')))
+                  if w not in ('х', 'x')))
 
 
 def render(group):
@@ -59,7 +64,7 @@ def render(group):
         rest = [line for line in rest if line not in notes]
         for i, line in enumerate(rest):
             if re.match(r'^(AMRAP|EMOM)\b', line, re.I):
-                rest[i+1:i+1] = notes
+                rest[i + 1:i + 1] = notes
                 break
         else:
             rest.extend(notes)
@@ -92,12 +97,11 @@ def recover(text, result, calendar):
         headers = re.findall(r'(?m)^# [^\n]+', result)
         if len(headers) > 1:
             return result
+        heading = '# День 1 · Тренировка'
         if headers and DAY.fullmatch(headers[0]):
             heading = headers[0]
         elif calendar:
             return result
-        else:
-            heading = '# День 1 · Тренировка'
     if calendar != bool(re.match(r'# \d{2}\.', heading)):
         return result
     sections = re.split(r'(?m)^##\s+', result)

@@ -4,7 +4,8 @@ from .timed_program import recover
 
 SOURCE = """1. 4х каждые 3.00 мин,
 8-6-6-4 становых тяг,
-Все подходы рабочие, комфортно-тяжелые, можно тянуть разнохватом, можно тянуть тяжело, сегодня все можно;
+Все подходы рабочие, комфортно-тяжелые, можно тянуть разнохватом,\
+ можно тянуть тяжело, сегодня все можно;
 2. Таймер на 15 минут:
 00-08,
 AMRAP 8:
@@ -36,18 +37,23 @@ class TimedTests(SimpleTestCase):
         for raw in [SOURCE + '\nДень 2\nБег', '1. Жим\n2. Присед']:
             self.assertEqual(recover(raw, 'ok', False), 'ok')
         dated = '23.12.2026 · Зал\n' + SOURCE
-        self.assertTrue(recover(dated, '', True).startswith('# 23.12.2026 · Зал'))
+        formatted = recover(dated, '', True)
+        self.assertTrue(formatted.startswith('# 23.12.2026 · Зал'))
 
     def test_loss(self):
         src = '1. EMOM 5\n10 отжиманий\n2. Бег\n20 минут'
-        good = '# День 1 · Тренировка\n## EMOM 5\n• 10 отжиманий\n## Бег\n• 20 минут'
+        good = (
+            '# День 1 · Тренировка\n## EMOM 5\n'
+            '• 10 отжиманий\n## Бег\n• 20 минут'
+        )
         self.assertEqual(recover(src, good, False), good)
         for wrong in ['15 отжиманий', '10 приседаний']:
-            self.assertIn('10 отжиманий', recover(src, good.replace('10 отжиманий', wrong), False))
+            bad = good.replace('10 отжиманий', wrong)
+            self.assertIn('10 отжиманий', recover(src, bad, False))
 
     def test_timer_order(self):
         raw = '1. EMOM 5\n10 кг\n2. Бег\n40 секунд работа 20 секунд отдых'
         out = recover(raw, '', False)
-        for bad in [out.replace('кг', 'м'), out.replace('40 секунд работа 20',
-                                                        '20 секунд работа 40')]:
+        swapped = out.replace('40 секунд работа 20', '20 секунд работа 40')
+        for bad in [out.replace('кг', 'м'), swapped]:
             self.assertEqual(recover(raw, bad, False), out)
