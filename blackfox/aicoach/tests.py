@@ -407,6 +407,20 @@ class ProgramFormatTests(APITestCase):
         ProgramAuthor.objects.create(program=self.program, user=self.coach)
         self.url = '/api/admin/programs/sila/import/format/'
 
+    def test_numbered_timer_from_single_section_provider(self):
+        from .tests_timed import SOURCE
+
+        self.client.force_authenticate(self.coach)
+        response = self.client.post('/api/coach/personal/first-week/format/', {
+            'start': '2026-12-21',
+            'text': '23.12.2026 · Тренировка\n' + SOURCE,
+        })
+        self.assertEqual(response.status_code, 200)
+        text = response.json()['text']
+        self.assertEqual(text.count('## '), 3)
+        self.assertLess(text.index('60 кг'), text.index('6 рывков'))
+        self.assertIn('08:00–10:00', text)
+
     def test_first_week_preview_does_not_assign(self):
         from programs.models import TrainingProgram
 
