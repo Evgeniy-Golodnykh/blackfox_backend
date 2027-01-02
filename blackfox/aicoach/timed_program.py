@@ -89,7 +89,9 @@ def render(group):
 
 
 def recover(text, result, calendar):
-    parsed = numbered(text)
+    # The calendar prefixes an anchor, not an extra workout.
+    anchor = re.match(r'^Опорная дата: (\d{2}\.\d{2}\.\d{4})\s*\n', text)
+    parsed = numbered(text[anchor.end():] if anchor else text)
     if not parsed:
         return result
     heading, groups = parsed
@@ -98,10 +100,13 @@ def recover(text, result, calendar):
         if len(headers) > 1:
             return result
         heading = '# День 1 · Тренировка'
-        if headers and DAY.fullmatch(headers[0]):
+        if (headers and DAY.fullmatch(headers[0])
+                and calendar == bool(re.match(r'# \d{2}\.', headers[0]))):
             heading = headers[0]
         elif calendar:
-            return result
+            if not anchor:
+                return result
+            heading = '# ' + anchor[1]
     if calendar != bool(re.match(r'# \d{2}\.', heading)):
         return result
     sections = re.split(r'(?m)^##\s+', result)

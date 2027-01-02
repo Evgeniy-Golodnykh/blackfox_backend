@@ -57,3 +57,9 @@ class TimedTests(SimpleTestCase):
         swapped = out.replace('40 секунд работа 20', '20 секунд работа 40')
         for bad in [out.replace('кг', 'м'), swapped]:
             self.assertEqual(recover(raw, bad, False), out)
+
+    def test_calendar_anchor(self):
+        raw = 'Опорная дата: 24.12.2026\n' + SOURCE
+        text = recover(raw, '## Комплекс', True)
+        self.assertTrue(text.startswith('# 24.12.2026\n'))
+        self.assertEqual(text.count('## '), 3)
