@@ -1,2 +1,2 @@
-commit 682cb2025339a6de6ba7969febd6acfb23253b82
-image fayustovna/app-bfn-web@sha256:dcfc735b2734f47b31cfc30336af7bbee3d159a9fcd020d6990abc1904eccc2d
+commit 0152d63d2bdf6c0358990c97625d52682f85053d
+image fayustovna/app-bfn-web@sha256:7b0eff2335b0c921f48c651d2b7c964f43f6d0785a5fb08b0437214f44fc14d0
